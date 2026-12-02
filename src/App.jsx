@@ -1,3 +1,4 @@
+import { academicYears as ACADEMIC_YEARS, getAnnouncementsCollection, getInitialAcademicYear, isJg83, isTeacher, jg83FirebaseConfig } from './siteConfig';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { initializeApp } from 'firebase/app';
 import { 
@@ -19,7 +20,7 @@ import {
 const VERSION = 'v24 - 卡片分層'; 
 const appId = 'class-5a-app'; 
 
-const firebaseConfig = {
+const originalFirebaseConfig = {
  apiKey: "AIzaSyArwz6gPeW9lNq_8LOfnKYwZmkRN-Wgtb8",
  authDomain: "class-5a-app.firebaseapp.com",
  projectId: "class-5a-app",
@@ -28,6 +29,8 @@ const firebaseConfig = {
  appId: "1:828328241350:web:5d39d529209f87a2540fc7",
  measurementId: "G-8VGE0WKD01"
 };
+
+const firebaseConfig = isJg83 ? jg83FirebaseConfig : originalFirebaseConfig;
 
 const ASSETS = {
   BRONZE_SOUND: 'https://cdn.pixabay.com/download/audio/2022/03/15/audio_c8c8a73467.mp3', 
@@ -42,7 +45,7 @@ const CoinIcon = ({ type, size = "w-8 h-8", textSize = "text-sm", innerSize = "w
    return (<div className={`${baseClasses} border-orange-700 text-orange-800 bg-orange-50`} title="銅幣"><span className={`font-bold ${textSize}`}>$</span></div>);
 };
 
-const DEFAULT_STUDENTS = [
+const DEFAULT_STUDENTS = isJg83 ? [] : [
   { id: '1', name: '陳昕佑' }, { id: '2', name: '徐偉綸' }, { id: '3', name: '蕭淵群' }, { id: '4', name: '吳秉晏' }, { id: '5', name: '呂秉蔚' }, { id: '6', name: '吳家昇' },
   { id: '7', name: '翁芷儀' }, { id: '8', name: '鄭筱妍' }, { id: '9', name: '周筱涵' }, { id: '10', name: '李婕妤' },
 ];
@@ -801,7 +804,7 @@ const CustomAlert = ({ message, onClose }) => (
     </div> 
 );
 
-const LoginScreen = ({ onAdminLogin, onGuestLogin, isLoading, errorMsg, initialMode = 'GUEST' }) => { 
+const LoginScreen = ({ onAdminLogin, onGuestLogin, isLoading, errorMsg, className, initialMode = 'GUEST' }) => {
   const [email, setEmail] = useState(''); 
   const [password, setPassword] = useState(''); 
   const [mode, setMode] = useState(initialMode); 
@@ -810,7 +813,7 @@ const LoginScreen = ({ onAdminLogin, onGuestLogin, isLoading, errorMsg, initialM
       <div className="fixed inset-0 bg-[#F0F8FF] flex items-center justify-center z-[10000]"> 
           <div className="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md border border-blue-100"> 
               <div className="text-center mb-8"> 
-                  <h1 className="text-4xl font-bold text-gray-800 mb-2 tracking-wide">六年甲班作業表</h1> 
+                  <h1 className="text-4xl font-bold text-gray-800 mb-2 tracking-wide">{className}作業表</h1>
                   <p className="text-gray-400 text-xl font-medium">請選擇您的身分</p> 
               </div> 
               <div className="flex bg-gray-100 p-1 rounded-xl mb-6"> 
@@ -1410,13 +1413,13 @@ const DateTab = ({ date, isSelected, onClick, onEdit, authMode }) => { const for
 
 const ProtectedButton = ({ onClick, disabled, className, title, children }) => { return ( <button onClick={onClick} disabled={disabled} className={`${className} transition duration-150`} title={title}>{children}</button> ); };
 
-const useStudents = (db, isOffline) => {
+const useStudents = (db, isOffline, isAuthReady) => {
    const [students, setStudents] = useState(DEFAULT_STUDENTS);
    const [loadingStudents, setLoadingStudents] = useState(true);
    const getStudentCollectionPath = () => `/artifacts/${appId}/public/data/students`;
    useEffect(() => {
        if (isOffline) { setStudents(DEFAULT_STUDENTS); setLoadingStudents(false); return; }
-       if (!db) return;
+       if (!db || !isAuthReady) return;
        setLoadingStudents(true);
        const q = query(collection(db, getStudentCollectionPath()));
        const unsubscribe = onSnapshot(q, (snapshot) => {
@@ -1429,7 +1432,7 @@ const useStudents = (db, isOffline) => {
            setLoadingStudents(false);
        }, (error) => { console.error("讀取學生名單失敗:", error); setStudents(DEFAULT_STUDENTS); setLoadingStudents(false); });
        return () => unsubscribe();
-   }, [db, isOffline]);
+   }, [db, isOffline, isAuthReady]);
    return { students, loadingStudents };
 };
 
@@ -1443,7 +1446,7 @@ const useCategories = (db, userId, isAuthReady, setAlertMessage, isOffline, stud
 
 // --- [主程式] App ---
 const App = () => {
-  const [cutOffDate, setCutOffDate] = useState('2026-11-03');
+  const [cutOffDate, setCutOffDate] = useState(isJg83 ? '' : '2026-11-03');
   const [db, setDb] = useState(null);
   const [auth, setAuth] = useState(null);
   const [userId, setUserId] = useState(null);
@@ -1469,7 +1472,7 @@ const App = () => {
   const [focusedStudentId, setFocusedStudentId] = useState(null);
   const [showBankModal, setShowBankModal] = useState(false);
   const [rewardState, setRewardState] = useState(null);
-  const [selectedAcademicYear, setSelectedAcademicYear] = useState('115');
+  const [selectedAcademicYear, setSelectedAcademicYear] = useState(() => getInitialAcademicYear(getTodayDate()));
   const [dashboardStudent, setDashboardStudent] = useState(null);
   const [syncData, setSyncData] = useState(null); 
   const [broadcastData, setBroadcastData] = useState(null);
@@ -1482,7 +1485,7 @@ const App = () => {
   const [bcAlign, setBcAlign] = useState("text-center"); 
   const [bcBiauKai, setBcBiauKai] = useState(false);
   
-  const { students, loadingStudents } = useStudents(db, isOffline);
+  const { students, loadingStudents } = useStudents(db, isOffline, !isJg83 || isAuthReady);
   const { bankData, updateBankBalance, setBankBalancedDirectly, setBankData, toggleClaimedSemester } = useStudentBank(db, isAuthReady, isOffline, students, selectedAcademicYear);
   const dailySettlements = useDailySettlements(db, isAuthReady, isOffline);
   const { categories, loadingCategories, addCategory, deleteCategory, editCategory, moveCategory, getInitialSubmissionStatus } = useCategories(db, userId, isAuthReady, setAlertMessage, isOffline, students);
@@ -1490,8 +1493,7 @@ const App = () => {
   const syncFromVoyageLog = useCallback(async (targetDate) => {
     if (!db || isOffline) return null;
     try {
-      const prefix = selectedAcademicYear?.includes('114') ? '' : '115_';
-      const colName = `${prefix}announcements`;
+      const colName = getAnnouncementsCollection(selectedAcademicYear);
 
       const snap = await getDocs(collection(db, colName));
       if (snap.empty) return null;
@@ -1560,15 +1562,25 @@ const App = () => {
     setLoading(false);
   }, [db, isOffline, getInitialSubmissionStatus]);
 
-  const ACADEMIC_YEARS = {
-    '115': { label: '115 學年度 (六年級)', startYear: 2026, endYear: 2027 },
-    '114': { label: '114 學年度 (五年級)', startYear: 2025, endYear: 2026 }
+  const handleAcademicYearChange = (event) => {
+    const academicYear = event.target.value;
+    if (isJg83) {
+      const year = ACADEMIC_YEARS[academicYear];
+      const today = getTodayDate();
+      const firstDay = `${year.startYear}-08-01`;
+      const lastDay = `${year.endYear}-07-31`;
+      setNewAssignmentDate(today >= firstDay && today <= lastDay ? today : firstDay);
+      setSyncData(null);
+    }
+    setSelectedAcademicYear(academicYear);
   };
 
   const academicYear = selectedAcademicYear;
   const currentYearConfig = ACADEMIC_YEARS[selectedAcademicYear] || ACADEMIC_YEARS['115'];
   const startYear = currentYearConfig.startYear;
   const endYear = currentYearConfig.endYear;
+  const academicStart = `${startYear}-08-01`;
+  const academicEnd = `${endYear}-07-31`;
 
   const semesters = [
     { id: 'S1', name: `上學期 (${startYear}/8 - ${endYear}/1)`, startMonth: '08', endMonth: '01', startYear: startYear, endYear: endYear },
@@ -1616,11 +1628,7 @@ const App = () => {
           setUserId(user.uid); 
           setIsAuthReady(true); 
           setIsAuthenticated(true); 
-          if (user.isAnonymous) { 
-            setAuthMode('GUEST'); 
-          } else { 
-            setAuthMode('ADMIN'); 
-          } 
+          setAuthMode(isTeacher(user) ? 'ADMIN' : 'GUEST');
         } else { 
           try { 
             await signInAnonymously(firebaseAuth); 
@@ -1643,7 +1651,33 @@ const App = () => {
   }, []);
 
   const handleGoOffline = () => { setIsOffline(true); setUserId('guest_user'); setIsAuthReady(true); setLoading(false); setIsAuthenticated(true); setAuthMode('GUEST'); };
-  const handleAdminLogin = async (email, password) => { setLoadingLogin(true); setLoginError(''); try { await signInWithEmailAndPassword(auth, email, password); setIsOffline(false); setShowLoginScreen(false); setLoadingLogin(false); } catch (error) { console.error("Login failed", error); if (error.code === 'auth/invalid-email') { setLoginError('Email 格式不正確'); } else if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') { setLoginError('帳號或密碼錯誤'); } else if (error.code === 'auth/too-many-requests') { setLoginError('嘗試次數過多，請稍後再試'); } else { setLoginError('登入失敗：' + error.message); } setLoadingLogin(false); } };
+  const handleAdminLogin = async (email, password) => {
+    setLoadingLogin(true);
+    setLoginError('');
+    try {
+      const { user } = await signInWithEmailAndPassword(auth, email, password);
+      if (!isTeacher(user)) {
+        await signOut(auth);
+        setLoginError('此帳號未獲授權管理本班。');
+        return;
+      }
+      setIsOffline(false);
+      setShowLoginScreen(false);
+    } catch (error) {
+      console.error("Login failed", error);
+      if (error.code === 'auth/invalid-email') {
+        setLoginError('Email 格式不正確');
+      } else if (['auth/user-not-found', 'auth/wrong-password', 'auth/invalid-credential'].includes(error.code)) {
+        setLoginError('帳號或密碼錯誤');
+      } else if (error.code === 'auth/too-many-requests') {
+        setLoginError('嘗試次數過多，請稍後再試。');
+      } else {
+        setLoginError('登入失敗：' + error.message);
+      }
+    } finally {
+      setLoadingLogin(false);
+    }
+  };
   const handleGuestLogin = async () => { setLoadingLogin(true); setLoginError(''); try { if (!auth.currentUser) await signInAnonymously(auth); setShowLoginScreen(false); setIsAuthenticated(true); setLoadingLogin(false); } catch (error) { console.error("Anonymous login failed", error); setLoginError('訪客登入失敗，請稍後再試。'); setLoadingLogin(false); } };
   const handleLogout = async () => { try { await signOut(auth); setAuthMode('GUEST'); setLoginError(''); setLoadingLogin(false); setShowLoginScreen(true); } catch (e) { console.error("Logout failed", e); } };
 
@@ -1705,7 +1739,7 @@ const App = () => {
       setLoading(false); 
     }); 
     return () => unsubscribe(); 
-  }, [isAuthReady, db, userId, loadingCategories, isOffline, selectedSemester]);
+  }, [isAuthReady, db, userId, loadingCategories, isOffline, selectedSemester, selectedAcademicYear]);
 
   const assignmentsForSelectedDate = useMemo(() => { const assignments = allAssignmentsByDate[selectedDisplayDate] || []; return assignments.sort((a, b) => a.order - b.order); }, [allAssignmentsByDate, selectedDisplayDate]);
   const assignmentMap = useMemo(() => { return assignmentsForSelectedDate.reduce((acc, assignment) => { acc[assignment.assignmentName] = { id: assignment.id, submissionStatus: assignment.submissionStatus, makeupClaimed: assignment.makeupClaimed, lateCompletedDate: assignment.lateCompletedDate }; return acc; }, {}); }, [assignmentsForSelectedDate]);
@@ -1713,11 +1747,16 @@ const App = () => {
   useEffect(() => { if (filteredMonths.length > 0) { const currentMonthExists = filteredMonths.some(m => m.id === selectedMonth); if (!currentMonthExists) { setSelectedMonth(filteredMonths[0].id); } } }, [selectedSemester, filteredMonths, selectedMonth]);
   
   const availableDates = useMemo(() => { return Object.keys(allAssignmentsByDate).sort(); }, [allAssignmentsByDate]);
-  const displayedDates = useMemo(() => { const dates = Object.keys(allAssignmentsByDate).sort(); const filteredByMonth = dates.filter(date => { const dateMonth = date.substring(5, 7); return dateMonth === selectedMonth; }).sort(); return filteredByMonth; }, [allAssignmentsByDate, selectedMonth]);
+  const displayedDates = useMemo(() => { const dates = Object.keys(allAssignmentsByDate).sort(); const filteredByMonth = dates.filter(date => { const dateMonth = date.substring(5, 7); return dateMonth === selectedMonth && (!isJg83 || Number(date.slice(0, 4)) === (selectedMonth >= '08' ? startYear : endYear)); }).sort(); return filteredByMonth; }, [allAssignmentsByDate, selectedMonth, startYear, endYear]);
   
   useEffect(() => {
     const currentSelectedMonth = selectedDisplayDate.substring(5, 7);
-    if (currentSelectedMonth !== selectedMonth) {
+    const displayYear = Number(selectedDisplayDate.slice(0, 4));
+    const expectedYear = selectedMonth >= '08' ? startYear : endYear;
+    const hasAvailableDate = displayedDates.includes(selectedDisplayDate);
+    if (currentSelectedMonth !== selectedMonth || (isJg83 && (
+      displayYear !== expectedYear || (displayedDates.length > 0 && !hasAvailableDate)
+    ))) {
       if (displayedDates.length > 0) {
         const now = new Date();
         const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -1738,7 +1777,7 @@ const App = () => {
         if (year) setSelectedDisplayDate(`${year}-${selectedMonth.padStart(2, '0')}-01`);
       }
     }
-  }, [displayedDates, selectedMonth, semesters, selectedSemester, selectedDisplayDate]);
+  }, [displayedDates, selectedMonth, semesters, selectedSemester, selectedDisplayDate, startYear, endYear]);
 
   const studentMissingStats = useMemo(() => {
     const stats = students.map(student => ({ 
@@ -1776,6 +1815,10 @@ const App = () => {
   
   const handleAddNewDate = useCallback(async () => {
     if (!newAssignmentDate) return;
+    if (isJg83 && (newAssignmentDate < academicStart || newAssignmentDate > academicEnd)) {
+      setAlertMessage('請選擇目前學年度內的日期。');
+      return;
+    }
     if (allAssignmentsByDate[newAssignmentDate]) { 
       alert("該日期已存在，請直接在標籤中選擇。"); 
       return; 
@@ -1791,7 +1834,7 @@ const App = () => {
       await executeCreateAssignments(newAssignmentDate, categories.map(c => c.name));
       setAlertMessage(`找不到前日日誌，已自動套用預設科目模板。`);
     }
-  }, [newAssignmentDate, allAssignmentsByDate, syncFromVoyageLog, categories, executeCreateAssignments]);
+  }, [newAssignmentDate, allAssignmentsByDate, syncFromVoyageLog, categories, executeCreateAssignments, academicStart, academicEnd]);
 
   const handleAddNewAssignment = useCallback(async () => {
       if (!selectedDisplayDate) { alert("請先選擇或新增一個日期。"); return; }
@@ -2238,9 +2281,14 @@ const App = () => {
       }; reader.readAsText(file); 
   }, [db, userId, setAlertMessage, allAssignmentsByDate, isOffline, authMode]);
 
-  const isGlobalLoading = loading || loadingCategories || loadingStudents;
+  const rosterMissing = isJg83 && !loadingStudents && students.length === 0;
+  const isGlobalLoading = loading || loadingCategories || loadingStudents || rosterMissing;
+
+  useEffect(() => {
+    if (isJg83) document.title = `${currentYearConfig.className}訂正作業表`;
+  }, [currentYearConfig.className]);
   
-  if (isGlobalLoading && !isAuthReady && !isOffline) {
+  if (!error && isGlobalLoading && !isAuthReady && !isOffline) {
     return ( 
       <div className="flex flex-col items-center justify-center min-h-screen bg-gray-50 p-6">
         <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600 mb-4"></div>
@@ -2251,7 +2299,7 @@ const App = () => {
   }
  
   if (showLoginScreen || (!isAuthenticated && !loading && !loadingCategories)) {
-      return <LoginScreen onAdminLogin={handleAdminLogin} onGuestLogin={handleGuestLogin} isLoading={loadingLogin} errorMsg={loginError} initialMode={showLoginScreen ? 'ADMIN' : 'GUEST'} />;
+      return <LoginScreen onAdminLogin={handleAdminLogin} onGuestLogin={handleGuestLogin} isLoading={loadingLogin} errorMsg={loginError} className={isJg83 ? currentYearConfig.className : '六年甲班'} initialMode={showLoginScreen ? 'ADMIN' : 'GUEST'} />;
   }
  
   if (error) {
@@ -2294,10 +2342,11 @@ const App = () => {
               <button onClick={() => { setLoginError(''); setLoadingLogin(false); setShowLoginScreen(true); }} className="absolute top-4 left-4 flex items-center gap-2 px-4 py-2 bg-blue-100 hover:bg-blue-200 rounded-lg text-blue-700 font-bold transition z-20" title="輸入老師帳號密碼"><Key className="w-5 h-5" />老師登入</button>
           )}
  
-         <div className={`flex items-center justify-center text-5xl font-extrabold text-gray-900 mb-2 ${isOffline ? 'mt-8' : ''}`}><span className="text-6xl mr-3">🐼</span><span className="text-5xl">{selectedAcademicYear.includes('114') ? '五年甲班訂正作業表' : '六年甲班訂正作業表'}</span><span className="text-6xl ml-3">🐻‍❄️</span></div>
+         <div className={`flex items-center justify-center text-5xl font-extrabold text-gray-900 mb-2 ${isOffline ? 'mt-8' : ''}`}><span className="text-6xl mr-3">🐼</span><span className="text-5xl">{currentYearConfig.className}訂正作業表</span><span className="text-6xl ml-3">🐻‍❄️</span></div>
          <p className="text-3xl text-gray-600 mb-4"> {new Date().toLocaleDateString('zh-TW', { year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'long' })}</p>
          <p className={`absolute right-4 text-xl text-gray-500 font-bold z-30 transition-all ${authMode === 'ADMIN' ? 'top-20' : 'top-4'}`}> 版本: {VERSION}</p>
        </header>
+       {rosterMissing && <p role="status" className="p-4 text-center text-2xl font-bold text-amber-800">83 屆學生名單尚未載入。請確認新班 Firebase 的名單與讀取權限。</p>}
        {alertMessage && ( <CustomAlert message={alertMessage} onClose={() => setAlertMessage(null)} /> )}
        
        <div className="flex-1 overflow-x-hidden bg-gray-50 p-4 relative flex flex-col">
@@ -2306,7 +2355,7 @@ const App = () => {
             <label className="font-extrabold text-gray-800 whitespace-nowrap text-3xl">學年：</label>
             <select
               value={selectedAcademicYear}
-              onChange={(e) => setSelectedAcademicYear(e.target.value)}
+              onChange={handleAcademicYearChange}
               className="p-3 text-3xl font-bold border-2 border-gray-300 rounded-xl bg-white shadow-sm"
               disabled={isGlobalLoading}
             >
@@ -2376,6 +2425,8 @@ const App = () => {
                   <input 
                     id="newAssignmentDate" 
                     type="date" 
+                    min={isJg83 ? academicStart : undefined}
+                    max={isJg83 ? academicEnd : undefined}
                     value={newAssignmentDate} 
                     onChange={handleNewAssignmentDateChange} 
                     className="p-2 text-3xl border-none font-bold w-[230px] focus:ring-0 outline-none text-gray-700" 
