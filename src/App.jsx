@@ -2043,7 +2043,7 @@ const App = () => {
               setUnlockClicks(prev => ({ ...prev, [cellKey]: (prev[cellKey] || 0) + 1 }));
               return;
           }
-          const directWrite = isJg83Preview && !isStrictMode && auth?.currentUser?.isAnonymous;
+          const directWrite = !isStrictMode && auth?.currentUser?.isAnonymous;
           const nextStatus = status === true ? false : status === false ? 'late' : !isStrictMode;
           const started = performance.now();
           correctionsInFlight.current.add(cellKey);
@@ -2077,7 +2077,9 @@ const App = () => {
                               : item),
                       };
                   });
-                  console.debug(`Correction Firestore acknowledgment: ${Math.round(performance.now() - started)} ms`);
+                  if (isJg83Preview) {
+                      console.debug(`Correction Firestore acknowledgment: ${Math.round(performance.now() - started)} ms`);
+                  }
                   setUnlockClicks(prev => {
                       const next = { ...prev };
                       delete next[cellKey];
