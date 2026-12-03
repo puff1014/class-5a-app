@@ -5,7 +5,7 @@ import {
   getAuth, signInAnonymously, signInWithEmailAndPassword, signOut, onAuthStateChanged 
 } from 'firebase/auth';
 import { 
-  initializeFirestore, collection, onSnapshot, doc, setDoc, deleteDoc, query, Timestamp, getDocs, writeBatch, serverTimestamp, where, deleteField, getDoc, orderBy, limit
+  initializeFirestore, collection, onSnapshot, doc, setDoc, updateDoc, FieldPath, deleteDoc, query, Timestamp, getDocs, writeBatch, serverTimestamp, where, deleteField, getDoc, orderBy, limit
 } from 'firebase/firestore';
 import { useDrag, useDrop, DndProvider } from 'react-dnd'; 
 import { HTML5Backend } from 'react-dnd-html5-backend';
@@ -2043,11 +2043,15 @@ const App = () => {
               setUnlockClicks(prev => ({ ...prev, [cellKey]: (prev[cellKey] || 0) + 1 }));
               return;
           }
+          const directWrite = isJg83Preview && !isStrictMode && auth?.currentUser?.isAnonymous;
+          const nextStatus = status === true ? false : status === false ? 'late' : !isStrictMode;
           const started = performance.now();
           correctionsInFlight.current.add(cellKey);
-          setPendingCorrections(prev => ({ ...prev, [cellKey]: true }));
+          setPendingCorrections(prev => ({
+              ...prev,
+              [cellKey]: { nextStatus: directWrite ? nextStatus : undefined },
+          }));
           if (isJg83Preview) {
-              const nextStatus = status === true ? false : status === false ? 'late' : !isStrictMode;
               correctionPaints.current.set(cellKey, {
                   date: selectedDisplayDate, assignmentId: assignmentData.id, studentId, nextStatus, started,
               });
@@ -2056,6 +2060,20 @@ const App = () => {
               }));
           }
           try {
+              if (directWrite) {
+                  await updateDoc(
+                      doc(db, getAssignmentCollectionPath(), assignmentData.id),
+                      new FieldPath('submissionStatus', studentId), nextStatus,
+                      'lastGuestCorrectionStudentId', studentId,
+                  );
+                  console.debug(`Correction Firestore acknowledgment: ${Math.round(performance.now() - started)} ms`);
+                  setUnlockClicks(prev => {
+                      const next = { ...prev };
+                      delete next[cellKey];
+                      return next;
+                  });
+                  return;
+              }
               const token = await auth?.currentUser?.getIdToken();
               const tokenReady = performance.now();
               if (!token) {
@@ -2097,9 +2115,11 @@ const App = () => {
                   return next;
               });
               if (reward) setRewardState({ type: reward });
-          } catch {
+          } catch (error) {
               correctionPaints.current.delete(cellKey);
-              setAlertMessage('無法儲存訂正狀態，請稍後再試。');
+              setAlertMessage(directWrite && error.code === 'permission-denied'
+                  ? '這一格或當日結算狀態已有變更，請確認同步後的畫面再點選。'
+                  : '無法儲存訂正狀態，請稍後再試。');
           } finally {
               correctionsInFlight.current.delete(cellKey);
               setPendingCorrections(prev => {
@@ -2644,12 +2664,14 @@ const App = () => {
                                             {assignmentsForSelectedDate.map((assignment) => {
                                                 const assignmentName = assignment.assignmentName;
                                                 const assignmentData = isJg83 && !isOffline ? assignment : assignmentMap[assignmentName];
-                                                const saving = pendingCorrections[`${student.id}-${assignment.id}`];
-                                                const status = assignmentData ? assignmentData.submissionStatus[student.id] ?? true : true;
+                                                const pending = pendingCorrections[`${student.id}-${assignment.id}`];
+                                                const saving = Boolean(pending);
+                                                const status = pending?.nextStatus ?? assignmentData?.submissionStatus[student.id] ?? true;
+                                                const showSpinner = saving && pending.nextStatus === undefined;
                                                 return (
                                                     <td key={`${student.id}-${assignment.id}`} className="px-1 py-4 whitespace-nowrap text-center" style={{ minWidth: '150px' }}>
                                                         <div className="relative inline-block">
-                                                            <button onClick={() => handleToggleSubmission(assignment, student.id, status)} disabled={isGlobalLoading || saving || (isJg83 && !isOffline && !settlementsReady)} aria-busy={saving || undefined} className={`p-2 rounded-lg transition duration-150 shadow-md disabled:cursor-not-allowed relative ${status === true ? 'bg-green-200 text-green-700 hover:bg-green-300' : (status === 'late' ? 'bg-yellow-100 text-yellow-700 hover:bg-yellow-200' : 'bg-white border-4 border-red-300 text-red-500 hover:bg-red-50')}`} aria-label={saving ? '儲存中' : status === true ? '已完成' : (status === 'late' ? '遲繳' : '待完成')}> {saving ? <RefreshCw className="h-10 w-10 animate-spin" aria-hidden="true" /> : status === false ? ( <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg> ) : ( <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg> )} </button>
+                                                            <button onClick={() => handleToggleSubmission(assignment, student.id, status)} disabled={isGlobalLoading || saving || (isJg83 && !isOffline && !settlementsReady)} aria-busy={saving || undefined} className={`p-2 rounded-lg transition duration-150 shadow-md disabled:cursor-not-allowed relative ${status === true ? 'bg-green-200 text-green-700 hover:bg-green-300' : (status === 'late' ? 'bg-yellow-100 text-yellow-700 hover:bg-yellow-200' : 'bg-white border-4 border-red-300 text-red-500 hover:bg-red-50')}`} aria-label={saving ? '儲存中' : status === true ? '已完成' : (status === 'late' ? '遲繳' : '待完成')}> {showSpinner ? <RefreshCw className="h-10 w-10 animate-spin" aria-hidden="true" /> : status === false ? ( <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg> ) : ( <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg> )} </button>
                                                         </div>
                                                     </td>
                                                 );
