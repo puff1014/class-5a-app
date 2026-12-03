@@ -38,3 +38,11 @@ Vercel 的 `VERCEL_ENV` 用於辨識 Preview。兩個班級的正式 Firebase �
 ```sh
 FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 node --test tests/correction-status.emulator.mjs
 ```
+
+Preview 的訪客在未結算日期可使用前端 Firestore SDK 直接更新訂正格。將 `firestore.jg83-preview.rules` 發布到獨立測試專案，以限制一次只能更新一格並核對日結算。正式專案的規則含其他教師端功能，這份 Preview 規則只用於獨立測試資料庫。
+
+模擬器須載入該規則，並同時啟動 Firestore 與 Authentication，才能執行下列測試。
+
+```sh
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 node --test tests/direct-correction.emulator.mjs
+```
