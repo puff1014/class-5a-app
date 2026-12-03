@@ -1267,7 +1267,18 @@ const MISSING_COLOR_TIERS = [
 
 const getMissingColorClasses = (count) => { if (count === 0) return { bg: 'bg-white', border: 'border-gray-200', text: 'text-gray-400', countText: 'text-gray-800' }; const tier = MISSING_COLOR_TIERS.find(t => count <= t.max); return tier ? tier.colors : MISSING_COLOR_TIERS[MISSING_COLOR_TIERS.length - 1].colors; };
 
-const MissingColorExplanation = () => { const legendTiers = MISSING_COLOR_TIERS.map(tier => ({ count: tier.label, classes: tier.colors })); return (<div className="mt-8 p-4 sm:p-6 bg-white rounded-xl shadow-xl border border-gray-200"><h3 className="text-4xl font-bold text-gray-800 mb-6 flex items-center"><span className="text-pink-500 text-5xl mr-3">🎨</span>顏色分級說明</h3><div className="grid grid-cols-5 gap-1 sm:gap-2">{legendTiers.map((item, index) => (<div key={index} className={`py-3 px-2 rounded-xl text-center cursor-default ${item.classes.bg} ${item.classes.border} border-2 border-b-[6px] flex items-center justify-center`}><p className={`text-xs sm:text-xl lg:text-2xl font-black ${item.classes.text} leading-tight`}>{item.count}</p></div>))}</div></div>); };
+const MissingColorExplanation = () => {
+  const legendTiers = MISSING_COLOR_TIERS.map(tier => ({ count: tier.label, classes: tier.colors }));
+  return (
+    <details className="group mt-8 p-4 sm:p-6 bg-white rounded-xl shadow-xl border border-gray-200 shrink-0">
+      <summary className="flex items-center cursor-pointer list-none text-2xl sm:text-4xl font-bold text-gray-800 min-h-12 [&::-webkit-details-marker]:hidden">
+        <span aria-hidden="true" className="mr-3">🎨</span>顏色分級說明
+        <span aria-hidden="true" className="ml-auto text-2xl group-open:rotate-180">▼</span>
+      </summary>
+      <div className="mt-6 grid grid-cols-5 gap-1 sm:gap-2">{legendTiers.map((item, index) => (<div key={index} className={`py-3 px-2 rounded-xl text-center cursor-default ${item.classes.bg} ${item.classes.border} border-2 border-b-[6px] flex items-center justify-center`}><p className={`text-xs sm:text-xl lg:text-2xl font-black ${item.classes.text} leading-tight`}>{item.count}</p></div>))}</div>
+    </details>
+  );
+};
 
 const MonthlyStudentStats = ({ monthlyStats, months }) => { 
     const studentIds = useMemo(() => Object.keys(monthlyStats).sort((a, b) => parseInt(a, 10) - parseInt(b, 10)), [monthlyStats]); 
@@ -2937,7 +2948,6 @@ const App = () => {
                 </div>
             </div>
             
-            <MissingColorExplanation />
             <div className="mt-12 p-6 bg-gray-50 rounded-xl shadow-inner border border-gray-200 shrink-0">
                 <h2 className="text-4xl font-extrabold text-gray-800 mb-6 flex items-center"><span className="text-5xl mr-3">⚠️</span><span className="text-4xl">全班未訂正統計</span></h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
@@ -3004,6 +3014,7 @@ const App = () => {
                     })}
                 </div>
             </div>
+            <MissingColorExplanation />
             <MonthlyStudentStats monthlyStats={monthlyStudentStats} months={filteredMonths} />
         </div>
         
