@@ -5,7 +5,7 @@ import {
   getAuth, signInAnonymously, signInWithEmailAndPassword, signOut, onAuthStateChanged 
 } from 'firebase/auth';
 import { 
-  initializeFirestore, collection, onSnapshot, doc, setDoc, updateDoc, FieldPath, deleteDoc, query, Timestamp, getDocs, writeBatch, serverTimestamp, where, deleteField, getDoc, orderBy, limit
+  initializeFirestore, collection, onSnapshot, doc, setDoc, updateDoc, FieldPath, deleteDoc, query, Timestamp, getDocs, writeBatch, serverTimestamp, where, deleteField, getDoc, orderBy, limit, runTransaction
 } from 'firebase/firestore';
 import { useDrag, useDrop, DndProvider } from 'react-dnd'; 
 import { HTML5Backend } from 'react-dnd-html5-backend';
@@ -54,6 +54,7 @@ const INITIAL_CATEGORIES = [{ name: '數課', order: 0 }, { name: '數習', orde
 const ItemTypes = { ASSIGNMENT: 'assignment' };
 
 const getAssignmentCollectionPath = () => `/artifacts/${appId}/public/data/assignments`;
+const getAssignmentDatesPath = () => `/artifacts/${appId}/public/data/assignment_dates`;
 const getCategoryCollectionPath = () => `/artifacts/${appId}/public/data/categories`;
 const getBankCollectionPath = () => `/artifacts/${appId}/public/data/student_bank`;
 const getDailySettlementPath = () => `/artifacts/${appId}/public/data/daily_settlements`;
@@ -1482,7 +1483,9 @@ const App = () => {
   const [rewardState, setRewardState] = useState(null);
   const [selectedAcademicYear, setSelectedAcademicYear] = useState(() => getInitialAcademicYear(getTodayDate()));
   const [dashboardStudent, setDashboardStudent] = useState(null);
-  const [syncData, setSyncData] = useState(null); 
+  const [syncData, setSyncData] = useState(null);
+  const [assignmentDates, setAssignmentDates] = useState([]);
+  const manualAssignmentTags = isJg83 && selectedAcademicYear === '115';
   const [broadcastData, setBroadcastData] = useState(null);
   const [dismissedBroadcastTime, setDismissedBroadcastTime] = useState(null);
   const [showBroadcastEditor, setShowBroadcastEditor] = useState(false);
@@ -1497,6 +1500,13 @@ const App = () => {
   const { bankData, updateBankBalance, setBankBalancedDirectly, setBankData, toggleClaimedSemester } = useStudentBank(db, isAuthReady, isOffline, students, selectedAcademicYear);
   const { settlements: dailySettlements, settlementsReady, settlementsError } = useDailySettlements(db, isAuthReady, isOffline);
   const { categories, loadingCategories, addCategory, deleteCategory, editCategory, moveCategory, getInitialSubmissionStatus } = useCategories(db, userId, isAuthReady, setAlertMessage, isOffline, students);
+
+  useEffect(() => {
+    if (!manualAssignmentTags || isOffline || !db || !isAuthReady) return;
+    return onSnapshot(collection(db, getAssignmentDatesPath()), snapshot => {
+      setAssignmentDates(snapshot.docs.map(dateDoc => dateDoc.id));
+    }, error => console.error('Error fetching assignment dates:', error));
+  }, [manualAssignmentTags, isOffline, db, isAuthReady]);
 
   const syncFromVoyageLog = useCallback(async (targetDate) => {
     if (!db || isOffline) return null;
@@ -1521,7 +1531,7 @@ const App = () => {
       const formattedTarget = String(targetDate).replace(/\//g, "-");
       let chosenLog = allLogs.find(log => log.date < formattedTarget);
 
-      if (!chosenLog) {
+      if (!chosenLog && !manualAssignmentTags) {
         chosenLog = allLogs[0];
       }
 
@@ -1537,7 +1547,7 @@ const App = () => {
       console.error("同步失敗:", e);
       return null;
     }
-  }, [db, isOffline, selectedAcademicYear]);
+  }, [db, isOffline, selectedAcademicYear, manualAssignmentTags]);
 
   const executeCreateAssignments = useCallback(async (date, assignmentNames) => {
     setLoading(true);
@@ -1569,6 +1579,28 @@ const App = () => {
     setSelectedDisplayDate(date);
     setLoading(false);
   }, [db, isOffline, getInitialSubmissionStatus]);
+
+  const createEmptyAssignmentDate = useCallback(async date => {
+    if (authMode !== 'ADMIN' && !isOffline) return;
+    if (!isOffline && (!db || !userId)) return;
+
+    setLoading(true);
+    try {
+      if (!isOffline) {
+        await setDoc(doc(db, getAssignmentDatesPath(), date), { date }, { merge: true });
+      }
+      setAssignmentDates(prev => prev.includes(date) ? prev : [...prev, date]);
+      const month = date.slice(5, 7);
+      setSelectedSemester(month >= '02' && month <= '07' ? 'S2' : 'S1');
+      setSelectedMonth(month);
+      setSelectedDisplayDate(date);
+    } catch (error) {
+      console.error('Error creating assignment date:', error);
+      setAlertMessage('新增日期失敗，請確認網路連線或權限後再試。');
+    } finally {
+      setLoading(false);
+    }
+  }, [authMode, db, isOffline, userId]);
 
   const handleAcademicYearChange = (event) => {
     const academicYear = event.target.value;
@@ -1619,15 +1651,18 @@ const App = () => {
   }, [allAssignmentsByDate, pendingCorrections]);
 
   useEffect(() => {
-    const realM = new Date().getMonth() + 1;
-    const realSem = (realM >= 2 && realM <= 7) ? 'S2' : 'S1';
-    if (selectedSemester === realSem) {
-      setSelectedMonth(String(realM).padStart(2, '0'));
-    } else if (selectedSemester === 'S1') {
-      setSelectedMonth('08');
-    } else {
-      setSelectedMonth('02');
-    }
+    const realMonth = new Date().getMonth() + 1;
+    const realSemester = (realMonth >= 2 && realMonth <= 7) ? 'S2' : 'S1';
+    const defaultMonth = selectedSemester === realSemester
+      ? String(realMonth).padStart(2, '0')
+      : selectedSemester === 'S1' ? '08' : '02';
+    setSelectedMonth(month => {
+      const selectedDateMonth = selectedDisplayDate.slice(5, 7);
+      const selectedDateSemester = selectedDateMonth >= '02' && selectedDateMonth <= '07' ? 'S2' : 'S1';
+      if (manualAssignmentTags && selectedDisplayDate >= academicStart && selectedDisplayDate <= academicEnd
+        && selectedDateMonth === month && selectedDateSemester === selectedSemester) return month;
+      return defaultMonth;
+    });
   }, [selectedAcademicYear, selectedSemester]);
 
   const months = useMemo(() => [ { id: '08', name: `8月`, color: 'bg-green-500', semester: 'S1' }, { id: '09', name: `9月`, color: 'bg-teal-500', semester: 'S1' }, { id: '10', name: `10月`, color: 'bg-cyan-500', semester: 'S1' }, { id: '11', name: `11月`, color: 'bg-blue-500', semester: 'S1' }, { id: '12', name: `12月`, color: 'bg-indigo-500', semester: 'S1' }, { id: '01', name: `1月`, color: 'bg-purple-500', semester: 'S1' }, { id: '02', name: `2月`, color: 'bg-pink-500', semester: 'S2' }, { id: '03', name: `3月`, color: 'bg-rose-500', semester: 'S2' }, { id: '04', name: `4月`, color: 'bg-red-500', semester: 'S2' }, { id: '05', name: `5月`, color: 'bg-orange-500', semester: 'S2' }, { id: '06', name: `6月`, color: 'bg-amber-500', semester: 'S2' }, { id: '07', name: `7月`, color: 'bg-yellow-500', semester: 'S2' }, ], []);
@@ -1770,8 +1805,14 @@ const App = () => {
   const filteredMonths = useMemo(() => { const currentSemesterData = semesters.find(s => s.id === selectedSemester); if (!currentSemesterData) return months; return months.filter(m => m.semester === selectedSemester); }, [months, selectedSemester, semesters]);
   useEffect(() => { if (filteredMonths.length > 0) { const currentMonthExists = filteredMonths.some(m => m.id === selectedMonth); if (!currentMonthExists) { setSelectedMonth(filteredMonths[0].id); } } }, [selectedSemester, filteredMonths, selectedMonth]);
   
-  const availableDates = useMemo(() => { return Object.keys(allAssignmentsByDate).sort(); }, [allAssignmentsByDate]);
-  const displayedDates = useMemo(() => { const dates = Object.keys(allAssignmentsByDate).sort(); const filteredByMonth = dates.filter(date => { const dateMonth = date.substring(5, 7); return dateMonth === selectedMonth && (!isJg83 || Number(date.slice(0, 4)) === (selectedMonth >= '08' ? startYear : endYear)); }).sort(); return filteredByMonth; }, [allAssignmentsByDate, selectedMonth, startYear, endYear]);
+  const availableDates = useMemo(() => {
+    const dates = Object.keys(allAssignmentsByDate);
+    return [...new Set(manualAssignmentTags ? dates.concat(assignmentDates) : dates)].sort();
+  }, [allAssignmentsByDate, assignmentDates, manualAssignmentTags]);
+  const displayedDates = useMemo(() => availableDates.filter(date =>
+    date.slice(5, 7) === selectedMonth
+    && (!isJg83 || Number(date.slice(0, 4)) === (selectedMonth >= '08' ? startYear : endYear))
+  ), [availableDates, selectedMonth, startYear, endYear]);
   
   useEffect(() => {
     const currentSelectedMonth = selectedDisplayDate.substring(5, 7);
@@ -1838,12 +1879,12 @@ const App = () => {
   const handleNewAssignmentDateChange = (e) => { setNewAssignmentDate(e.target.value); };
   
   const handleAddNewDate = useCallback(async () => {
-    if (!newAssignmentDate) return;
+    if (!newAssignmentDate || (manualAssignmentTags && authMode !== 'ADMIN' && !isOffline)) return;
     if (isJg83 && (newAssignmentDate < academicStart || newAssignmentDate > academicEnd)) {
       setAlertMessage('請選擇目前學年度內的日期。');
       return;
     }
-    if (allAssignmentsByDate[newAssignmentDate]) { 
+    if (availableDates.includes(newAssignmentDate)) {
       alert("該日期已存在，請直接在標籤中選擇。"); 
       return; 
     }
@@ -1853,18 +1894,22 @@ const App = () => {
     setLoading(false);
 
     if (syncResult) {
-      setSyncData({ targetDate: newAssignmentDate, ...syncResult });
+      setSyncData({ targetDate: newAssignmentDate, creatingDate: true, ...syncResult });
+    } else if (manualAssignmentTags) {
+      await createEmptyAssignmentDate(newAssignmentDate);
     } else {
       await executeCreateAssignments(newAssignmentDate, categories.map(c => c.name));
       setAlertMessage(`找不到前日日誌，已自動套用預設科目模板。`);
     }
-  }, [newAssignmentDate, allAssignmentsByDate, syncFromVoyageLog, categories, executeCreateAssignments, academicStart, academicEnd]);
+  }, [newAssignmentDate, availableDates, syncFromVoyageLog, categories, executeCreateAssignments, academicStart, academicEnd, manualAssignmentTags, authMode, isOffline, createEmptyAssignmentDate]);
 
-  const handleAddNewAssignment = useCallback(async () => {
+  const handleAddNewAssignment = useCallback(async (category = null) => {
       if (!selectedDisplayDate) { alert("請先選擇或新增一個日期。"); return; }
       
-      const name = "新增作業";
+      if (category && authMode !== 'ADMIN' && !isOffline) return;
+      const name = category?.name ?? '新增作業';
       const currentAssignments = assignmentsForSelectedDate || [];
+      if (category && currentAssignments.some(item => item.assignmentName === name)) return;
       const maxOrder = currentAssignments.reduce((max, item) => Math.max(max, item.order || 0), -1);
       const newOrder = maxOrder + 1;
 
@@ -1882,21 +1927,42 @@ const App = () => {
       setLoading(true);
       try { 
           const collectionRef = collection(db, getAssignmentCollectionPath()); 
-          await setDoc(doc(collectionRef), { 
-              assignmentName: name, 
-              assignmentDate: selectedDisplayDate, 
-              order: newOrder, 
-              submissionStatus: getInitialSubmissionStatus, 
-              makeupClaimed: {}, 
-              createdAt: serverTimestamp() 
-          }); 
+          const data = {
+              assignmentName: name,
+              assignmentDate: selectedDisplayDate,
+              order: newOrder,
+              submissionStatus: getInitialSubmissionStatus,
+              makeupClaimed: {},
+              createdAt: serverTimestamp(),
+          };
+          if (category) {
+              const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(name));
+              const labelKey = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+              const dateRef = doc(db, getAssignmentDatesPath(), selectedDisplayDate);
+              const assignmentRef = doc(collectionRef);
+              await runTransaction(db, async transaction => {
+                  const dateMarker = await transaction.get(dateRef);
+                  const existingId = dateMarker.get('tagAssignments')?.[labelKey];
+                  if (existingId) {
+                      const existing = await transaction.get(doc(collectionRef, existingId));
+                      if (existing.get('assignmentDate') === selectedDisplayDate && existing.get('assignmentName') === name) return;
+                  }
+                  transaction.set(assignmentRef, data);
+                  transaction.set(dateRef, {
+                      date: selectedDisplayDate,
+                      tagAssignments: { [labelKey]: assignmentRef.id },
+                  }, { merge: true });
+              });
+          } else {
+              await setDoc(doc(collectionRef), data);
+          }
       } catch (e) { 
           console.error("Error adding assignment:", e); 
           setAlertMessage("新增作業失敗。"); 
       } finally { 
           setLoading(false); 
       }
-  }, [selectedDisplayDate, isOffline, assignmentsForSelectedDate, getInitialSubmissionStatus, db, userId]);
+  }, [selectedDisplayDate, isOffline, assignmentsForSelectedDate, getInitialSubmissionStatus, db, userId, authMode]);
 
   const handleDeleteAssignment = useCallback(async (id, name, force) => {
       if (authMode !== 'ADMIN' && !isOffline) return; if (!force && !window.confirm(`確定要刪除作業「${name}」嗎？`)) return;
@@ -2345,15 +2411,159 @@ const App = () => {
       }
   }, [authMode, isOffline, loading, loadingCategories, loadingStudents, selectedDisplayDate, assignmentsForSelectedDate, students, dailySettlements, db, userId]);
 
-  const handleEditCurrentDate = useCallback(async (targetOldDate) => { const oldDate = typeof targetOldDate === 'string' ? targetOldDate : selectedDisplayDate; if (authMode !== 'ADMIN' || !oldDate) return; const newDate = prompt(`請輸入新的日期以取代 ${oldDate} (格式: YYYY-MM-DD)`, oldDate); if (!newDate || newDate === oldDate) return; const datePattern = /^\d{4}-\d{2}-\d{2}$/; if (!datePattern.test(newDate)) { alert("日期格式不正確，請使用 YYYY-MM-DD格式。"); return; } if (allAssignmentsByDate[newDate]) { alert(`日期 ${newDate} 已經存在作業資料，無法直接修改日期至此日。請手動遷移或刪除目標日期資料。`); return; } if (isOffline) { setAllAssignmentsByDate(prev => { const newMap = { ...prev }; newMap[newDate] = newMap[oldDate].map(a => ({...a, assignmentDate: newDate})); delete newMap[oldDate]; return newMap; }); setSelectedDisplayDate(newDate); setAlertMessage(`[離線] 日期已修改為 ${newDate}`); return; } if (!db || !userId) return; setLoading(true); try { const batch = writeBatch(db); const assignments = allAssignmentsByDate[oldDate] || []; const path = getAssignmentCollectionPath(); if (assignments.length === 0) { setAlertMessage("該日期沒有作業資料可供移動。"); setLoading(false); return; } assignments.forEach(assignment => { const docRef = doc(db, path, assignment.id); batch.update(docRef, { assignmentDate: newDate }); }); await batch.commit(); setSelectedDisplayDate(newDate); setAlertMessage(`日期已成功從 ${oldDate} 修改為 ${newDate}`); } catch(e) { console.error("Error modifying date:", e); setAlertMessage("修改日期失敗，請檢查網路或權限。"); } finally { setLoading(false); } }, [authMode, selectedDisplayDate, allAssignmentsByDate, isOffline, db, userId]);
-  const handleBatchDelete = useCallback(async (assignmentIds, successMessage, failureMessage) => { if (authMode !== 'ADMIN' && !isOffline) { setAlertMessage("權限不足：只有老師可以執行批次刪除。"); return false; } if (isOffline) { setAllAssignmentsByDate(prev => { const newMap = { ...prev }; Object.keys(newMap).forEach(date => { newMap[date] = newMap[date].filter(a => !assignmentIds.includes(a.id)); }); return newMap; }); setAlertMessage(successMessage + " (離線)"); return true; } if (!db || !userId || assignmentIds.length === 0) return false; setLoading(true); try { const batch = writeBatch(db); const path = getAssignmentCollectionPath(); assignmentIds.forEach(id => { if (id) { const docRef = doc(db, path, id); batch.delete(docRef); } }); await batch.commit(); setAlertMessage(successMessage); return true; } catch (e) { console.error("Error during batch delete: ", e); setAlertMessage(failureMessage); return false; } finally { setLoading(false); } }, [db, userId, setAlertMessage, isOffline, authMode]);
+  const handleEditCurrentDate = useCallback(async (targetOldDate) => {
+    const oldDate = typeof targetOldDate === 'string' ? targetOldDate : selectedDisplayDate;
+    if (authMode !== 'ADMIN' || !oldDate) return;
+    const newDate = prompt(`請輸入新的日期以取代 ${oldDate} (格式: YYYY-MM-DD)`, oldDate);
+    if (!newDate || newDate === oldDate) return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
+      alert('日期格式不正確，請使用 YYYY-MM-DD 格式。');
+      return;
+    }
+    const hasDateMarker = manualAssignmentTags && assignmentDates.includes(oldDate);
+    if (manualAssignmentTags && (newDate < academicStart || newDate > academicEnd)) {
+      setAlertMessage('請選擇目前學年度內的日期。');
+      return;
+    }
+    if (availableDates.includes(newDate)) {
+      alert(`日期 ${newDate} 已經存在，請使用其他日期。`);
+      return;
+    }
+    const assignments = allAssignmentsByDate[oldDate] || [];
+    if (assignments.length === 0 && !hasDateMarker) {
+      setAlertMessage('該日期沒有作業資料可供移動。');
+      return;
+    }
+    if (!isOffline && (!db || !userId)) return;
+
+    setLoading(true);
+    try {
+      if (isOffline) {
+        setAllAssignmentsByDate(prev => {
+          const next = { ...prev, [newDate]: assignments.map(a => ({ ...a, assignmentDate: newDate })) };
+          delete next[oldDate];
+          return next;
+        });
+      } else {
+        const batch = writeBatch(db);
+        assignments.forEach(assignment => {
+          batch.update(doc(db, getAssignmentCollectionPath(), assignment.id), { assignmentDate: newDate });
+        });
+        if (hasDateMarker) {
+          batch.set(doc(db, getAssignmentDatesPath(), newDate), { date: newDate });
+          batch.delete(doc(db, getAssignmentDatesPath(), oldDate));
+        }
+        await batch.commit();
+      }
+      if (hasDateMarker) {
+        setAssignmentDates(prev => [...new Set([...prev.filter(date => date !== oldDate), newDate])]);
+        const month = newDate.slice(5, 7);
+        setSelectedSemester(month >= '02' && month <= '07' ? 'S2' : 'S1');
+        setSelectedMonth(month);
+      }
+      setSelectedDisplayDate(newDate);
+      setAlertMessage(`日期已成功從 ${oldDate} 修改為 ${newDate}`);
+    } catch (error) {
+      console.error('Error modifying date:', error);
+      setAlertMessage('修改日期失敗，請檢查網路或權限。');
+    } finally {
+      setLoading(false);
+    }
+  }, [authMode, selectedDisplayDate, allAssignmentsByDate, isOffline, db, userId,
+    manualAssignmentTags, assignmentDates, availableDates, academicStart, academicEnd]);
+
+  const handleBatchDelete = useCallback(async (assignmentIds, dateMarkers, successMessage, failureMessage) => {
+    if (authMode !== 'ADMIN' && !isOffline) {
+      setAlertMessage('權限不足：只有老師可以執行批次刪除。');
+      return false;
+    }
+    if (assignmentIds.length === 0 && dateMarkers.length === 0) return false;
+    if (!isOffline && (!db || !userId)) return false;
+    setLoading(true);
+    try {
+      if (isOffline) {
+        setAllAssignmentsByDate(prev => {
+          const next = {};
+          for (const [date, assignments] of Object.entries(prev)) {
+            const remaining = assignments.filter(assignment => !assignmentIds.includes(assignment.id));
+            if (remaining.length > 0 || !dateMarkers.includes(date)) next[date] = remaining;
+          }
+          return next;
+        });
+      } else {
+        const batch = writeBatch(db);
+        assignmentIds.forEach(id => batch.delete(doc(db, getAssignmentCollectionPath(), id)));
+        dateMarkers.forEach(date => batch.delete(doc(db, getAssignmentDatesPath(), date)));
+        await batch.commit();
+      }
+      if (dateMarkers.length > 0) {
+        setAssignmentDates(prev => prev.filter(date => !dateMarkers.includes(date)));
+      }
+      setAlertMessage(successMessage + (isOffline ? ' (離線)' : ''));
+      return true;
+    } catch (error) {
+      console.error('Delete failed:', error);
+      setAlertMessage(failureMessage);
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  }, [db, userId, isOffline, authMode]);
+
   const handleDeleteStudentGlobalData = useCallback(async (studentId, studentName) => { if (authMode !== 'ADMIN' && !isOffline) { setAlertMessage("權限不足。"); return; } if (isOffline) { setAllAssignmentsByDate(prev => { const newMap = { ...prev }; Object.keys(newMap).forEach(date => { newMap[date] = newMap[date].map(a => { const newStatus = { ...a.submissionStatus }; delete newStatus[studentId]; return { ...a, submissionStatus: newStatus }; }); }); return newMap; }); setAlertMessage(`[離線] 成功刪除 ${studentName} 的所有訂正紀錄。`); return; } if (!db || !userId) return; if (!window.confirm(`【極度危險】確定要永久刪除學生 ${studentName} (${studentId}) 在所有日期上的所有訂正紀錄嗎？此操作不可逆轉！`)) { return; } setLoading(true); try { const path = getAssignmentCollectionPath(); const assignmentCollection = collection(db, path); const snapshot = await getDocs(assignmentCollection); const batch = writeBatch(db); let updateCount = 0; snapshot.docs.forEach(doc => { const docRef = doc.ref; const data = doc.data(); const submissionStatus = data.submissionStatus || {}; if (submissionStatus.hasOwnProperty(studentId)) { const newSubmissionStatus = { ...submissionStatus }; delete newSubmissionStatus[studentId]; batch.set(docRef, { submissionStatus: newSubmissionStatus }, { merge: true }); updateCount++; } }); await batch.commit(); setAlertMessage(`成功刪除 ${studentName} 的所有訂正紀錄 (${updateCount} 筆作業文件受到影響)。`); } catch (e) { console.error("Error deleting student data:", e); setAlertMessage("刪除學生數據失敗，請檢查權限或連線。"); } finally { setLoading(false); } }, [db, userId, setAlertMessage, isOffline, authMode]);
-  const showConfirmation = useCallback((type, data) => { if (authMode !== 'ADMIN' && !isOffline) { setAlertMessage("權限不足。"); return; } let title, message, confirmTitle, confirmColor; switch(type) { case 'DAILY': title = `🧨 確定刪除 ${selectedDisplayDate} 的所有紀錄嗎？`; message = `此操作將永久移除 ${selectedDisplayDate} 的所有 ${assignmentsForSelectedDate.length} 筆作業紀錄。刪除後不可恢復。`; confirmTitle = '日期'; confirmColor = 'bg-gray-900'; break; case 'MONTHLY': title = `💣 確認刪除 ${data.monthName} 的所有作業紀錄？`; message = `此操作將永久移除 ${data.monthName} 期間所有 ${data.count} 筆作業紀錄。請務必謹慎！`; confirmTitle = '月份'; confirmColor = 'bg-amber-800'; break; case 'SEMESTER': title = `☢️ 極度危險：確認刪除 ${data.semName} 的所有資料？`; message = `此操作將永久移除 ${data.semName} 期間所有 ${data.count} 筆紀錄。這是最高級別的刪除，數據將無法找回！`; confirmTitle = '學期'; confirmColor = 'bg-rose-500'; break; default: return; } setConfirmationModal({ title, message, confirmTitle, confirmColor, action: type, data }); }, [selectedDisplayDate, assignmentsForSelectedDate, authMode, isOffline]);
-  const handleDeleteDateAssignments = useCallback(() => { if (assignmentsForSelectedDate.length === 0) { alert(`日期 ${selectedDisplayDate} 沒有任何作業紀錄可以刪除。`); return; } showConfirmation('DAILY', {}); }, [assignmentsForSelectedDate, selectedDisplayDate, showConfirmation]);
-  const handleDeleteMonthAssignments = useCallback(() => { const monthName = months.find(m => m.id === selectedMonth)?.name || '該月'; const assignmentIdsToDelete = []; Object.keys(allAssignmentsByDate).forEach(date => { const dateMonth = date.substring(5, 7); if (dateMonth === selectedMonth) { (allAssignmentsByDate[date] || []).forEach(assignment => { if (assignment.id) assignmentIdsToDelete.push(assignment.id); }); } }); if (assignmentIdsToDelete.length === 0) { alert(`${monthName} 期間沒有找到作業紀錄可以刪除。`); return; } showConfirmation('MONTHLY', { monthName, count: assignmentIdsToDelete.length }); }, [allAssignmentsByDate, selectedMonth, months, showConfirmation]);
-  const handleDeleteSemesterAssignments = useCallback(() => { const semesterData = semesters.find(s => s.id === selectedSemester); const semName = semesterData ? semesterData.name : '全部'; const assignmentIdsToDelete = []; const allDates = Object.keys(allAssignmentsByDate); allDates.forEach(date => { const dateMonth = parseInt(date.substring(5, 7), 10); const dateYear = parseInt(date.substring(0, 4), 10); let shouldDelete = false; if (semesterData.id === 'S1') { if ((dateYear === semesterData.startYear && dateMonth >= 8 && dateMonth <= 12) || (dateYear === semesterData.endYear && dateMonth === 1)) { shouldDelete = true; } } else if (semesterData.id === 'S2') { if (dateYear === semesterData.endYear && dateMonth >= 2 && dateMonth <= 7) { shouldDelete = true; } } if (shouldDelete) { (allAssignmentsByDate[date] || []).forEach(assignment => { if (assignment.id) assignmentIdsToDelete.push(assignment.id); }); } }); if (assignmentIdsToDelete.length === 0) { alert(`${semName} 期間沒有找到作業紀錄可以刪除。`); return; } showConfirmation('SEMESTER', { semName, count: assignmentIdsToDelete.length }); }, [allAssignmentsByDate, selectedSemester, semesters, showConfirmation]);
-  const executeDelete = useCallback(async () => { if (!confirmationModal) return; const { action, data } = confirmationModal; setConfirmationModal(null); let success = false; switch(action) { case 'DAILY': const assignmentIds = assignmentsForSelectedDate.map(a => a.id).filter(id => id); const name_daily = selectedDisplayDate; const count_daily = assignmentIds.length; success = await handleBatchDelete(assignmentIds, `成功刪除 ${name_daily} 的所有作業紀錄 (${count_daily} 筆)。`, "刪除該日作業失敗，請稍後再試。"); if (success) { const currentDates = availableDates.filter(d => d !== selectedDisplayDate); if (currentDates.length > 0) { setSelectedDisplayDate(currentDates[currentDates.length - 1]); } else { setSelectedDisplayDate(getTodayDate()); } } break; case 'MONTHLY': const monthName = months.find(m => m.id === selectedMonth)?.name || '該月'; const monthAssignmentIds = []; Object.keys(allAssignmentsByDate).forEach(date => { const dateMonth = date.substring(5, 7); if (dateMonth === selectedMonth) { (allAssignmentsByDate[date] || []).forEach(assignment => { if (assignment.id) monthAssignmentIds.push(assignment.id); }); } }); const monthCount = monthAssignmentIds.length; success = await handleBatchDelete(monthAssignmentIds, `成功刪除 ${monthName} 期間的 ${monthCount} 筆作業紀錄。`, "刪除月份作業失敗，請稍後再試。"); if (success) setSelectedDisplayDate(getTodayDate()); break; case 'SEMESTER': const semesterData = semesters.find(s => s.id === selectedSemester); const semName = semesterData ? semesterData.name : '全部'; const semAssignmentIds = []; Object.keys(allAssignmentsByDate).forEach(date => { const dateMonth = parseInt(date.substring(5, 7), 10); const dateYear = parseInt(date.substring(0, 4), 10); if (semesterData.id === 'S1') { if ((dateYear === semesterData.startYear && dateMonth >= 8 && dateMonth <= 12) || (dateYear === semesterData.endYear && dateMonth === 1)) { (allAssignmentsByDate[date] || []).forEach(assignment => { if (assignment.id) semAssignmentIds.push(assignment.id); }); } } else if (semesterData.id === 'S2') { if (dateYear === semesterData.endYear && dateMonth >= 2 && dateMonth <= 7) { (allAssignmentsByDate[date] || []).forEach(assignment => { if (assignment.id) semAssignmentIds.push(assignment.id); }); } } }); const semCount = semAssignmentIds.length; success = await handleBatchDelete(semAssignmentIds, `成功刪除 ${semName} 期間的 ${semCount} 筆作業紀錄。`, "刪除學期作業失敗，請稍後再試。"); if (success) setSelectedDisplayDate(getTodayDate()); break; default: break; } }, [confirmationModal, handleBatchDelete, assignmentsForSelectedDate, selectedDisplayDate, availableDates, allAssignmentsByDate, months, selectedMonth, semesters]);
-  
+  const showConfirmation = useCallback((type, dates, label) => {
+    if (authMode !== 'ADMIN' && !isOffline) {
+      setAlertMessage('權限不足。');
+      return;
+    }
+    const assignmentIds = dates.flatMap(date => (allAssignmentsByDate[date] || []).map(item => item.id).filter(Boolean));
+    const dateMarkers = manualAssignmentTags ? dates.filter(date => assignmentDates.includes(date)) : [];
+    if (assignmentIds.length === 0 && dateMarkers.length === 0) {
+      alert(`${label}沒有作業紀錄可以刪除。`);
+      return;
+    }
+    const [icon, confirmTitle, confirmColor] = {
+      DAILY: ['🧨', '日期', 'bg-gray-900'],
+      MONTHLY: ['💣', '月份', 'bg-amber-800'],
+      SEMESTER: ['☢️', '學期', 'bg-rose-500'],
+    }[type];
+    const markerMessage = dateMarkers.length ? `和 ${dateMarkers.length} 個日期標籤` : '';
+    setConfirmationModal({
+      title: `${icon} 確定刪除 ${label} 的作業紀錄嗎？`,
+      message: `此操作將永久移除 ${assignmentIds.length} 筆作業紀錄${markerMessage}。刪除後不可恢復。`,
+      confirmTitle,
+      confirmColor,
+      action: type,
+      data: { assignmentIds, dateMarkers, label },
+    });
+  }, [authMode, isOffline, allAssignmentsByDate, assignmentDates, manualAssignmentTags]);
+
+  const handleDeleteDateAssignments = () => showConfirmation('DAILY', [selectedDisplayDate], selectedDisplayDate);
+
+  const handleDeleteMonthAssignments = () => {
+    const monthName = months.find(month => month.id === selectedMonth)?.name || '該月';
+    const dates = availableDates.filter(date => date.slice(5, 7) === selectedMonth);
+    showConfirmation('MONTHLY', dates, monthName);
+  };
+
+  const handleDeleteSemesterAssignments = () => {
+    const semester = semesters.find(item => item.id === selectedSemester);
+    if (!semester) return;
+    const start = `${semester.startYear}-${semester.startMonth}-01`;
+    const end = `${semester.endYear}-${semester.endMonth}-31`;
+    showConfirmation('SEMESTER', availableDates.filter(date => date >= start && date <= end), semester.name);
+  };
+
+  const executeDelete = useCallback(async () => {
+    if (!confirmationModal) return;
+    const { action, data: { assignmentIds, dateMarkers, label } } = confirmationModal;
+    setConfirmationModal(null);
+    const success = await handleBatchDelete(assignmentIds, dateMarkers, `已刪除 ${label} 的作業紀錄。`, '刪除失敗。');
+    if (!success) return;
+    const remainingDates = availableDates.filter(date => date !== selectedDisplayDate);
+    setSelectedDisplayDate(action === 'DAILY' && remainingDates.length ? remainingDates.at(-1) : getTodayDate());
+  }, [confirmationModal, availableDates, selectedDisplayDate, handleBatchDelete]);
+
   const handleExportData = useCallback(async () => { 
       if (!isOffline && (!db || !userId)) { setAlertMessage("請等待應用程式載入並登入後再匯出。"); return; } 
       setLoading(true); 
@@ -2453,8 +2663,17 @@ const App = () => {
       <SyncTasksModal 
         candidates={syncData.candidates} 
         sourceDate={syncData.date}
-        onConfirm={(items) => { executeCreateAssignments(syncData.targetDate, items.map(i => i.name)); setSyncData(null); }}
-        onClose={() => { executeCreateAssignments(syncData.targetDate, categories.map(c => c.name)); setSyncData(null); }}
+        onConfirm={items => {
+          const names = items.map(item => item.name);
+          if (!manualAssignmentTags || names.length > 0) executeCreateAssignments(syncData.targetDate, names);
+          else if (syncData.creatingDate) createEmptyAssignmentDate(syncData.targetDate);
+          setSyncData(null);
+        }}
+        onClose={() => {
+          if (!manualAssignmentTags) executeCreateAssignments(syncData.targetDate, categories.map(c => c.name));
+          else if (syncData.creatingDate) createEmptyAssignmentDate(syncData.targetDate);
+          setSyncData(null);
+        }}
       />
     )}     
       {showAllMissingModal && ( 
@@ -2567,7 +2786,7 @@ const App = () => {
                   <button 
                     onClick={handleAddNewDate} 
                     className="px-6 py-3 bg-yellow-500 text-white rounded-xl text-2xl font-black hover:bg-yellow-600 transition-all active:scale-95 shadow-md whitespace-nowrap"
-                    disabled={isGlobalLoading || !newAssignmentDate}
+                    disabled={isGlobalLoading || !newAssignmentDate || (manualAssignmentTags && authMode !== 'ADMIN' && !isOffline)}
                   > 
                     + 新增日期 
                   </button>
@@ -2646,11 +2865,24 @@ const App = () => {
                        </div>
                    )}
                    {focusedStudentId && ( <button onClick={() => setFocusedStudentId(null)} className="px-5 py-3 text-3xl font-medium rounded-lg text-white bg-gray-600 hover:bg-gray-700 transition duration-150 shadow-md flex items-center"> <Eye className="h-8 w-8 mr-2" /> 顯示全部學生 </button> )}
-                   <button onClick={handleAddNewAssignment} className={`px-5 py-3 text-3xl font-medium rounded-lg text-white transition duration-150 shadow-md flex items-center ${isGlobalLoading ? 'bg-blue-300 cursor-not-allowed' : 'bg-blue-400 hover:bg-blue-500'}`} disabled={isGlobalLoading || !selectedDisplayDate}><svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" /></svg>新增作業</button>
+                   <button onClick={() => handleAddNewAssignment()} className={`px-5 py-3 text-3xl font-medium rounded-lg text-white transition duration-150 shadow-md flex items-center ${isGlobalLoading ? 'bg-blue-300 cursor-not-allowed' : 'bg-blue-400 hover:bg-blue-500'}`} disabled={isGlobalLoading || !selectedDisplayDate}><svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" /></svg>新增作業</button>
                </div>
             </div>
  
-            {assignmentsForSelectedDate.length === 0 && selectedDisplayDate !== '' && ( <div className="text-center p-12 bg-gray-50 rounded-xl shadow-inner"><svg xmlns="http://www.w3.org/2000/svg" className="mx-auto h-16 w-16 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg><h3 className="mt-4 text-3xl font-medium text-gray-900">該日無作業紀錄。</h3><p className='text-3xl text-gray-600 mt-2'>請選擇左側的日期標籤，或在上方輸入日期並點擊「新增日期」。</p></div> )}
+            {manualAssignmentTags && (authMode === 'ADMIN' || isOffline) && availableDates.includes(selectedDisplayDate) && categories.length > 0 && (
+                <div className="flex flex-wrap items-center gap-3 mb-4" aria-label="作業標籤" role="group">
+                    <span className="text-xl font-bold text-gray-700">作業標籤</span>
+                    {categories.map(category => (
+                        <button key={category.id} type="button"
+                            onClick={() => handleAddNewAssignment(category)}
+                            disabled={isGlobalLoading || Boolean(assignmentMap[category.name])}
+                            className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-xl font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-50">
+                            {category.name}
+                        </button>
+                    ))}
+                </div>
+            )}
+            {assignmentsForSelectedDate.length === 0 && selectedDisplayDate !== '' && ( <div className="text-center p-12 bg-gray-50 rounded-xl shadow-inner"><svg xmlns="http://www.w3.org/2000/svg" className="mx-auto h-16 w-16 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg><h3 className="mt-4 text-3xl font-medium text-gray-900">該日無作業紀錄。</h3><p className='text-3xl text-gray-600 mt-2'>{manualAssignmentTags && availableDates.includes(selectedDisplayDate) && (authMode === 'ADMIN' || isOffline) ? '點選作業標籤，新增今天要訂正的項目。' : '請選擇左側的日期標籤，或在上方輸入日期並點擊「新增日期」。'}</p></div> )}
             
             <div className={`w-full max-w-[100vw] relative border border-gray-300 rounded-lg shadow-xl overflow-auto h-[90vh] min-h-[500px] mb-8 bg-white`}> 
                 <div className="min-w-full">
