@@ -1613,7 +1613,7 @@ const App = () => {
           if (pendingCorrections[key] || !assignment || (assignment.submissionStatus[trace.studentId] ?? true) !== trace.nextStatus) continue;
           correctionPaints.current.delete(key);
           requestAnimationFrame(() => requestAnimationFrame(() => {
-              console.debug('Correction status paint', { clickToPaintMs: Math.round(performance.now() - trace.started) });
+              console.debug(`Correction status paint: ${Math.round(performance.now() - trace.started)} ms`);
           }));
       }
   }, [allAssignmentsByDate, pendingCorrections]);
@@ -2052,7 +2052,7 @@ const App = () => {
                   date: selectedDisplayDate, assignmentId: assignmentData.id, studentId, nextStatus, started,
               });
               requestAnimationFrame(() => requestAnimationFrame(() => {
-                  console.debug('Correction feedback paint', { clickToPaintMs: Math.round(performance.now() - started) });
+                  console.debug(`Correction feedback paint: ${Math.round(performance.now() - started)} ms`);
               }));
           }
           try {
@@ -2072,12 +2072,12 @@ const App = () => {
                   }),
               });
               if (isJg83Preview) {
-                  console.debug('Correction request', {
+                  console.debug('Correction request ' + JSON.stringify({
                       tokenMs: Math.round(tokenReady - started),
                       requestMs: Math.round(performance.now() - tokenReady),
                       serverTiming: response.headers.get('Server-Timing'),
                       status: response.status,
-                  });
+                  }));
               }
               if (response.status === 409) {
                   const { conflicts = [] } = await response.json();
