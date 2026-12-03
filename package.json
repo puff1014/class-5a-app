@@ -9,8 +9,9 @@
     "lint": "eslint .",
     "preview": "vite preview"
   },
-"dependencies": {
+  "dependencies": {
     "firebase": "^12.6.0",
+    "firebase-admin": "^14.5.1",
     "lucide-react": "^0.554.0",
     "react": "^19.2.0",
     "react-dnd": "^16.0.1",
