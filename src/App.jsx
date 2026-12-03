@@ -2011,6 +2011,45 @@ const App = () => {
       const isSettled = settledData?.isSettled || false;
       const isStrictMode = isSettled === true;
 
+      if (isJg83 && !isOffline) {
+          const cellKey = `${studentId}-${assignmentData.id}`;
+          const status = currentStatus ?? true;
+          if (!isStrictMode && status === 'late' && (unlockClicks[cellKey] || 0) < 2) {
+              setUnlockClicks(prev => ({ ...prev, [cellKey]: (prev[cellKey] || 0) + 1 }));
+              return;
+          }
+          try {
+              const token = await auth?.currentUser?.getIdToken();
+              if (!token) {
+                  setAlertMessage('登入狀態已失效，請重新整理後再試。');
+                  return;
+              }
+              const response = await fetch('/api/correction-status', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                  body: JSON.stringify({
+                      assignmentId: assignmentData.id, studentId, date: selectedDisplayDate,
+                      expectedStatus: status, expectedSettled: isStrictMode
+                  }),
+              });
+              if (response.status === 409) {
+                  setAlertMessage('訂正狀態已有變更，請確認畫面後再點選。');
+                  return;
+              }
+              if (!response.ok) throw new Error('Correction update failed');
+              const { reward } = await response.json();
+              setUnlockClicks(prev => {
+                  const next = { ...prev };
+                  delete next[cellKey];
+                  return next;
+              });
+              if (reward) setRewardState({ type: reward });
+          } catch {
+              setAlertMessage('無法儲存訂正狀態，請稍後再試。');
+          }
+          return;
+      }
+
       // --- 非嚴格模式（未結算的一般日常登記）---
       if (!isStrictMode) {
           const cellKey = `${studentId}-${assignmentData.id}`; 
@@ -2165,7 +2204,7 @@ const App = () => {
               alert("更新狀態至資料庫失敗，請確認網路連線。");
           }
       }
-  }, [db, assignmentMap, unlockClicks, isOffline, allAssignmentsByDate, updateBankBalance, selectedDisplayDate, dailySettlements, bankData, selectedSemester]);
+  }, [auth, db, assignmentMap, unlockClicks, isOffline, allAssignmentsByDate, updateBankBalance, selectedDisplayDate, dailySettlements, bankData, selectedSemester]);
 
   // 批次登記僅限未發布日期，保留既有結算與錢幣流程。
   const handleSetAllSubmissions = useCallback(async (newStatus) => {
