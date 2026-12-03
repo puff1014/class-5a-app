@@ -1,0 +1,39 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function validCorrection(date, studentId) {
+      let previous = resource.data.get('submissionStatus', {});
+      let next = request.resource.data.submissionStatus;
+      let previousStatus = previous.get(studentId, true);
+      let nextStatus = next.get(studentId, null);
+      let settlement = /databases/$(database)/documents/artifacts/class-5a-app/public/data/daily_settlements/$(date);
+      let student = /databases/$(database)/documents/artifacts/class-5a-app/public/data/students/$(studentId);
+      return studentId is string && studentId.matches('^[0-9]{1,2}$') && exists(student)
+        && date is string && date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && (!exists(settlement) || get(settlement).data.get('isSettled', false) != true)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['submissionStatus', 'lastGuestCorrectionStudentId'])
+        && next.diff(previous).affectedKeys().hasOnly([studentId])
+        && (
+          ((previousStatus == true || previousStatus == null) && nextStatus == false)
+          || (previousStatus == false && nextStatus == 'late')
+          || (previousStatus == 'late' && nextStatus == true)
+        );
+    }
+
+    match /artifacts/class-5a-app/public/data/{collection}/{id} {
+      allow read: if request.auth != null
+        && collection in ['students', 'assignments', 'daily_settlements', 'student_bank', 'categories'];
+    }
+
+    match /artifacts/class-5a-app/public/data/assignments/{assignmentId} {
+      allow update: if request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'anonymous'
+        && validCorrection(resource.data.assignmentDate, request.resource.data.lastGuestCorrectionStudentId);
+    }
+
+    match /broadcasts/current {
+      allow read: if request.auth != null;
+    }
+  }
+}
