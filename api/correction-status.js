@@ -1,3 +1,4 @@
+import { performance } from 'node:perf_hooks';
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
@@ -6,11 +7,11 @@ const projectId = 'class-jg83-homework';
 const teacherUid = 'UXLnpfSB1tP1lq9GZzDnmnIm1873';
 const collectionRoot = 'artifacts/class-5a-app/public/data';
 
-function getAdminApp() {
+function getAdminApp(targetProject) {
   const credentials = JSON.parse(process.env.JG83_FIREBASE_ADMIN);
-  if (credentials.project_id !== projectId) throw new Error('Unexpected Firebase project');
-  return getApps().find(app => app.name === projectId)
-    ?? initializeApp({ credential: cert(credentials), projectId }, projectId);
+  if (credentials.project_id !== targetProject) throw new Error('Unexpected Firebase project');
+  return getApps().find(app => app.name === targetProject)
+    ?? initializeApp({ credential: cert(credentials), projectId: targetProject }, targetProject);
 }
 
 function schoolTerm(date) {
@@ -49,7 +50,10 @@ export async function updateCorrection(db, input) {
     const data = assignment.data();
     const current = data.submissionStatus?.[studentId] ?? true;
     const settled = settlement.get('isSettled') === true;
-    if (current !== expectedStatus || settled !== expectedSettled) return { status: 409 };
+    const conflicts = [];
+    if (current !== expectedStatus) conflicts.push('submissionStatus');
+    if (settled !== expectedSettled) conflicts.push('isSettled');
+    if (conflicts.length) return { status: 409, conflicts };
 
     const next = current === true ? false : current === false ? 'late' : !settled;
     const assignmentUpdate = { [`submissionStatus.${studentId}`]: next };
@@ -116,19 +120,39 @@ export default async function handler(req, res) {
   const token = req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
   if (!token) return res.status(401).end();
 
+  const preview = process.env.VERCEL_ENV === 'preview' || Boolean(process.env.JG83_PREVIEW_PROJECT_ID);
+  const targetProject = preview ? process.env.JG83_PREVIEW_PROJECT_ID : projectId;
+  const targetTeacher = preview ? process.env.JG83_PREVIEW_TEACHER_UID : teacherUid;
+  if (!targetProject || (preview && [projectId, 'class-5a-app'].includes(targetProject))) {
+    return res.status(503).json({ error: '尚未設定獨立的訂正測試專案。' });
+  }
+
   try {
-    const app = getAdminApp();
+    const initStarted = performance.now();
+    const app = getAdminApp(targetProject);
+    const authStarted = performance.now();
     let account;
     try {
       account = await getAuth(app).verifyIdToken(token, true);
     } catch {
       return res.status(401).end();
     }
-    if (account.uid !== teacherUid && account.firebase.sign_in_provider !== 'anonymous') {
+    if (account.uid !== targetTeacher && account.firebase.sign_in_provider !== 'anonymous') {
       return res.status(403).end();
     }
 
+    const transactionStarted = performance.now();
     const result = await updateCorrection(getFirestore(app), req.body);
+    const timings = [
+      ['init', authStarted - initStarted],
+      ['auth', transactionStarted - authStarted],
+      ['firestore', performance.now() - transactionStarted],
+    ];
+    res.setHeader('Server-Timing', timings.map(([name, time]) => `${name};dur=${time.toFixed(1)}`).join(', '));
+    if (result.conflicts) {
+      console.info('Correction conflict', { fields: result.conflicts });
+      return res.status(409).json({ conflicts: result.conflicts });
+    }
     return res.status(result.status).json({ reward: result.reward });
   } catch (error) {
     console.error('Correction update failed', error.code ?? error.name);
