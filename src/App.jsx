@@ -2066,6 +2066,17 @@ const App = () => {
                       new FieldPath('submissionStatus', studentId), nextStatus,
                       'lastGuestCorrectionStudentId', studentId,
                   );
+                  setAllAssignmentsByDate(prev => {
+                      const assignments = prev[selectedDisplayDate];
+                      const current = assignments?.find(item => item.id === assignmentData.id);
+                      if (!current || (current.submissionStatus[studentId] ?? true) !== status) return prev;
+                      return {
+                          ...prev,
+                          [selectedDisplayDate]: assignments.map(item => item === current
+                              ? { ...item, submissionStatus: { ...item.submissionStatus, [studentId]: nextStatus } }
+                              : item),
+                      };
+                  });
                   console.debug(`Correction Firestore acknowledgment: ${Math.round(performance.now() - started)} ms`);
                   setUnlockClicks(prev => {
                       const next = { ...prev };
@@ -2671,7 +2682,7 @@ const App = () => {
                                                 return (
                                                     <td key={`${student.id}-${assignment.id}`} className="px-1 py-4 whitespace-nowrap text-center" style={{ minWidth: '150px' }}>
                                                         <div className="relative inline-block">
-                                                            <button onClick={() => handleToggleSubmission(assignment, student.id, status)} disabled={isGlobalLoading || saving || (isJg83 && !isOffline && !settlementsReady)} aria-busy={saving || undefined} className={`p-2 rounded-lg transition duration-150 shadow-md disabled:cursor-not-allowed relative ${status === true ? 'bg-green-200 text-green-700 hover:bg-green-300' : (status === 'late' ? 'bg-yellow-100 text-yellow-700 hover:bg-yellow-200' : 'bg-white border-4 border-red-300 text-red-500 hover:bg-red-50')}`} aria-label={saving ? '儲存中' : status === true ? '已完成' : (status === 'late' ? '遲繳' : '待完成')}> {showSpinner ? <RefreshCw className="h-10 w-10 animate-spin" aria-hidden="true" /> : status === false ? ( <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg> ) : ( <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg> )} </button>
+                                                            <button onClick={() => handleToggleSubmission(assignment, student.id, status)} disabled={isGlobalLoading || saving || (isJg83 && !isOffline && !settlementsReady)} aria-busy={saving || undefined} className={`p-2 rounded-lg transition duration-150 shadow-md disabled:cursor-not-allowed relative ${status === true ? 'bg-green-200 text-green-700 hover:bg-green-300' : (status === 'late' ? 'bg-yellow-100 text-yellow-700 hover:bg-yellow-200' : 'bg-white border-4 border-red-300 text-red-500 hover:bg-red-50')}`} aria-label={showSpinner ? '儲存中' : status === true ? '已完成' : (status === 'late' ? '遲繳' : '待完成')}> {showSpinner ? <RefreshCw className="h-10 w-10 animate-spin" aria-hidden="true" /> : status === false ? ( <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg> ) : ( <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg> )} </button>
                                                         </div>
                                                     </td>
                                                 );
