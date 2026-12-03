@@ -1,5 +1,5 @@
-import { academicYears as ACADEMIC_YEARS, getAnnouncementsCollection, getInitialAcademicYear, isJg83, isTeacher, jg83FirebaseConfig } from './siteConfig';
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { academicYears as ACADEMIC_YEARS, getAnnouncementsCollection, getInitialAcademicYear, isJg83, isJg83Preview, isTeacher, jg83FirebaseConfig } from './siteConfig';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { initializeApp } from 'firebase/app';
 import { 
   getAuth, signInAnonymously, signInWithEmailAndPassword, signOut, onAuthStateChanged 
@@ -779,19 +779,27 @@ const StudentBankModal = ({ bankData, onClose, onUpdateBalance, setBankBalancedD
 };
 
 const useDailySettlements = (db, isAuthReady, isOffline) => {
-    const [settlements, setSettlements] = useState({}); 
+    const [settlements, setSettlements] = useState({});
+    const [settlementsReady, setSettlementsReady] = useState(false);
+    const [settlementsError, setSettlementsError] = useState(false);
     useEffect(() => {
         if (isOffline) return;
         if (!isAuthReady || !db) return;
         const q = query(collection(db, getDailySettlementPath()));
-        const unsubscribe = onSnapshot(q, (snapshot) => { 
+        const unsubscribe = onSnapshot(q, { includeMetadataChanges: isJg83 }, (snapshot) => {
+            if (isJg83 && snapshot.metadata.fromCache) return;
             const data = {}; 
             snapshot.docs.forEach(doc => { data[doc.id] = doc.data(); }); 
-            setSettlements(data); 
-        }, (e) => console.error("Daily Settlements sync error:", e));
+            setSettlements(data);
+            setSettlementsReady(true);
+        }, (e) => {
+            console.error("Daily Settlements sync error:", e);
+            setSettlementsReady(false);
+            setSettlementsError(true);
+        });
         return () => unsubscribe();
     }, [isAuthReady, db, isOffline]);
-    return settlements;
+    return { settlements, settlementsReady, settlementsError };
 };
 
 const CustomAlert = ({ message, onClose }) => ( 
@@ -1487,7 +1495,7 @@ const App = () => {
   
   const { students, loadingStudents } = useStudents(db, isOffline, !isJg83 || isAuthReady);
   const { bankData, updateBankBalance, setBankBalancedDirectly, setBankData, toggleClaimedSemester } = useStudentBank(db, isAuthReady, isOffline, students, selectedAcademicYear);
-  const dailySettlements = useDailySettlements(db, isAuthReady, isOffline);
+  const { settlements: dailySettlements, settlementsReady, settlementsError } = useDailySettlements(db, isAuthReady, isOffline);
   const { categories, loadingCategories, addCategory, deleteCategory, editCategory, moveCategory, getInitialSubmissionStatus } = useCategories(db, userId, isAuthReady, setAlertMessage, isOffline, students);
 
   const syncFromVoyageLog = useCallback(async (targetDate) => {
@@ -1594,6 +1602,21 @@ const App = () => {
   const [selectedSemester, setSelectedSemester] = useState(initSemester);
   const [selectedMonth, setSelectedMonth] = useState(initMonth);
   const [unlockClicks, setUnlockClicks] = useState({});
+  const [pendingCorrections, setPendingCorrections] = useState({});
+  const correctionsInFlight = useRef(new Set());
+  const correctionPaints = useRef(new Map());
+
+  useEffect(() => {
+      if (!isJg83Preview) return;
+      for (const [key, trace] of correctionPaints.current) {
+          const assignment = allAssignmentsByDate[trace.date]?.find(item => item.id === trace.assignmentId);
+          if (pendingCorrections[key] || !assignment || (assignment.submissionStatus[trace.studentId] ?? true) !== trace.nextStatus) continue;
+          correctionPaints.current.delete(key);
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+              console.debug('Correction status paint', { clickToPaintMs: Math.round(performance.now() - trace.started) });
+          }));
+      }
+  }, [allAssignmentsByDate, pendingCorrections]);
 
   useEffect(() => {
     const realM = new Date().getMonth() + 1;
@@ -1707,7 +1730,8 @@ const App = () => {
     } else { 
       q = query(assignmentsCollection); 
     } 
-    const unsubscribe = onSnapshot(q, (snapshot) => { 
+    const unsubscribe = onSnapshot(q, { includeMetadataChanges: isJg83 }, (snapshot) => {
+      if (isJg83 && snapshot.metadata.fromCache) return;
       const groupedData = {}; 
       snapshot.docs.forEach(doc => { 
         const data = doc.data(); 
@@ -2003,8 +2027,8 @@ const App = () => {
   }, [selectedDisplayDate, dailySettlements, assignmentsForSelectedDate, students, db, updateBankBalance, isDaySettled]);
 
   // 🌟【關鍵修復】防止銅幣重複發放、防止狀態儲存失敗回滾
-  const handleToggleSubmission = useCallback(async (assignmentName, studentId, currentStatus) => { 
-      const assignmentData = assignmentMap[assignmentName]; 
+  const handleToggleSubmission = useCallback(async (assignment, studentId, currentStatus) => {
+      const assignmentData = isJg83 && !isOffline ? assignment : assignmentMap[assignment.assignmentName];
       if (!assignmentData) return; 
       
       const settledData = dailySettlements[selectedDisplayDate];
@@ -2013,14 +2037,29 @@ const App = () => {
 
       if (isJg83 && !isOffline) {
           const cellKey = `${studentId}-${assignmentData.id}`;
+          if (!settlementsReady || correctionsInFlight.current.has(cellKey)) return;
           const status = currentStatus ?? true;
           if (!isStrictMode && status === 'late' && (unlockClicks[cellKey] || 0) < 2) {
               setUnlockClicks(prev => ({ ...prev, [cellKey]: (prev[cellKey] || 0) + 1 }));
               return;
           }
+          const started = performance.now();
+          correctionsInFlight.current.add(cellKey);
+          setPendingCorrections(prev => ({ ...prev, [cellKey]: true }));
+          if (isJg83Preview) {
+              const nextStatus = status === true ? false : status === false ? 'late' : !isStrictMode;
+              correctionPaints.current.set(cellKey, {
+                  date: selectedDisplayDate, assignmentId: assignmentData.id, studentId, nextStatus, started,
+              });
+              requestAnimationFrame(() => requestAnimationFrame(() => {
+                  console.debug('Correction feedback paint', { clickToPaintMs: Math.round(performance.now() - started) });
+              }));
+          }
           try {
               const token = await auth?.currentUser?.getIdToken();
+              const tokenReady = performance.now();
               if (!token) {
+                  correctionPaints.current.delete(cellKey);
                   setAlertMessage('登入狀態已失效，請重新整理後再試。');
                   return;
               }
@@ -2032,8 +2071,22 @@ const App = () => {
                       expectedStatus: status, expectedSettled: isStrictMode
                   }),
               });
+              if (isJg83Preview) {
+                  console.debug('Correction request', {
+                      tokenMs: Math.round(tokenReady - started),
+                      requestMs: Math.round(performance.now() - tokenReady),
+                      serverTiming: response.headers.get('Server-Timing'),
+                      status: response.status,
+                  });
+              }
               if (response.status === 409) {
-                  setAlertMessage('訂正狀態已有變更，請確認畫面後再點選。');
+                  const { conflicts = [] } = await response.json();
+                  const fields = conflicts.map(field => ({
+                      submissionStatus: '這一格的訂正狀態',
+                      isSettled: '當日結算狀態',
+                  })[field]).filter(Boolean);
+                  correctionPaints.current.delete(cellKey);
+                  setAlertMessage(`${fields.join('、') || '訂正狀態'}已有變更，請確認同步後的畫面再點選。`);
                   return;
               }
               if (!response.ok) throw new Error('Correction update failed');
@@ -2045,7 +2098,15 @@ const App = () => {
               });
               if (reward) setRewardState({ type: reward });
           } catch {
+              correctionPaints.current.delete(cellKey);
               setAlertMessage('無法儲存訂正狀態，請稍後再試。');
+          } finally {
+              correctionsInFlight.current.delete(cellKey);
+              setPendingCorrections(prev => {
+                  const next = { ...prev };
+                  delete next[cellKey];
+                  return next;
+              });
           }
           return;
       }
@@ -2204,7 +2265,7 @@ const App = () => {
               alert("更新狀態至資料庫失敗，請確認網路連線。");
           }
       }
-  }, [auth, db, assignmentMap, unlockClicks, isOffline, allAssignmentsByDate, updateBankBalance, selectedDisplayDate, dailySettlements, bankData, selectedSemester]);
+  }, [auth, db, assignmentMap, unlockClicks, isOffline, allAssignmentsByDate, updateBankBalance, selectedDisplayDate, dailySettlements, settlementsReady, bankData, selectedSemester]);
 
   // 批次登記僅限未發布日期，保留既有結算與錢幣流程。
   const handleSetAllSubmissions = useCallback(async (newStatus) => {
@@ -2531,6 +2592,11 @@ const App = () => {
                    {selectedDisplayDate ? (
                        <div className="flex items-center gap-3">
                            <span className="text-4xl">{new Date(selectedDisplayDate).toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric' })} 作業確認表</span>
+                           {isJg83 && !isOffline && !settlementsReady && (
+                               <span role="status" className="text-lg font-semibold text-gray-700">
+                                   {settlementsError ? '無法讀取結算狀態，請重新整理。' : '正在同步結算狀態…'}
+                               </span>
+                           )}
                            {dailySettlements[selectedDisplayDate]?.isSettled && <span className="px-3 py-1 bg-indigo-100 text-indigo-700 text-lg rounded-full font-bold border border-indigo-200 flex items-center"><Lock className="w-4 h-4 mr-1"/>已發布</span>}
                            {authMode === 'ADMIN' && (
                                 <button onClick={() => handleEditCurrentDate(selectedDisplayDate)} className="p-2 bg-gray-200 hover:bg-gray-300 rounded-full text-gray-600 hover:text-gray-800 transition shadow-sm" title="修改此日期" disabled={isGlobalLoading}> <Edit className="w-6 h-6" /> </button>
@@ -2577,12 +2643,13 @@ const App = () => {
                                             </td>
                                             {assignmentsForSelectedDate.map((assignment) => {
                                                 const assignmentName = assignment.assignmentName;
-                                                const assignmentData = assignmentMap[assignmentName];
+                                                const assignmentData = isJg83 && !isOffline ? assignment : assignmentMap[assignmentName];
+                                                const saving = pendingCorrections[`${student.id}-${assignment.id}`];
                                                 const status = assignmentData ? assignmentData.submissionStatus[student.id] ?? true : true;
                                                 return (
                                                     <td key={`${student.id}-${assignment.id}`} className="px-1 py-4 whitespace-nowrap text-center" style={{ minWidth: '150px' }}>
                                                         <div className="relative inline-block">
-                                                            <button onClick={() => handleToggleSubmission(assignmentName, student.id, status)} disabled={isGlobalLoading} className={`p-2 rounded-lg transition duration-150 shadow-md disabled:cursor-not-allowed relative ${status === true ? 'bg-green-200 text-green-700 hover:bg-green-300' : (status === 'late' ? 'bg-yellow-100 text-yellow-700 hover:bg-yellow-200' : 'bg-white border-4 border-red-300 text-red-500 hover:bg-red-50')}`} aria-label={status === true ? '已完成' : (status === 'late' ? '遲繳' : '待完成')}> {status === false ? ( <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg> ) : ( <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg> )} </button>
+                                                            <button onClick={() => handleToggleSubmission(assignment, student.id, status)} disabled={isGlobalLoading || saving || (isJg83 && !isOffline && !settlementsReady)} aria-busy={saving || undefined} className={`p-2 rounded-lg transition duration-150 shadow-md disabled:cursor-not-allowed relative ${status === true ? 'bg-green-200 text-green-700 hover:bg-green-300' : (status === 'late' ? 'bg-yellow-100 text-yellow-700 hover:bg-yellow-200' : 'bg-white border-4 border-red-300 text-red-500 hover:bg-red-50')}`} aria-label={saving ? '儲存中' : status === true ? '已完成' : (status === 'late' ? '遲繳' : '待完成')}> {saving ? <RefreshCw className="h-10 w-10 animate-spin" aria-hidden="true" /> : status === false ? ( <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg> ) : ( <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg> )} </button>
                                                         </div>
                                                     </td>
                                                 );

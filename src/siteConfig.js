@@ -1,3 +1,4 @@
+/* global __VERCEL_PREVIEW__ */
 const site = import.meta.env.VITE_CLASS_SITE ?? 'original';
 
 if (!['original', 'jg83'].includes(site)) {
@@ -6,7 +7,7 @@ if (!['original', 'jg83'].includes(site)) {
 
 export const isJg83 = site === 'jg83';
 
-export const jg83FirebaseConfig = {
+const productionFirebaseConfig = {
   apiKey: 'AIzaSyDaiJ-7Bba71uX7X32QikzmFiGkx3Fl6gY',
   authDomain: 'class-jg83-homework.firebaseapp.com',
   projectId: 'class-jg83-homework',
@@ -15,7 +16,27 @@ export const jg83FirebaseConfig = {
   appId: '1:449681139814:web:34212f0eda13cb686ea5a7'
 };
 
-const jg83TeacherUid = 'UXLnpfSB1tP1lq9GZzDnmnIm1873';
+export const isJg83Preview = isJg83 && (
+  __VERCEL_PREVIEW__
+  || Boolean(import.meta.env.VITE_JG83_PREVIEW_FIREBASE_CONFIG)
+);
+
+const previewFirebaseConfig = isJg83Preview
+  ? JSON.parse(import.meta.env.VITE_JG83_PREVIEW_FIREBASE_CONFIG || 'null')
+  : null;
+
+if (isJg83Preview && (
+  !previewFirebaseConfig?.projectId
+  || ['class-jg83-homework', 'class-5a-app'].includes(previewFirebaseConfig.projectId)
+)) {
+  throw new Error('83 屆 Preview 必須使用獨立的 Firebase 測試專案。');
+}
+
+export const jg83FirebaseConfig = isJg83Preview ? previewFirebaseConfig : productionFirebaseConfig;
+
+const jg83TeacherUid = isJg83Preview
+  ? import.meta.env.VITE_JG83_PREVIEW_TEACHER_UID
+  : 'UXLnpfSB1tP1lq9GZzDnmnIm1873';
 
 export function isTeacher(user) {
   return Boolean(user && !user.isAnonymous && (!isJg83 || user.uid === jg83TeacherUid));
