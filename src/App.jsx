@@ -1337,7 +1337,7 @@ const MonthlyStudentStats = ({ monthlyStats, months }) => {
     ); 
 };
 
-const MissingDetailsModal = ({ student, missingStats, onClose, handleDeleteStudentGlobalData, db, userId, allAssignmentsByDate, setAlertMessage, isOffline, authMode, updateBankBalance, setRewardState }) => { 
+const MissingDetailsModal = ({ onJump, student, missingStats, onClose, handleDeleteStudentGlobalData, db, userId, allAssignmentsByDate, setAlertMessage, isOffline, authMode, updateBankBalance, setRewardState }) => { 
     const [selectedItemIds, setSelectedItemIds] = useState([]); 
     const stat = missingStats.find(s => s.id === student.id); 
     const hasMissingItems = stat && stat.missingCount > 0; 
@@ -1362,6 +1362,7 @@ const MissingDetailsModal = ({ student, missingStats, onClose, handleDeleteStude
     const handleToggleSelect = useCallback((assignmentId) => { setSelectedItemIds(prev => prev.includes(assignmentId) ? prev.filter(id => id !== assignmentId) : [...prev, assignmentId]); }, []); 
     const handleToggleSelectAll = useCallback(() => { if (selectedItemIds.length === detailedMissingItems.length) { setSelectedItemIds([]); } else { setSelectedItemIds(detailedMissingItems.map(item => item.assignmentId)); } }, [selectedItemIds.length, detailedMissingItems]); 
     const handleBatchDeleteSelectedItems = useCallback(async (e) => { 
+        if (authMode !== 'ADMIN') return;
         if (selectedItemIds.length === 0) { alert("請先勾選至少一項要標記為『已補交』的作業紀錄。"); return; } 
         if (!e.ctrlKey && !e.metaKey) { return; } 
         setAlertMessage(null); 
@@ -1400,7 +1401,7 @@ const MissingDetailsModal = ({ student, missingStats, onClose, handleDeleteStude
             setSelectedItemIds([]); 
             onClose(); 
         } catch (error) { console.error("Batch delete failed:", error); setAlertMessage("批次標記已訂正失敗。"); } 
-    }, [selectedItemIds, db, userId, student.id, onClose, setAlertMessage, isOffline, updateBankBalance, setRewardState, detailedMissingItems]); 
+    }, [authMode, selectedItemIds, db, userId, student.id, onClose, setAlertMessage, isOffline, updateBankBalance, setRewardState, detailedMissingItems]); 
     if (!hasMissingItems) return null; 
     const batchButtonTitle = authMode === 'ADMIN' ? "按住 Control (Ctrl/Cmd) 鍵並點擊以將選定的項目標記為已補交 (遲繳)" : undefined; 
     
@@ -1412,15 +1413,18 @@ const MissingDetailsModal = ({ student, missingStats, onClose, handleDeleteStude
                     <button onClick={onClose} className="absolute -top-2 -right-2 text-gray-500 hover:text-gray-800 text-4xl p-2 rounded-full"> <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg> </button> 
                 </div> 
                 <div className={`p-4 rounded-xl mb-4 shadow-md border-l-8 ${colorClasses.bg} ${colorClasses.border} text-center`}> <div className={`text-4xl font-semibold ${colorClasses.text}`}>累積總計：<span className={`ml-2 font-black ${colorClasses.countText} text-5xl`}>{missingCount}</span> 次</div> </div> 
-                <div className="flex justify-between items-center mb-2 border-b pb-2"> <h4 className="text-3xl font-bold text-gray-800">詳細未訂正項目 ({detailedMissingItems.length} 筆紀錄):</h4> <button onClick={handleToggleSelectAll} className="text-2xl font-medium text-blue-600 hover:text-blue-800 transition">{selectedItemIds.length === detailedMissingItems.length ? '取消全選' : '全選'}</button> </div> 
+                <div className="flex justify-between items-center mb-2 border-b pb-2"> <h4 className="text-3xl font-bold text-gray-800">詳細未訂正項目 ({detailedMissingItems.length} 筆紀錄):</h4> {authMode === 'ADMIN' && <button onClick={handleToggleSelectAll} className="text-2xl font-medium text-blue-600 hover:text-blue-800 transition">{selectedItemIds.length === detailedMissingItems.length ? '取消全選' : '全選'}</button>} </div> 
                 <div className="flex-1 overflow-y-auto"> 
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-x-4"> 
-                        {columns.map((columnItems, colIndex) => ( <ul key={colIndex} className={`divide-y divide-gray-200 rounded-lg ${colIndex % 2 === 0 ? 'bg-white' : 'bg-gray-100'}`}> {columnItems.map((item) => { const isSelected = selectedItemIds.includes(item.assignmentId); return ( <li key={item.assignmentId} className={`p-3 flex items-center gap-3 text-3xl text-gray-700 cursor-pointer transition duration-100 ${isSelected ? 'bg-blue-200' : 'hover:bg-blue-50'}`} onClick={() => handleToggleSelect(item.assignmentId)}> <input className="h-7 w-7 text-blue-600 rounded cursor-pointer" onClick={(e) => e.stopPropagation()} /> <span className="font-medium text-gray-900 w-32">{item.date}</span> <span className="flex-1">{item.assignmentName}</span> </li> ); })} </ul> ))} 
+                        {columns.map((columnItems, colIndex) => ( <ul key={colIndex} className={`divide-y divide-gray-200 rounded-lg ${colIndex % 2 === 0 ? 'bg-white' : 'bg-gray-100'}`}> {columnItems.map((item) => { const isSelected = selectedItemIds.includes(item.assignmentId); return ( <li key={item.assignmentId} className={`p-3 flex items-center gap-3 text-3xl text-gray-700 cursor-pointer transition duration-100 ${isSelected ? 'bg-blue-200' : 'hover:bg-blue-50'}`}>
+                            {authMode === 'ADMIN' && <input type="checkbox" aria-label={`選取 ${item.date} ${item.assignmentName}`} checked={isSelected} onChange={() => handleToggleSelect(item.assignmentId)} className="h-7 w-7 shrink-0 text-blue-600 rounded cursor-pointer" />}
+                            <button type="button" onClick={() => onJump(item)} className="flex flex-1 min-w-0 gap-3 items-center text-left hover:underline">
+                            <span className="font-medium text-gray-900 w-32">{item.date}</span> <span className="flex-1">{item.assignmentName}</span> </button></li> ); })} </ul> ))} 
                     </div> 
                 </div> 
-                <div className="mt-4 pt-4 border-t border-green-300"> 
+                {authMode === 'ADMIN' && <div className="mt-4 pt-4 border-t border-green-300"> 
                     <button onClick={handleBatchDeleteSelectedItems} disabled={selectedItemIds.length === 0} className={`w-full py-3 rounded-lg transition duration-150 ease-in-out font-medium text-3xl flex items-center justify-center shadow-lg ${selectedItemIds.length === 0 ? 'bg-gray-400 cursor-not-allowed text-gray-200' : 'bg-green-600 hover:bg-green-700 text-white'}`} title={batchButtonTitle}> <span className="text-5xl mr-2">⚠️</span> 批次標記 {selectedItemIds.length} 項為「已補交 (遲繳)」 </button> 
-                </div> 
+                </div> }
                 <button onClick={onClose} className="mt-4 w-full bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 transition duration-150 ease-in-out font-medium text-3xl">關閉</button> 
             </div> 
         </div> 
@@ -1645,6 +1649,26 @@ const App = () => {
   const [selectedSemester, setSelectedSemester] = useState(initSemester);
   const [selectedMonth, setSelectedMonth] = useState(initMonth);
   const [unlockClicks, setUnlockClicks] = useState({});
+  const confirmationHeading = useRef(null);
+  const [jumpTarget, setJumpTarget] = useState(null);
+  const jumpToMissing = ({ date, assignmentId }) => {
+    if (!allAssignmentsByDate[date]?.some(a => a.id === assignmentId)) return;
+    const month = date.slice(5, 7);
+    setSelectedSemester(month >= '02' && month <= '07' ? 'S2' : 'S1');
+    setSelectedMonth(month);
+    setSelectedDisplayDate(date);
+    setFocusedStudentId(null);
+    setMissingStudent(null);
+    setJumpTarget(date);
+  };
+  useEffect(() => {
+    if (!jumpTarget || jumpTarget !== selectedDisplayDate) return;
+    const frame = requestAnimationFrame(() => {
+      confirmationHeading.current?.scrollIntoView({ block: 'start' });
+      setJumpTarget(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [jumpTarget, selectedDisplayDate]);
   const [pendingCorrections, setPendingCorrections] = useState({});
   const correctionsInFlight = useRef(new Set());
   const correctionPaints = useRef(new Map());
@@ -1670,7 +1694,7 @@ const App = () => {
     setSelectedMonth(month => {
       const selectedDateMonth = selectedDisplayDate.slice(5, 7);
       const selectedDateSemester = selectedDateMonth >= '02' && selectedDateMonth <= '07' ? 'S2' : 'S1';
-      if (manualAssignmentTags && selectedDisplayDate >= academicStart && selectedDisplayDate <= academicEnd
+      if ((manualAssignmentTags || jumpTarget === selectedDisplayDate) && selectedDisplayDate >= academicStart && selectedDisplayDate <= academicEnd
         && selectedDateMonth === month && selectedDateSemester === selectedSemester) return month;
       return defaultMonth;
     });
@@ -2223,25 +2247,7 @@ const App = () => {
 
       // --- 非嚴格模式（未結算的一般日常登記）---
       if (!isStrictMode) {
-          const cellKey = `${studentId}-${assignmentData.id}`; 
-          let newStatus; 
-          
-          if (currentStatus === true || currentStatus === undefined) { 
-              newStatus = false; 
-              setUnlockClicks(prev => { const next = {...prev}; delete next[cellKey]; return next; }); 
-          } else if (currentStatus === false) { 
-              newStatus = 'late'; 
-              setUnlockClicks(prev => { const next = {...prev}; delete next[cellKey]; return next; }); 
-          } else { 
-              const currentCount = unlockClicks[cellKey] || 0; 
-              if (currentCount < 2) { 
-                  setUnlockClicks(prev => ({ ...prev, [cellKey]: currentCount + 1 })); 
-                  return; 
-              } else { 
-                  newStatus = true; 
-                  setUnlockClicks(prev => { const next = {...prev}; delete next[cellKey]; return next; }); 
-              } 
-          } 
+          const newStatus = currentStatus === false ? 'late' : !(currentStatus === true || currentStatus === undefined);
           
           if (isOffline) {
               setAllAssignmentsByDate(prev => { 
@@ -2669,7 +2675,7 @@ const App = () => {
      {dashboardStudent && ( <StudentHistoryModal student={dashboardStudent} allAssignmentsByDate={allAssignmentsByDate} bankBalance={bankData[dashboardStudent.id]} semesterId={selectedSemester} onClose={() => setDashboardStudent(null)} /> )}
      {confirmationModal && ( <ConfirmationModal title={confirmationModal.title} message={confirmationModal.message} onConfirm={executeDelete} onCancel={() => setConfirmationModal(null)} confirmTitle={confirmationModal.confirmTitle} confirmColor={confirmationModal.confirmColor} /> )}
      
-     {missingStudent && missingStudent.missingCount > 0 && ( <MissingDetailsModal student={students.find(s => s.id === missingStudent.id)} missingStats={studentMissingStats} onClose={() => setMissingStudent(null)} handleDeleteStudentGlobalData={handleDeleteStudentGlobalData} db={db} userId={userId} allAssignmentsByDate={allAssignmentsByDate} setAlertMessage={setAlertMessage} isOffline={isOffline} authMode={authMode} updateBankBalance={updateBankBalance} setRewardState={setRewardState} /> )}
+     {missingStudent && missingStudent.missingCount > 0 && ( <MissingDetailsModal onJump={jumpToMissing} student={students.find(s => s.id === missingStudent.id)} missingStats={studentMissingStats} onClose={() => setMissingStudent(null)} handleDeleteStudentGlobalData={handleDeleteStudentGlobalData} db={db} userId={userId} allAssignmentsByDate={allAssignmentsByDate} setAlertMessage={setAlertMessage} isOffline={isOffline} authMode={authMode} updateBankBalance={updateBankBalance} setRewardState={setRewardState} /> )}
     {syncData && (
       <SyncTasksModal 
         candidates={syncData.candidates} 
@@ -2850,7 +2856,7 @@ const App = () => {
                 )}
           </div>
             <div className="flex flex-wrap justify-between items-center gap-4 mb-6 shrink-0">
-               <h2 className="text-5xl font-bold text-gray-800 flex items-center">
+               <h2 ref={confirmationHeading} style={{scrollMarginTop: 16}} className="text-5xl font-bold text-gray-800 flex items-center">
                    <span className="text-gray-500 mr-3 text-5xl">📋</span>
                    {selectedDisplayDate ? (
                        <div className="flex items-center gap-3">
