@@ -79,7 +79,7 @@ const JgPuzzle = (() => {
       ["彩色","單色"].map((label,index)=>{
         const selected = mono === Boolean(index);
         return h("button",{type:"button",key:label,"aria-pressed":selected,"aria-label":label,onClick:()=>select(Boolean(index))},
-          selected && h("span",{"aria-hidden":true},"✓ "),label);
+          label);
       }));
   }
 
@@ -144,11 +144,14 @@ const JgPuzzle = (() => {
 
   function edge(x,y,X,Y,sign){const dx=X-x,dy=Y-y,L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,nx=uy,ny=-ux;const mid=L/2;const p=(a,b=0)=>`${(x+ux*(mid+a)+nx*b*sign*1.18).toFixed(3)},${(y+uy*(mid+a)+ny*b*sign*1.18).toFixed(3)}`;if(!sign)return `L${X},${Y}`;return `C${p(-L*.36,1.3)} ${p(-L*.25,1.5)} ${p(-15,1)} C${p(-8,0)} ${p(-9,5)} ${p(-14,10)} C${p(-23,24)} ${p(23,24)} ${p(14,10)} C${p(9,5)} ${p(8,0)} ${p(15,1)} C${p(L*.25,1.5)} ${p(L*.36,1.3)} ${X},${Y}`}
 
-  function geometry(width,labels,studentNames,teacher,rows) {
+  function geometry(width,labels,studentNames,teacher,rows,labelSize) {
     const ctx=document.createElement("canvas").getContext("2d");
-    ctx.font="800 23px Microsoft JhengHei, sans-serif";
-    const nameWidth=Math.max(166,...studentNames.map(name=>Math.ceil(ctx.measureText(name).width)+75));
-    ctx.font='800 28px "Microsoft JhengHei", sans-serif';
+    ctx.font=`800 ${labelSize}px "Microsoft JhengHei", sans-serif`;
+    const seatWidth=Math.max(58,Math.ceil(ctx.measureText("00").width)+12);
+    const nameWidth=Math.max(
+      Math.ceil(ctx.measureText("座號／姓名").width)+24,
+      ...studentNames.map(name=>Math.ceil(ctx.measureText(name).width)+seatWidth+18)
+    );
     const columns=labels.map(title=>Math.max(130,Math.ceil(ctx.measureText(title).width)+(teacher?68:48)));
     const extra=Math.max(0,width-64-nameWidth-columns.reduce((sum,n)=>sum+n,0))/columns.length;
     const widths=[nameWidth,...columns.map(n=>n+extra)],xs=[0];
@@ -156,7 +159,7 @@ const JgPuzzle = (() => {
     const W=xs.at(-1),R=rows+1,C=widths.length,B=R*H;
     function hs(r,c){return (r*7+c*3+r*c)%4<2?1:-1}function vs(r,c){return (r*3+c*7+r*c)%4<2?-1:1}function puzzlePath(r,c){let x=xs[c],X=xs[c+1],y=r*H,Y=y+H;return `M${x},${y}`+edge(x,y,X,y,r>1?hs(r,c):0)+edge(X,y,X,Y,c<C-1?vs(r,c+1):0)+edge(X,Y,x,Y,r<R-1?-hs(r+1,c):0)+edge(x,Y,x,y,c>1?-vs(r,c):0)+'Z'}
     const paths=Array.from({length:rows},(_,r)=>columns.map((_,c)=>puzzlePath(r+1,c+1)));
-    return {xs,widths,W,B,paths};
+    return {xs,widths,W,B,paths,seatWidth};
   }
   function Tray({layout}) {
     const {W,B,xs,widths}=layout;
@@ -186,20 +189,26 @@ const JgPuzzle = (() => {
   function Board({day,students,tasks,focus,setFocus,history,byName,pending,disabled,toggle,mono,header}) {
     const teacher=header.authMode==="ADMIN";
     const viewport=z.useRef(null);
-    const [width,setWidth]=z.useState(0);
+    const [{width,labelSize},setViewportMetrics]=z.useState({width:0,labelSize:30});
     z.useLayoutEffect(()=>{
-      const update=()=>setWidth(viewport.current.clientWidth);
+      const element=viewport.current;
+      const update=()=>{
+        const width=element.clientWidth;
+        const labelSize=Number.parseFloat(getComputedStyle(element).fontSize);
+        setViewportMetrics(current=>current.width===width&&current.labelSize===labelSize
+          ? current : {width,labelSize});
+      };
       update();
       const observer=new ResizeObserver(update);
-      observer.observe(viewport.current);
+      observer.observe(element);
       return ()=>observer.disconnect();
     },[]);
     const grid=useGrid(day,students,tasks);
     const names=students.map(s=>s.name[0]+"O"+s.name.slice(2));
     const visible=students.map((student,index)=>({student,index})).filter(({student})=>!focus||student.id===focus);
     const labels=JSON.stringify([tasks.map(task=>task.assignmentName),names]);
-    const layout=z.useMemo(()=>geometry(width,...JSON.parse(labels),teacher,visible.length),[labels,width,teacher,visible.length]);
-    const {xs,W,B,widths,paths}=layout;
+    const layout=z.useMemo(()=>geometry(width,...JSON.parse(labels),teacher,visible.length,labelSize),[labels,width,teacher,visible.length,labelSize]);
+    const {xs,W,B,widths,paths,seatWidth}=layout;
     const empty=[],raised=[],icons=[],targets=[];
     const panelStyle=(r,c)=>({top:32+r*H,left:32+xs[c],width:widths[c],height:H});
     // Track the original ID throughout the gesture. Only a drop can change order.
@@ -303,14 +312,19 @@ const JgPuzzle = (() => {
         }}));
     }));
     return h("div",{className:"jg-puzzle-scroll",ref:viewport},
-      h("div",{className:"jg-puzzle-frame",style:{width:W+64,height:B+64}},
+      h("div",{className:"jg-puzzle-frame",style:{width:W+64,height:B+64,"--jg-seat-width":seatWidth+"px"}},
         h("svg",{className:"jg-board",width:W+64,height:B+64,viewBox:"-32 -32 "+(W+64)+" "+(B+64),role:"group","aria-label":"作業拼圖"},
           defsNode,
           h(StaticTray,{layout}),h("g",{pointerEvents:"none","aria-hidden":true},empty,raised),
           h("g",{pointerEvents:"none"},icons),h("g",null,targets)),
         h("div",{className:"jg-corner",style:panelStyle(0,0)},"座號／姓名"),headers,people));
   }
-  return {Board,Switch,useDisplaySettings};
+  function AppearanceSwitch({appearance,select}) {
+    return h("div",{className:"jg82-appearance-switch",role:"group","aria-label":"網站樣式"},
+      h("button",{type:"button","aria-pressed":appearance==="bears",onClick:()=>select("bears")},"雙熊版"),
+      h("button",{type:"button","aria-pressed":appearance==="puzzle",onClick:()=>select("puzzle")},"拼圖版"));
+  }
+  return {Board,Switch,useDisplaySettings,AppearanceSwitch};
 })();
 
 

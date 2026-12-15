@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
 
 const classroomDay = new Intl.DateTimeFormat('zh-TW', {
@@ -14,7 +14,12 @@ function Clock() {
     const timer = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
-  return <div className="jg82-class-clock"><div>{classroomDay.format(now)}</div><time>{classroomTime.format(now)}</time></div>;
+  return (
+    <div className="jg82-class-clock">
+      <span>{classroomDay.format(now)}</span>
+      <time>{classroomTime.format(now)}</time>
+    </div>
+  );
 }
 
 function step(day, amount) {
@@ -26,6 +31,23 @@ function step(day, amount) {
 function Controls({months, month, setMonth, dates, day, start, end, selectDay,
                    teacher, busy, settled, hasDate, hasAssignments, pendingCount,
                    openBank, publish, addDate, deleteDate, broadcast, manage}) {
+  const dateTabs = useRef(null);
+  useLayoutEffect(() => {
+    const strip = dateTabs.current;
+    const revealSelected = () => {
+      const selected = strip.querySelector('[aria-current="date"]');
+      if (!selected || strip.scrollWidth <= strip.clientWidth) return;
+      const viewport = strip.getBoundingClientRect();
+      const target = selected.getBoundingClientRect();
+      if (target.left < viewport.left + 3) strip.scrollLeft += target.left - viewport.left - 3;
+      if (target.right > viewport.right - 3) strip.scrollLeft += target.right - viewport.right + 3;
+    };
+    revealSelected();
+    const observer = new ResizeObserver(revealSelected);
+    observer.observe(strip);
+    return () => observer.disconnect();
+  }, [dates, day]);
+
   const previous = step(day, -1);
   const next = step(day, 1);
   return (
@@ -34,9 +56,14 @@ function Controls({months, month, setMonth, dates, day, start, end, selectDay,
         <select aria-label="月份" value={month} onChange={event => setMonth(event.target.value)} disabled={busy}>
           {months.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
-        {dates.map(date => <button key={date} type="button" aria-pressed={date === day} onClick={() => selectDay(date)}>
-          {Number(date.slice(5, 7))}/{Number(date.slice(8))}
-        </button>)}
+        <div className="jg82-date-tabs" ref={dateTabs} role="group" aria-label="本月日期">
+          {[...dates].reverse().map(date => (
+            <button key={date} type="button" aria-label={`${date} 日期標籤`}
+                    aria-current={date === day ? 'date' : undefined} onClick={() => selectDay(date)}>
+              {date.slice(8)}
+            </button>
+          ))}
+        </div>
       </div>
       <div className="jg82-toolbar-actions">
         <button className="jg82-tool-book" type="button" onClick={openBank}>訂正存簿</button>

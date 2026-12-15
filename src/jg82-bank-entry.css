@@ -1,0 +1,41 @@
+.jg82-bank-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 46px;
+  margin-inline-start: auto;
+  padding: 5px 10px;
+  border: 1px solid #a5c6b5;
+  border-radius: 8px;
+  background: #ecf5ef;
+  color: #184d38;
+  font-size: 20px;
+  font-weight: 750;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.jg82-bank-entry:hover { background: #e0efe5; color: #184d38; }
+.jg82-bank-entry:focus-visible { outline: 3px solid #268478; outline-offset: 3px; }
+.jg82-bank-entry-mark { width: 28px; height: 28px; flex: none; }
+.jg82-bank-entry-arrow { width: 17px; height: 17px; flex: none; color: #306b62; }
+
+@media (max-width: 720px) {
+  :is(.jg82-bears-ledger-header, .v16-ledger-header):has(> .jg82-bank-entry) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  :is(.jg82-bears-ledger-header, .v16-ledger-header) > .jg82-bank-entry {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-inline-start: 0;
+  }
+
+  :is(.jg82-bears-ledger-header, .v16-ledger-header):has(> .jg82-bank-entry) > button {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .jg82-bears-ledger-header:has(> .jg82-bank-entry) > div:first-child { flex-wrap: wrap; }
+}
