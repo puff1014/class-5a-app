@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>知識銀行｜金銀幣兌換</title>
+  <link rel="stylesheet" href="./bank.css">
+  <script type="module" src="./bank.js"></script>
+</head>
+<body>
+<header class="bar">
+  <div class="brand">
+    <svg class="bank-mark" viewBox="0 0 24 24" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M3 10h18L12 4 3 10Z" fill="#eac470" stroke="#966422"/>
+      <path d="M5 13v5m5-5v5m4-5v5m5-5v5" stroke="#268478" stroke-width="2.45"/>
+      <path d="M3 21h18" stroke="#3984a2" stroke-width="2"/>
+      <circle cx="12" cy="7.9" r=".9" fill="#fff4cd"/>
+    </svg>
+    <div><h1>知識銀行 <span>JG82 六甲</span></h1><p>學如富賈在博收，仰取俯拾無遺籌。 <cite>——蘇軾〈代書答梁先〉</cite></p></div>
+  </div>
+  <button type="button" id="logout" hidden>登出</button>
+</header>
+<main>
+  <p id="message" class="alert" role="alert" hidden></p>
+  <p id="result" class="result" role="status" hidden></p>
+  <section class="panel" id="signin" aria-labelledby="signin-title" hidden>
+    <h2 id="signin-title">學生登入</h2>
+    <p>選擇座號</p>
+    <div id="seats" aria-label="座號"></div>
+    <form id="login">
+      <label>四位數 PIN <input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required></label>
+      <button class="primary" type="submit">登入知識銀行</button>
+    </form>
+  </section>
+  <section class="panels" id="workspace" aria-label="學生存簿" hidden>
+    <section class="panel">
+      <h2 id="student-title">銀行存簿</h2>
+      <div class="balance"><span>銀行可用餘額</span><strong id="balance"></strong></div>
+      <section class="exchange" aria-labelledby="exchange-title">
+        <h2 id="exchange-title">金銀幣兌換</h2>
+        <p>金幣 1 枚換 100 元，銀幣 1 枚換 10 元。銅幣留在學習拼圖。</p>
+        <dl class="wallet">
+          <div><dt>金幣</dt><dd id="gold"></dd></div>
+          <div><dt>銀幣</dt><dd id="silver"></dd></div>
+          <div><dt>銅幣</dt><dd id="bronze"></dd></div>
+        </dl>
+        <form id="exchange">
+          <div class="exchange-inputs">
+            <label>兌換金幣（枚）<input name="gold" type="number" min="0" step="1" value="0" required></label>
+            <label>兌換銀幣（枚）<input name="silver" type="number" min="0" step="1" value="0" required></label>
+          </div>
+          <p class="exchange-preview" id="preview"></p>
+          <div class="controls">
+            <button type="button" id="all-coins">填入全部金銀幣</button>
+            <button class="primary" type="submit">確認兌換</button>
+          </div>
+        </form>
+      </section>
+    </section>
+    <section class="panel" aria-labelledby="history-title">
+      <div class="section-head"><h2 id="history-title">兌換紀錄</h2><button id="refresh" type="button">更新</button></div>
+      <div id="exchange-history"></div>
+    </section>
+  </section>
+</main>
+</body>
+</html>

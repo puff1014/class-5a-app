@@ -1,0 +1,66 @@
+// JG82 emulator rules. For release, merge the verified JG82 changes into the current live rules and use the authorized teacher UID.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isTeacher() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'password';
+    }
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // JG82 trusted writers are verified server-side. Keep teacher assignment
+    // management (creation, editing, import and archive) in its existing UI.
+    function isJg82Teacher() {
+      return isTeacher() && request.auth.uid == 'demo-jg82-teacher';
+    }
+
+    match /artifacts/{appId}/public/data/assignments/{assignmentId} {
+      allow read: if true;
+      allow write: if appId != 'class-5a-app' || isJg82Teacher();
+    }
+
+    match /artifacts/{appId}/public/data/student_bank/{studentId} {
+      allow read: if true;
+      allow write: if appId != 'class-5a-app' && isAuthenticated();
+    }
+
+    match /artifacts/{appId}/public/data/categories/{categoryId} {
+      allow read: if true;
+      allow write: if isTeacher();
+    }
+
+    match /artifacts/{appId}/public/data/settings/{document=**} {
+      allow read: if true;
+      allow write: if isTeacher();
+    }
+
+    match /artifacts/{appId}/public/data/students/{studentId} {
+      allow read: if true;
+      allow write: if isTeacher();
+    }
+
+    match /artifacts/{appId}/public/data/daily_settlements/{dateId} {
+      allow read: if true;
+      allow write: if appId != 'class-5a-app' ? isTeacher() : isJg82Teacher();
+    }
+
+    match /broadcasts/{document=**} {
+      allow read: if true;
+      allow write: if isTeacher();
+    }
+
+    match /{collectionName}/{document=**} {
+      allow read, write: if collectionName.matches('.*daily_records.*');
+    }
+
+    match /{collectionName}/{docId} {
+      allow read, write: if collectionName.matches('.*announcements.*') || collectionName.matches('.*attendance.*');
+    }
+
+    match /app_settings/{document=**} {
+      allow read, write: if true;
+    }
+  }
+}

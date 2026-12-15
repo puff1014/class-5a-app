@@ -7,6 +7,21 @@ if (!['original', 'jg83'].includes(site)) {
 
 export const isJg83 = site === 'jg83';
 
+export const isJg82Preview = !isJg83 && (
+  __VERCEL_PREVIEW__ || Boolean(import.meta.env.VITE_JG82_PREVIEW_FIREBASE_CONFIG)
+);
+export const jg82PreviewFirebaseConfig = isJg82Preview
+  ? JSON.parse(import.meta.env.VITE_JG82_PREVIEW_FIREBASE_CONFIG || 'null')
+  : null;
+export const isJg82Emulator = !isJg83 && import.meta.env.VITE_JG82_EMULATORS === '1';
+if (isJg82Preview && (!jg82PreviewFirebaseConfig?.projectId ||
+  ['class-5a-app','class-jg83-homework'].includes(jg82PreviewFirebaseConfig.projectId))) {
+  throw new Error('82 屆 Preview 必須使用獨立的 Firebase 測試專案。');
+}
+if (isJg82Emulator && jg82PreviewFirebaseConfig?.projectId !== 'demo-jg82-bank') {
+  throw new Error('82 屆模擬器必須使用 demo-jg82-bank 專案。');
+}
+
 const productionFirebaseConfig = {
   apiKey: 'AIzaSyDaiJ-7Bba71uX7X32QikzmFiGkx3Fl6gY',
   authDomain: 'class-jg83-homework.firebaseapp.com',
@@ -39,7 +54,9 @@ const jg83TeacherUid = isJg83Preview
   : 'UXLnpfSB1tP1lq9GZzDnmnIm1873';
 
 export function isTeacher(user) {
-  return Boolean(user && !user.isAnonymous && (!isJg83 || user.uid === jg83TeacherUid));
+  if (!user || user.isAnonymous) return false;
+  if (isJg83) return user.uid === jg83TeacherUid;
+  return !isJg82Preview || user.uid === import.meta.env.VITE_JG82_PREVIEW_TEACHER_UID;
 }
 
 export const academicYears = isJg83 ? {

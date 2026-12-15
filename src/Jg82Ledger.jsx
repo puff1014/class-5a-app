@@ -3,7 +3,7 @@ import * as T from 'react/jsx-runtime';
 import {Eraser as GG, X as py} from 'lucide-react';
 
 export default function Jg82Ledger({sortedStudents,bankData:t,selectedSemester:l,authMode:i,
-                                   close:e,setBalance:h,exchange:m,reset:p,resetClass:v}) {
+                                   close:e,setBalance:h,exchange:m,reset:p,resetClass:v,extraActions}) {
   const [order] = useState(() => sortedStudents.map(student => student.id));
   const listedStudents = new Map(sortedStudents.map(student => [student.id, student]));
   const f = order.map(id => listedStudents.get(id)).filter(Boolean)
@@ -24,6 +24,7 @@ return T.jsx("div",{className:"v16-ledger-backdrop",children:T.jsxs("section",{
         T.jsx("h2",{children:"訂正存簿"}),
         T.jsx("p",{children:"重新開啟後更新排名"}),
       ]}),
+      extraActions,
       T.jsx("button",{type:"button",autoFocus:true,onClick:e,"aria-label":"關閉訂正存簿",children:T.jsx(py,{"aria-hidden":true})}),
     ]}),
     T.jsx("div",{className:"v16-ledger-scroll",tabIndex:0,"aria-label":"訂正存簿表格",children:T.jsxs("table",{children:[

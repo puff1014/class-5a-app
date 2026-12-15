@@ -46,3 +46,13 @@ FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 node --test tests/correction-status.emula
 ```sh
 FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 node --test tests/direct-correction.emulator.mjs
 ```
+
+## 六甲知識銀行錢幣串接
+
+六甲與五甲共用程式庫。六甲銀行功能透過 `VITE_JG82_BANK_ENABLED=1` 接上同網域的伺服器，雙熊版和拼圖版沿用同一份存簿。局部部署可使用 `VITE_JG82_BANK_SETUP=1` 先讓六甲教師設定學生 PIN。請在限制既有訪客直接寫入後才啟用正式兌換。
+
+- 六甲正式伺服器使用 `JG82_BANK_ENABLED`、`JG82_BANK_TEACHER_UID`、`JG82_BANK_PIN_PEPPER` 和 `JG82_FIREBASE_ADMIN`。Firebase Admin 憑證必須屬於 `class-5a-app`，僅設定在伺服器。憑證與 PIN pepper 均不得放進 Git。
+- 正式啟用時使用 `JG82_BANK_WALLET_CUTOVER=1` 和 `VITE_JG82_BANK_ENABLED=1`。發布規則前先確認正式教師的 UID、完成全班正式 PIN 設定，並保留正式部署和規則的回復版本。
+- `firestore.jg82-emulator.rules` 只含隔離驗證用教師 UID。正式切換應以當下已發布的規則合併六甲改動，保留其他班級工具的規則。
+- 回復時先停用金銀幣入帳，再依序協調前端版本和規則。已成立的扣幣及存簿交易須保留，不以舊帳務快照覆蓋。
+- PIN 與錢幣驗證可用 `demo-jg82-bank` 在本機 Firestore 8089 與 Authentication 9099 執行 `tests/jg82-bank.emulator.mjs`。前端獨立測試使用 `VITE_JG82_EMULATORS=1` 和同一個 demo 專案設定。

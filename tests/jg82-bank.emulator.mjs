@@ -1,0 +1,119 @@
+import assert from 'node:assert/strict';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
+import { test } from 'node:test';
+
+const host = process.env.FIRESTORE_EMULATOR_HOST;
+const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+assert.equal(host,'127.0.0.1:8089');
+assert.equal(authHost,'127.0.0.1:9099');
+assert.notEqual(process.env.VERCEL_ENV,'production');
+process.env.JG82_BANK_ENABLED = '1';
+process.env.JG82_BANK_PIN_PEPPER = randomBytes(32).toString('base64url');
+process.env.JG82_BANK_TEACHER_UID = 'demo-jg82-teacher';
+
+const {getJg82Server} = await import('../lib/jg82-server.js');
+const {default:bank} = await import('../api/jg82-bank.js');
+const {default:correction} = await import('../api/jg82-correction.js');
+const {initializeApp,deleteApp} = await import('firebase/app');
+const {connectAuthEmulator,getAuth,signInAnonymously,signInWithEmailAndPassword} = await import('firebase/auth');
+const {connectFirestoreEmulator,doc,getFirestore,getDoc,updateDoc} = await import('firebase/firestore');
+
+const root = 'artifacts/class-5a-app/public/data';
+const teacherEmail = 'teacher@demo-jg82-bank.invalid';
+const teacherPassword = 'isolated-emulator-only';
+
+test('JG82 PIN, student correction, teacher settlement, currency exchange and rule boundary',async t=>{
+  const {auth,db} = getJg82Server();
+  await auth.createUser({uid:'demo-jg82-teacher',email:teacherEmail,password:teacherPassword});
+  const server = createServer(async (req,res)=>{
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    req.body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    res.status = status=>{res.statusCode = status; return res;};
+    res.json = data=>{res.setHeader('Content-Type','application/json');res.end(JSON.stringify(data));return res;};
+    await (req.url === '/api/jg82-correction' ? correction : bank)(req,res);
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>new Promise(resolve=>server.close(resolve)));
+  const site = 'http://127.0.0.1:'+server.address().port;
+  async function call(action,input = {}, authHeaders = {},route = '/api/jg82-bank') {
+    const response = await fetch(site+route,{
+      method:'POST',
+      headers:{origin:site,'Content-Type':'application/json',...authHeaders},
+      body:JSON.stringify({...input,action}),
+    });
+    return {
+      status:response.status,data:await response.json(),cookie:response.headers.get('Set-Cookie')?.split(';')[0],
+    };
+  }
+  const app = initializeApp({projectId:'demo-jg82-bank',apiKey:'fake-emulator-only'},'teacher-client');
+  const studentApp = initializeApp({projectId:'demo-jg82-bank',apiKey:'fake-emulator-only'},'student-client');
+  t.after(()=>Promise.all([deleteApp(app),deleteApp(studentApp)]));
+  const teacherAuth = getAuth(app);
+  const studentAuth = getAuth(studentApp);
+  connectAuthEmulator(teacherAuth,'http://'+authHost,{disableWarnings:true});
+  connectAuthEmulator(studentAuth,'http://'+authHost,{disableWarnings:true});
+  const studentDb = getFirestore(studentApp);
+  connectFirestoreEmulator(studentDb,'127.0.0.1',8089);
+  await signInAnonymously(studentAuth);
+  const teacher = (await signInWithEmailAndPassword(teacherAuth,teacherEmail,teacherPassword)).user;
+  const teacherHeaders = {Authorization:'Bearer '+await teacher.getIdToken()};
+
+  const student = id=>db.doc(root+'/students/'+id);
+  const wallet = id=>db.doc(root+'/student_bank/'+id);
+  const date = '2026-12-10';
+  const assignmentId = 'fixture-assignment';
+  const assignment = db.doc(root+'/assignments/'+assignmentId);
+  const settlement = db.doc(root+'/daily_settlements/'+date);
+  await Promise.all([
+    student('1').set({name:'示範學生一'}),
+    student('2').set({name:'示範學生二'}),
+    wallet('1').set({years:{114:{gold:8,silver:2,bronze:98},115:{gold:2,silver:8,bronze:145}}}),
+    wallet('2').set({years:{115:{gold:1,silver:2,bronze:11}}}),
+    assignment.set({assignmentDate:date,assignmentName:'示範作業',submissionStatus:{1:false,2:true}}),
+  ]);
+  await assert.rejects(updateDoc(doc(studentDb,wallet('1').path),'years.115.gold',100),{code:'permission-denied'});
+  await assert.rejects(updateDoc(doc(studentDb,assignment.path),'submissionStatus.1',true),{code:'permission-denied'});
+  await assert.rejects(getDoc(doc(studentDb,'jg82_bank_credentials/01')),{code:'permission-denied'});
+  assert.equal((await call('set-pin',{seat:'01',studentId:'1',pin:'5921'})).status,401);
+  assert.equal((await call('set-pin',{seat:'01',studentId:'1',pin:'5921'},teacherHeaders)).status,200);
+  assert.equal((await call('set-pin',{seat:'02',studentId:'2',pin:'6153'},teacherHeaders)).status,200);
+  assert.equal((await call('login',{seat:'02',pin:'5921'})).status,401);
+  const signedIn = await call('login',{seat:'01',pin:'5921'});
+  assert.equal(signedIn.status,200);
+  assert.match(signedIn.cookie,/^jg82-bank-session-local=/);
+  const studentHeaders = {Cookie:signedIn.cookie};
+  assert.deepEqual(signedIn.data,{seat:'01',studentId:'1'});
+  assert.equal((await call('overview',{studentId:'1'},studentHeaders)).data.wallet.gold,2);
+  assert.equal((await call('convert',{studentId:'2',academicYear:'115',mode:'B2S',requestKey:randomUUID()},studentHeaders)).status,403);
+  const swap = {studentId:'1',academicYear:'115',mode:'B2S',requestKey:randomUUID()};
+  const swapRetries = await Promise.all([call('convert',swap,studentHeaders),call('convert',swap,studentHeaders)]);
+  assert.deepEqual(swapRetries.map(r=>r.status),[200,200]);
+  assert.equal((await wallet('1').get()).get('years.115.bronze'),45);
+
+  const settle = await call('settle',{date,issueRewards:true,expectedWinners:['2']},teacherHeaders,'/api/jg82-correction');
+  assert.equal(settle.status,200,JSON.stringify(settle.data));
+  assert.deepEqual(settle.data.awardedStudentIds,['2']);
+  assert.equal((await wallet('2').get()).get('years.115.silver'),4);
+  assert.equal((await settlement.get()).get('isSettled'),true);
+  const toggle = await call('toggle',{date,assignmentId,studentId:'1',expectedStatus:false,expectedSettled:true},
+    studentHeaders,'/api/jg82-correction');
+  assert.equal(toggle.status,200,JSON.stringify(toggle.data));
+  assert.equal((await assignment.get()).get('submissionStatus.1'),'late');
+  assert.equal((await wallet('1').get()).get('years.115.bronze'),55);
+
+  const purchase = {gold:1,silver:2,requestKey:randomUUID(),studentId:'1'};
+  assert.equal((await call('redeem',{...purchase,studentId:'2'},studentHeaders)).status,403);
+  const requests = await Promise.all([call('redeem',purchase,studentHeaders),call('redeem',purchase,studentHeaders)]);
+  assert.deepEqual(requests.map(r=>r.status),[200,200]);
+  assert.equal(requests[0].data.amount,120);
+  const overview = await call('overview',{studentId:'1'},studentHeaders);
+  assert.equal(overview.data.balance,120);
+  assert.equal(overview.data.exchanges.length,1);
+  assert.equal(overview.data.wallet.bronze,55);
+  assert.equal((await wallet('1').get()).get('years.114.gold'),8);
+  assert.equal((await wallet('2').get()).get('years.115.gold'),1);
+  assert.equal((await call('logout',{},studentHeaders)).status,200);
+  assert.equal((await call('overview',{studentId:'1'},studentHeaders)).status,401);
+});

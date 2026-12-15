@@ -1,4 +1,4 @@
-import { academicYears as ACADEMIC_YEARS, getAnnouncementsCollection, getInitialAcademicYear, isJg83, isJg83Preview, isTeacher, jg83FirebaseConfig } from './siteConfig';
+import { academicYears as ACADEMIC_YEARS, getAnnouncementsCollection, getInitialAcademicYear, isJg82Emulator, isJg83, jg82PreviewFirebaseConfig, isJg83Preview, isTeacher, jg83FirebaseConfig } from './siteConfig';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { initializeApp } from 'firebase/app';
 import Jg82Puzzle from './Jg82PuzzleBoard';
@@ -8,11 +8,14 @@ import Jg82Ledger from './Jg82Ledger';
 import Jg82Toolbar from './Jg82Toolbar';
 import { jgFeedback, jgReportIcon, jgSmall } from './Jg82HistoryArt';
 import './jg82-puzzle.css';
+import { ensureJg82Session, clearJg82Session, jg82BankEnabled, jg82BankRequest } from './jg82BankSession';
+import Jg82BankControls from './Jg82BankControls';
+import { requestJg82Correction } from './jg82CorrectionClient';
 import { 
-  getAuth, signInAnonymously, signInWithEmailAndPassword, signOut, onAuthStateChanged 
+  connectAuthEmulator, getAuth, signInAnonymously, signInWithEmailAndPassword, signOut, onAuthStateChanged
 } from 'firebase/auth';
 import { 
-  initializeFirestore, collection, onSnapshot, doc, setDoc, updateDoc, FieldPath, deleteDoc, query, Timestamp, getDocs, writeBatch, serverTimestamp, where, deleteField, getDoc, orderBy, limit, runTransaction
+  connectFirestoreEmulator, initializeFirestore, collection, onSnapshot, doc, setDoc, updateDoc, FieldPath, deleteDoc, query, Timestamp, getDocs, writeBatch, serverTimestamp, where, deleteField, getDoc, orderBy, limit, runTransaction
 } from 'firebase/firestore';
 import { useDrag, useDrop, DndProvider } from 'react-dnd'; 
 import { HTML5Backend } from 'react-dnd-html5-backend';
@@ -37,7 +40,7 @@ const originalFirebaseConfig = {
  measurementId: "G-8VGE0WKD01"
 };
 
-const firebaseConfig = isJg83 ? jg83FirebaseConfig : originalFirebaseConfig;
+const firebaseConfig = isJg83 ? jg83FirebaseConfig : (jg82PreviewFirebaseConfig || originalFirebaseConfig);
 
 const ASSETS = {
   BRONZE_SOUND: 'https://cdn.pixabay.com/download/audio/2022/03/15/audio_c8c8a73467.mp3', 
@@ -634,7 +637,12 @@ const useStudentBank = (db, isAuthReady, isOffline, students, selectedAcademicYe
   return { bankData, updateBankBalance, setBankBalancedDirectly, setBankData, toggleClaimedSemester };
 };
 
-const StudentBankModal = ({ bankData, onClose, onUpdateBalance, setBankBalancedDirectly, authMode, students, selectedSemester, toggleClaimedSemester, puzzleView }) => {
+const StudentBankModal = ({ bankData, onClose, onUpdateBalance, setBankBalancedDirectly, authMode, students, selectedSemester, toggleClaimedSemester, puzzleView, auth, isOffline, selectedAcademicYear }) => {
+  const useBankServer = !isJg83 && jg82BankEnabled && !isOffline;
+  const exchanging = useRef(false);
+  const teacherUser = () => authMode === 'ADMIN' ? auth?.currentUser : null;
+  const bankControls = useBankServer || (!isJg83 && !isOffline && import.meta.env.VITE_JG82_BANK_SETUP === '1' && authMode === 'ADMIN') ?
+    <Jg82BankControls students={students} auth={auth} authMode={authMode} /> : null;
   const sortedStudents = useMemo(() => {
     return [...students].sort((a, b) => { 
         const bankA = bankData[a.id] || { bronze: 0, silver: 0, gold: 0 }; 
@@ -648,20 +656,43 @@ const StudentBankModal = ({ bankData, onClose, onUpdateBalance, setBankBalancedD
 
   const handleInputChange = (studentId, type, value) => {
     if (authMode !== 'ADMIN') return;
-    if (value === '') { setBankBalancedDirectly(studentId, type, 0); return; }
-    const numVal = parseInt(value, 10);
-    if (!isNaN(numVal) && numVal >= 0) { setBankBalancedDirectly(studentId, type, numVal); }
+    const numVal = value === '' ? 0 : parseInt(value, 10);
+    if (!Number.isSafeInteger(numVal) || numVal < 0) return;
+    if (useBankServer) {
+      jg82BankRequest('set-coin', {studentId,academicYear:selectedAcademicYear,coin:type,value:numVal},teacherUser())
+        .catch(error=>alert(error.message));
+      return;
+    }
+    setBankBalancedDirectly(studentId,type,numVal);
   };
 
   const handleResetAll = async (studentId) => {
       if (authMode !== 'ADMIN') return;
       if (!window.confirm(`確定要將學生 ${studentId} 的【所有資產】歸零嗎？`)) return;
+      if (useBankServer) {
+        await jg82BankRequest('reset-wallet',{studentId,academicYear:selectedAcademicYear},teacherUser())
+          .catch(error=>alert(error.message));
+        return;
+      }
       setBankBalancedDirectly(studentId, 'gold', 0);
       setBankBalancedDirectly(studentId, 'silver', 0);
       setBankBalancedDirectly(studentId, 'bronze', 0);
   };
 
-  const handleExchange = (studentId, type) => {
+  const handleExchange = async (studentId, type) => {
+      if (useBankServer) {
+        if (exchanging.current) return;
+        exchanging.current = true;
+        try {
+          if (authMode !== 'ADMIN' && !await ensureJg82Session(studentId)) return;
+          await jg82BankRequest('convert',{studentId,academicYear:selectedAcademicYear,mode:type,requestKey:crypto.randomUUID()},teacherUser());
+        } catch (error) {
+          alert(error.message);
+        } finally {
+          exchanging.current = false;
+        }
+        return;
+      }
       const bal = bankData[studentId] || { gold: 0, silver: 0, bronze: 0 };
       if (type === 'B2S') {
           if ((bal.bronze || 0) >= 100) { onUpdateBalance(studentId, 0, 1, -100); } 
@@ -672,10 +703,18 @@ const StudentBankModal = ({ bankData, onClose, onUpdateBalance, setBankBalancedD
       }
   };
 
-  const handleResetClass = () => {
+  const handleResetClass = async () => {
       if (authMode !== 'ADMIN') return;
       if(!window.confirm("⚠️ 危險操作：確定要將「全班所有人的錢」全部歸零嗎？\n此操作無法復原！")) return;
       if(!window.confirm("再次確認：您真的要歸零全班嗎？")) return;
+      if (useBankServer) {
+        const requests = students.map(({id})=>jg82BankRequest('reset-wallet',{
+          studentId:id,academicYear:selectedAcademicYear,
+        },teacherUser()));
+        const failed = (await Promise.allSettled(requests)).filter(result=>result.status === 'rejected').length;
+        if (failed) alert('有 '+failed+' 位學生未能歸零，請核對存簿。');
+        return;
+      }
       students.forEach(s => {
           setBankBalancedDirectly(s.id, 'gold', 0);
           setBankBalancedDirectly(s.id, 'silver', 0);
@@ -686,13 +725,14 @@ const StudentBankModal = ({ bankData, onClose, onUpdateBalance, setBankBalancedD
   if (puzzleView) {
     return <Jg82Ledger sortedStudents={sortedStudents} bankData={bankData} selectedSemester={selectedSemester}
                        authMode={authMode} close={onClose} setBalance={handleInputChange}
-                       exchange={handleExchange} reset={handleResetAll} resetClass={handleResetClass} />;
+                       exchange={handleExchange} reset={handleResetAll} resetClass={handleResetClass} extraActions={bankControls} />;
   }
 
   return (
     <div className="fixed inset-0 bg-gray-900 bg-opacity-90 flex items-center justify-center z-[10000] p-4">
       <div className={`bg-white rounded-xl shadow-2xl w-full max-w-7xl h-[90vh] flex flex-col border-4 border-orange-400 transition-colors duration-300`}>
         <div className="bg-gray-100 p-4 border-b flex justify-between items-center shrink-0">
+          {bankControls}
           <div className="text-3xl font-bold text-gray-700 flex items-center gap-2">
             <span className="text-4xl">💰</span> 訂正存簿 <span className="text-xl font-normal text-gray-400 ml-4">(修改期間順序固定，重新開啟後更新排名)</span>
           </div>
@@ -758,7 +798,12 @@ const StudentBankModal = ({ bankData, onClose, onUpdateBalance, setBankBalancedD
                               return;
                             }
                             const sem = selectedSemester || 'default';
-                            toggleClaimedSemester(student.id, sem);
+                            if (useBankServer) {
+                              jg82BankRequest('mark-semester',{studentId:student.id,academicYear:selectedAcademicYear,semesterId:sem},teacherUser())
+                                .catch(error=>alert(error.message));
+                            } else {
+                              toggleClaimedSemester(student.id, sem);
+                            }
                           }}
                           className={`px-3 py-1 rounded-full text-base font-bold transition-all flex items-center justify-center mx-auto gap-1.5 border cursor-pointer active:scale-95 ${
                             bal.claimedSemesters?.[selectedSemester || 'default']
@@ -1382,7 +1427,7 @@ const MonthlyStudentStats = ({ monthlyStats, months }) => {
     ); 
 };
 
-const MissingDetailsModal = ({ onJump, student, missingStats, onClose, handleDeleteStudentGlobalData, db, userId, allAssignmentsByDate, setAlertMessage, isOffline, authMode, updateBankBalance, setRewardState, puzzleView }) => {
+const MissingDetailsModal = ({ onJump, student, missingStats, onClose, handleDeleteStudentGlobalData, auth, db, userId, allAssignmentsByDate, setAlertMessage, isOffline, authMode, updateBankBalance, setRewardState, puzzleView }) => {
     const [sortBy, setSortBy] = useState('date');
     const [selectedItemIds, setSelectedItemIds] = useState([]); 
     const stat = missingStats.find(s => s.id === student.id); 
@@ -1416,7 +1461,26 @@ const MissingDetailsModal = ({ onJump, student, missingStats, onClose, handleDel
         if (authMode !== 'ADMIN') return;
         if (selectedItemIds.length === 0) { alert("請先勾選至少一項要標記為『已補交』的作業紀錄。"); return; } 
         if (!e.ctrlKey && !e.metaKey) { return; } 
-        setAlertMessage(null); 
+        setAlertMessage(null);
+
+        if (!isJg83 && !isOffline && jg82BankEnabled) {
+            if (!auth?.currentUser) {
+                setAlertMessage('教師登入狀態已失效。');
+                return;
+            }
+            try {
+                const { marked, grantedBronze } = await requestJg82Correction({
+                    action: 'teacherBatch', studentId: student.id, assignmentIds: selectedItemIds,
+                }, auth.currentUser);
+                if (grantedBronze) setRewardState({ type: 'BRONZE' });
+                setAlertMessage(`成功將 ${marked} 項作業標記為「已補交」，獲得 ${grantedBronze} 銅幣。`);
+                setSelectedItemIds([]);
+                onClose();
+            } catch (error) {
+                setAlertMessage(error.message);
+            }
+            return;
+        }
 
         // 只對尚未領過獎勵的作業發放銅幣
         const unclaimedCount = selectedItemIds.filter(id => {
@@ -1452,7 +1516,7 @@ const MissingDetailsModal = ({ onJump, student, missingStats, onClose, handleDel
             setSelectedItemIds([]); 
             onClose(); 
         } catch (error) { console.error("Batch delete failed:", error); setAlertMessage("批次標記已訂正失敗。"); } 
-    }, [authMode, selectedItemIds, db, userId, student.id, onClose, setAlertMessage, isOffline, updateBankBalance, setRewardState, detailedMissingItems]); 
+    }, [auth, authMode, selectedItemIds, db, userId, student.id, onClose, setAlertMessage, isOffline, updateBankBalance, setRewardState, detailedMissingItems]);
     if (!hasMissingItems) return null; 
     const batchButtonTitle = authMode === 'ADMIN' ? "按住 Control (Ctrl/Cmd) 鍵並點擊以將選定的項目標記為已補交 (遲繳)" : undefined; 
     
@@ -1836,7 +1900,11 @@ const App = () => {
     try { 
       const app = initializeApp(firebaseConfig); 
       const firestore = initializeFirestore(app, { experimentalForceLongPolling: true }); 
-      const firebaseAuth = getAuth(app); 
+      const firebaseAuth = getAuth(app);
+      if (isJg82Emulator) {
+        connectFirestoreEmulator(firestore, '127.0.0.1', 8089);
+        connectAuthEmulator(firebaseAuth, 'http://127.0.0.1:9099', { disableWarnings: true });
+      }
       setDb(firestore); 
       setAuth(firebaseAuth); 
       const unsubscribe = onAuthStateChanged(firebaseAuth, async (user) => { 
@@ -1895,7 +1963,7 @@ const App = () => {
     }
   };
   const handleGuestLogin = async () => { setLoadingLogin(true); setLoginError(''); try { if (!auth.currentUser) await signInAnonymously(auth); setShowLoginScreen(false); setIsAuthenticated(true); setLoadingLogin(false); } catch (error) { console.error("Anonymous login failed", error); setLoginError('訪客登入失敗，請稍後再試。'); setLoadingLogin(false); } };
-  const handleLogout = async () => { try { await signOut(auth); setAuthMode('GUEST'); setLoginError(''); setLoadingLogin(false); setShowLoginScreen(true); } catch (e) { console.error("Logout failed", e); } };
+  const handleLogout = async () => { try { if (!isJg83 && jg82BankEnabled) await clearJg82Session().catch(() => {}); await signOut(auth); setAuthMode('GUEST'); setLoginError(''); setLoadingLogin(false); setShowLoginScreen(true); } catch (e) { console.error("Logout failed", e); } };
 
   useEffect(() => {
     if (!db) return;
@@ -2211,7 +2279,7 @@ const App = () => {
     const claimedMap = settledData?.silverRewardClaimed || {};
     const newWinners = greenStudentIds.filter(id => !claimedMap[id]);
 
-    if (newWinners.length === 0) {
+    if (newWinners.length === 0 && (isJg83 || isOffline || !jg82BankEnabled || isDaySettled)) {
         alert("所有符合資格的學生都已經處理過了！(無新增獲獎者)");
         if (!isDaySettled) {
              const settlementRef = doc(db, getDailySettlementPath(), selectedDisplayDate);
@@ -2225,15 +2293,28 @@ const App = () => {
         return s ? `${s.id}.${s.name[0]}O${s.name.slice(2)}` : id; 
     });
     
-    if (shouldIssueReward) {
+    if (shouldIssueReward && newWinners.length) {
         if (!window.confirm(`【確認發放】\n\n將發放銀幣給以下 ${newWinners.length} 位學生：\n${newWinnerNames.join('、')}`)) return;
-    } else {
+    } else if (!shouldIssueReward && newWinners.length) {
         alert(`【封存模式】\n\n將標記此日期為「已結算」，但 **不會** 發放銀幣給這 ${newWinners.length} 位學生。`);
     }
 
     setLoading(true);
 
     try {
+        if (!isJg83 && !isOffline && jg82BankEnabled) {
+            if (!auth?.currentUser) throw new Error('教師登入狀態已失效。');
+            const { awardedStudentIds } = await requestJg82Correction({
+                action: 'settle', date: selectedDisplayDate, issueRewards: shouldIssueReward,
+                expectedWinners: newWinners,
+            }, auth.currentUser);
+            if (awardedStudentIds.length) {
+                setAlertMessage(`✅ 結算完成！\n\n恭喜以下 ${awardedStudentIds.length} 位同學獲得 +2 銀幣：\n${newWinnerNames.join('、')}`);
+            } else {
+                setAlertMessage(shouldIssueReward ? '結算完成，沒有新增獲獎者。' : '🔒 封存完成！日期已鎖定，未發放任何獎勵。');
+            }
+            return;
+        }
         const batch = writeBatch(db);
         const settlementRef = doc(db, getDailySettlementPath(), selectedDisplayDate);
         const newClaims = {};
@@ -2256,15 +2337,15 @@ const App = () => {
         
     } catch (e) {
         console.error("Settlement failed:", e);
-        setAlertMessage("結算操作失敗。");
+        setAlertMessage(!isJg83 && e.message ? e.message : "結算操作失敗。");
     } finally {
         setLoading(false);
     }
-  }, [selectedDisplayDate, dailySettlements, assignmentsForSelectedDate, students, db, updateBankBalance, isDaySettled]);
+  }, [auth, selectedDisplayDate, dailySettlements, assignmentsForSelectedDate, students, db, isOffline, updateBankBalance, isDaySettled]);
 
   // 🌟【關鍵修復】防止銅幣重複發放、防止狀態儲存失敗回滾
   const handleToggleSubmission = useCallback(async (assignment, studentId, currentStatus) => {
-      const assignmentData = isJg83 && !isOffline ? assignment : assignmentMap[assignment.assignmentName];
+      const assignmentData = (isJg83 || jg82BankEnabled) && !isOffline ? assignment : assignmentMap[assignment.assignmentName];
       if (!assignmentData) return; 
       
       const settledData = dailySettlements[selectedDisplayDate];
@@ -2373,6 +2454,34 @@ const App = () => {
               correctionsInFlight.current.delete(cellKey);
               setPendingCorrections(prev => {
                   const next = { ...prev };
+                  delete next[cellKey];
+                  return next;
+              });
+          }
+          return;
+      }
+
+      if (!isJg83 && !isOffline && jg82BankEnabled) {
+          const cellKey = `${studentId}-${assignmentData.id}`;
+          if (!settlementsReady || correctionsInFlight.current.has(cellKey)) return;
+          correctionsInFlight.current.add(cellKey);
+          setPendingCorrections(prev => ({...prev, [cellKey]:{}}));
+          try {
+              const teacher = authMode === 'ADMIN';
+              const teacherUser = teacher ? auth?.currentUser : null;
+              if (teacher && !teacherUser) throw new Error('教師登入狀態已失效。');
+              if (!teacher && !await ensureJg82Session(studentId)) return;
+              const { reward } = await requestJg82Correction({
+                  action: 'toggle', assignmentId: assignmentData.id, studentId, date: selectedDisplayDate,
+                  expectedStatus: currentStatus ?? true, expectedSettled: isStrictMode,
+              }, teacherUser);
+              if (reward) setRewardState({type: reward});
+          } catch (error) {
+              setAlertMessage(error.message);
+          } finally {
+              correctionsInFlight.current.delete(cellKey);
+              setPendingCorrections(prev => {
+                  const next = {...prev};
                   delete next[cellKey];
                   return next;
               });
@@ -2516,7 +2625,7 @@ const App = () => {
               alert("更新狀態至資料庫失敗，請確認網路連線。");
           }
       }
-  }, [auth, db, assignmentMap, unlockClicks, isOffline, allAssignmentsByDate, updateBankBalance, selectedDisplayDate, dailySettlements, settlementsReady, bankData, selectedSemester]);
+  }, [auth, authMode, db, assignmentMap, unlockClicks, isOffline, allAssignmentsByDate, updateBankBalance, selectedDisplayDate, dailySettlements, settlementsReady, bankData, selectedSemester]);
 
   // 批次登記僅限未發布日期，保留既有結算與錢幣流程。
   const handleSetAllSubmissions = useCallback(async (newStatus) => {
@@ -2818,11 +2927,11 @@ const App = () => {
          examSettings={{ ...examSettings, start:termStart, end:termEnd }} />
      )}
 
-     {showBankModal && ( <StudentBankModal bankData={bankData} onClose={() => setShowBankModal(false)} onUpdateBalance={updateBankBalance} setBankBalancedDirectly={setBankBalancedDirectly} authMode={authMode} students={students} selectedSemester={selectedSemester} toggleClaimedSemester={toggleClaimedSemester} puzzleView={isPuzzleView} /> )}
+     {showBankModal && ( <StudentBankModal bankData={bankData} onClose={() => setShowBankModal(false)} onUpdateBalance={updateBankBalance} setBankBalancedDirectly={setBankBalancedDirectly} authMode={authMode} students={students} selectedSemester={selectedSemester} toggleClaimedSemester={toggleClaimedSemester} puzzleView={isPuzzleView} auth={auth} isOffline={isOffline} selectedAcademicYear={selectedAcademicYear} /> )}
      {dashboardStudent && ( <StudentHistoryModal student={dashboardStudent} allAssignmentsByDate={allAssignmentsByDate} bankBalance={bankData[dashboardStudent.id]} semesterId={selectedSemester} puzzleView={isPuzzleView} onClose={() => setDashboardStudent(null)} /> )}
      {confirmationModal && ( <ConfirmationModal title={confirmationModal.title} message={confirmationModal.message} onConfirm={executeDelete} onCancel={() => setConfirmationModal(null)} confirmTitle={confirmationModal.confirmTitle} confirmColor={confirmationModal.confirmColor} puzzleView={isPuzzleView} /> )}
      
-     {missingStudent && missingStudent.missingCount > 0 && ( <MissingDetailsModal onJump={jumpToMissing} student={students.find(s => s.id === missingStudent.id)} missingStats={studentMissingStats} onClose={() => setMissingStudent(null)} handleDeleteStudentGlobalData={handleDeleteStudentGlobalData} db={db} userId={userId} allAssignmentsByDate={allAssignmentsByDate} setAlertMessage={setAlertMessage} isOffline={isOffline} authMode={authMode} updateBankBalance={updateBankBalance} setRewardState={setRewardState} puzzleView={isPuzzleView} /> )}
+     {missingStudent && missingStudent.missingCount > 0 && ( <MissingDetailsModal onJump={jumpToMissing} student={students.find(s => s.id === missingStudent.id)} missingStats={studentMissingStats} onClose={() => setMissingStudent(null)} handleDeleteStudentGlobalData={handleDeleteStudentGlobalData} auth={auth} db={db} userId={userId} allAssignmentsByDate={allAssignmentsByDate} setAlertMessage={setAlertMessage} isOffline={isOffline} authMode={authMode} updateBankBalance={updateBankBalance} setRewardState={setRewardState} puzzleView={isPuzzleView} /> )}
     {syncData && (
       <SyncTasksModal 
         candidates={syncData.candidates} 
@@ -3164,7 +3273,7 @@ const App = () => {
                                                 return (
                                                     <td key={`${student.id}-${assignment.id}`} className="px-1 py-4 whitespace-nowrap text-center" style={{ minWidth: '150px' }}>
                                                         <div className="relative inline-block">
-                                                            <button onClick={() => handleToggleSubmission(assignment, student.id, status)} disabled={isGlobalLoading || saving || (isJg83 && !isOffline && !settlementsReady)} aria-busy={saving || undefined} className={`p-2 rounded-lg transition duration-150 shadow-md relative ${cursorClass} ${statusClass}`} aria-label={showSpinner ? '儲存中' : status === true ? '已完成' : (status === 'late' ? '遲繳' : '待完成')}> {showSpinner ? <RefreshCw className="h-10 w-10 animate-spin" aria-hidden="true" /> : status === false ? ( <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg> ) : ( <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg> )} </button>
+                                                            <button onClick={() => handleToggleSubmission(assignment, student.id, status)} disabled={isGlobalLoading || saving || ((isJg83 || jg82BankEnabled) && !isOffline && !settlementsReady)} aria-busy={saving || undefined} className={`p-2 rounded-lg transition duration-150 shadow-md relative ${cursorClass} ${statusClass}`} aria-label={showSpinner ? '儲存中' : status === true ? '已完成' : (status === 'late' ? '遲繳' : '待完成')}> {showSpinner ? <RefreshCw className="h-10 w-10 animate-spin" aria-hidden="true" /> : status === false ? ( <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg> ) : ( <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg> )} </button>
                                                         </div>
                                                     </td>
                                                 );
