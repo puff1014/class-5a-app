@@ -1,3 +1,4 @@
+import { jg82DefaultStudents } from '../lib/jg82-default-students.js';
 import { academicYears as ACADEMIC_YEARS, getAnnouncementsCollection, getInitialAcademicYear, isJg82Emulator, isJg83, jg82PreviewFirebaseConfig, isJg83Preview, isTeacher, jg83FirebaseConfig } from './siteConfig';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { initializeApp } from 'firebase/app';
@@ -55,10 +56,7 @@ const CoinIcon = ({ type, size = "w-8 h-8", textSize = "text-sm", innerSize = "w
    return (<div className={`${baseClasses} border-orange-700 text-orange-800 bg-orange-50`} title="銅幣"><span className={`font-bold ${textSize}`}>$</span></div>);
 };
 
-const DEFAULT_STUDENTS = isJg83 ? [] : [
-  { id: '1', name: '陳昕佑' }, { id: '2', name: '徐偉綸' }, { id: '3', name: '蕭淵群' }, { id: '4', name: '吳秉晏' }, { id: '5', name: '呂秉蔚' }, { id: '6', name: '吳家昇' },
-  { id: '7', name: '翁芷儀' }, { id: '8', name: '鄭筱妍' }, { id: '9', name: '周筱涵' }, { id: '10', name: '李婕妤' },
-];
+const DEFAULT_STUDENTS = isJg83 ? [] : jg82DefaultStudents;
 
 const INITIAL_CATEGORIES = [{ name: '數課', order: 0 }, { name: '數習', order: 1 }, { name: '數八', order: 2 }, { name: '成語()+P.', order: 3 }, { name: '聯P.', order: 4 }, { name: '國', order: 5 }];
 const ItemTypes = { ASSIGNMENT: 'assignment' };

@@ -13,6 +13,7 @@ process.env.JG82_BANK_PIN_PEPPER = randomBytes(32).toString('base64url');
 process.env.JG82_BANK_TEACHER_UID = 'demo-jg82-teacher';
 
 const {getJg82Server} = await import('../lib/jg82-server.js');
+const {createJg82Identity} = await import('../lib/jg82-identity.mjs');
 const {default:bank} = await import('../api/jg82-bank.js');
 const {default:correction} = await import('../api/jg82-correction.js');
 const {initializeApp,deleteApp} = await import('firebase/app');
@@ -25,6 +26,38 @@ const teacherPassword = 'isolated-emulator-only';
 
 test('JG82 PIN, student correction, teacher settlement, currency exchange and rule boundary',async t=>{
   const {auth,db} = getJg82Server();
+  await t.test('uses the default roster only while Firestore has no student roster',async()=>{
+    const identity = createJg82Identity({
+      db,
+      pepper:process.env.JG82_BANK_PIN_PEPPER,
+      allowPreview:true,
+      defaultStudents:[{id:'91',name:'測試學生甲'},{id:'92',name:'測試學生乙'}],
+    });
+    await assert.rejects(identity.setStudentPin({seat:'93',studentId:'93',pin:'7401'}),{code:'invalid-student-binding'});
+    assert.deepEqual(await identity.listStudentPins(),[
+      {seat:'91',studentId:'91',name:'測試學生甲',pinConfigured:false},
+      {seat:'92',studentId:'92',name:'測試學生乙',pinConfigured:false},
+    ]);
+    await identity.setStudentPin({seat:'91',studentId:'91',pin:'7401'});
+    const {token} = await identity.login({seat:'91',pin:'7401'});
+    assert.deepEqual(await identity.resolveSession(token),{seat:'91',studentId:'91'});
+    assert.equal((await identity.listStudentPins())[0].pinConfigured,true);
+    const replacement = db.doc(root+'/students/91');
+    try {
+      await replacement.set({name:'雲端測試學生'});
+      assert.deepEqual(await identity.listStudentPins(),[
+        {seat:'91',studentId:'91',name:'雲端測試學生',pinConfigured:false},
+      ]);
+      assert.equal(await identity.resolveSession(token),null);
+      await assert.rejects(identity.login({seat:'91',pin:'7401'}),{code:'invalid-sign-in'});
+      await assert.rejects(identity.setStudentPin({seat:'92',studentId:'92',pin:'7402'}),{code:'invalid-student-binding'});
+      await identity.setStudentPin({seat:'91',studentId:'91',pin:'7402'});
+      assert.equal((await identity.listStudentPins())[0].pinConfigured,true);
+    } finally {
+      await replacement.delete();
+      await identity.revokeSession(token);
+    }
+  });
   await auth.createUser({uid:'demo-jg82-teacher',email:teacherEmail,password:teacherPassword});
   const server = createServer(async (req,res)=>{
     const chunks = [];

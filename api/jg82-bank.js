@@ -25,6 +25,7 @@ export default async function handler(req,res) {
       return res.status(200).json({ok:true});
     }
     if (action === 'login') {
+      if (!service.walletReady) return res.status(503).json({error:'service-unavailable'});
       const session = await identity.login(input);
       try {
         await initializeAccount(db,session.studentId);
@@ -56,9 +57,9 @@ export default async function handler(req,res) {
     }
     if (actor.role !== 'student') return res.status(403).json({error:'student-required'});
     if (input.studentId !== actor.studentId) return res.status(403).json({error:'wrong-seat'});
+    if (!service.walletReady) return res.status(503).json({error:'service-unavailable'});
     if (action === 'overview') return res.status(200).json(await bankOverview(db,actor.studentId));
     if (action === 'redeem') {
-      if (!service.walletReady) return res.status(503).json({error:'service-unavailable'});
       const receipt = await redeemCoins(db,actor.studentId,input,service.preview);
       return res.status(200).json(receipt);
     }
