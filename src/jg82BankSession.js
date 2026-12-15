@@ -1,8 +1,13 @@
+import { JG82_INITIAL_PIN } from '../lib/jg82-pin-policy.js';
+
 export const jg82BankEnabled = import.meta.env.VITE_JG82_BANK_ENABLED === '1';
 
 const errors = {
   'invalid-sign-in':'座號或 PIN 有誤，請再核對。',
   'pin-required':'請先輸入學生 PIN。',
+  'pin-setup-required':'初始 PIN '+JG82_INITIAL_PIN+' 尚未開通，請找老師設定新的 PIN。',
+  'reserved-initial-pin':'請用與初始 PIN '+JG82_INITIAL_PIN+' 不同的四位數。',
+  'teacher-required':'請以六甲教師帳號登入。',
   'wrong-seat':'目前登入座號與操作的學生不同。',
   'rate-limit':'嘗試次數已達上限，請稍後再試。',
   'insufficient-coins':'錢幣不足，請核對最新數量。',

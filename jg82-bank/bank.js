@@ -1,7 +1,10 @@
 import { jg82BankEnabled, jg82BankRequest } from '../src/jg82BankSession.js';
+import { JG82_INITIAL_PIN } from '../lib/jg82-pin-policy.js';
 
 const byId = id => document.getElementById(id);
+byId('teacher-entry').hidden = import.meta.env.VITE_JG82_BANK_SETUP !== '1';
 const login = byId('login');
+byId('initial-pin-note').textContent = '第一次使用請先找老師更換初始 PIN '+JG82_INITIAL_PIN+'。';
 const exchange = byId('exchange');
 const money = amount => new Intl.NumberFormat('zh-TW').format(amount)+' 元';
 const date = new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});

@@ -47,8 +47,9 @@ export default async function handler(req,res) {
       await convertWalletCoins(db,actor,input);
       return res.status(200).json({ok:true});
     }
-    if (['set-pin','set-coin','reset-wallet','mark-semester'].includes(action)) {
+    if (['pin-roster','set-pin','set-coin','reset-wallet','mark-semester'].includes(action)) {
       if (actor.role !== 'teacher') return res.status(403).json({error:'teacher-required'});
+      if (action === 'pin-roster') return res.status(200).json({students:await identity.listStudentPins()});
       if (action === 'set-pin') await identity.setStudentPin(input);
       else await manageWallet(db,input);
       return res.status(200).json({ok:true});
@@ -64,7 +65,14 @@ export default async function handler(req,res) {
     return res.status(404).json({error:'unknown-action'});
   } catch (error) {
     if (error instanceof Jg82IdentityError) {
-      const status = {'invalid-sign-in':401,'rate-limit':429,'invalid-student-binding':400,'pin-in-use':409}[error.code];
+      const status = {
+        'invalid-sign-in':401,
+        'pin-setup-required':403,
+        'reserved-initial-pin':400,
+        'rate-limit':429,
+        'invalid-student-binding':400,
+        'pin-in-use':409,
+      }[error.code];
       if (status) {
         if (error.retryAfterSeconds) res.setHeader('Retry-After',String(error.retryAfterSeconds));
         return res.status(status).json({error:error.code});

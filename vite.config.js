@@ -9,7 +9,10 @@ export default defineConfig({
     rollupOptions: {
       input: Object.fromEntries([
         ['main', './index.html'],
-        ...(process.env.VITE_CLASS_SITE === 'jg83' ? [] : [['bank', './jg82-bank/index.html']]),
+        ...(process.env.VITE_CLASS_SITE === 'jg83' ? [] : [
+          ['bank', './jg82-bank/index.html'],
+          ['bankTeacher', './jg82-bank/teacher/index.html'],
+        ]),
       ].map(([name,file])=>[name,fileURLToPath(new URL(file,import.meta.url))])),
     },
   },

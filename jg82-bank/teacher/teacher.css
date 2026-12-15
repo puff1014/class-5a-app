@@ -1,0 +1,93 @@
+@font-face {
+  font-family: "Bank Title";
+  src: url("./bank-title.woff") format("woff");
+  font-weight: 700;
+  font-display: swap;
+}
+
+.teacher-shell {
+  display: flex;
+  flex-direction: column;
+  background: #eef3f8;
+}
+
+.teacher-shell .bar {padding: 8px clamp(14px, 2.05vw, 40px) 12px}
+.teacher-shell .bar::before, .teacher-shell .bar::after {pointer-events: none}
+.teacher-shell .bank-mark {width: clamp(38px, 4.35vw, 81px)}
+.teacher-shell h1 {
+  font: 700 clamp(31px, 3.45vw, 66px)/1.12 "Bank Title", "Noto Serif CJK TC", PMingLiU, serif;
+  letter-spacing: .08em;
+}
+.teacher-shell h1 span {color: inherit; margin-left: .4em; font-size: clamp(20px, 1.94vw, 36px)}
+.brand-meta {display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px .75em; margin-top: 4px}
+.version {font-size: clamp(12px, .95vw, 17px); color: #624c2a; font-weight: 700}
+.brand-meta cite {margin-left: .45em}
+#academic-term {border-left: 2px solid #b8cfc3; padding-left: 1.4vw; font-weight: 750; white-space: nowrap}
+.bar-right, .calendar {display: flex; align-items: center; gap: clamp(9px, 1vw, 20px)}
+.calendar {font-weight: 750; white-space: nowrap}
+#school-clock {font-size: clamp(30px, 4.25vw, 82px); line-height: 1.1; color: #194f3d; font-variant-numeric: tabular-nums}
+#teacher-logout {background: #f7fbf8; white-space: nowrap}
+
+.teacher-shell main {width: min(1900px, 100%); max-width: none; margin: 0 auto; padding: 12px clamp(14px, 1.65vw, 32px)}
+.teacher-shell main:has(.login-card:not([hidden])) {margin: auto; padding-block: 24px}
+.teacher-shell main > .alert {width: min(550px, 100%); margin: 0 auto 12px}
+.login-card {
+  width: min(550px, 100%);
+  margin: auto;
+  border: 1px solid #bdcfc3;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #fffdf7;
+  box-shadow: 0 16px 42px #213e3026;
+}
+.login-card h2 {background: #1c5945; color: white; border-bottom: 3px solid #cba05a; padding: 14px 24px}
+.login-card form {padding: 20px 24px; gap: 12px}
+.login-card form button {justify-self: stretch; margin-top: 4px}
+.teacher-shell a, .login-card a {color: #194f3d; text-underline-offset: 3px}
+.login-card a {justify-self: center}
+
+#teacher-page, #pin-dialog {
+  --task-ink: #33425b;
+  --task-pale: #edf1f8;
+  --task-border: #bcc9e1;
+}
+.teacher-heading {display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding-bottom: 7px}
+.teacher-heading h2 {font-size: clamp(28px, 2.5vw, 47px); color: var(--task-ink)}
+.system-nav {padding: 4px; margin-bottom: 7px; border: 1px solid var(--task-border); border-radius: 9px; background: var(--task-pale)}
+.system-nav span {display: inline-block; padding: 8px 12px; border-radius: 6px; background: var(--task-ink); color: white; font-weight: 750}
+.teacher-box {padding: clamp(10px, 1vw, 17px); background: white; border: 1px solid #c7d8d0; border-radius: 12px}
+.teacher-box h3 {margin: 0 0 6px; font-size: 1.23em; color: var(--task-ink)}
+#pin-help {font-size: .9em; color: #43586c}
+#pin-result {margin: 8px 0 0}
+.settings-roster {display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px 12px; padding: 0; margin: 8px 0 0}
+.settings-roster li {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 4px 8px;
+  border: 1px solid #d5e1ec;
+  border-radius: 8px;
+  background: #f3f7fc;
+}
+.settings-student {display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: clamp(16px, 1.38vw, 23px)}
+.student-state {padding: 2px 5px; border-radius: 5px; color: #22594e; background: #dceee9; font-size: .77em; font-weight: 750}
+.student-state.pending {background: #fbefd6; color: #6d4f20}
+.settings-roster button {border-color: var(--task-border); color: var(--task-ink); background: var(--task-pale); white-space: nowrap}
+#pin-dialog .dialog-head, #pin-dialog .primary {background: var(--task-ink)}
+#pin-dialog form {gap: 0}
+.form-error {margin-top: 6px; font-weight: 750; color: #9b2e27}
+
+@media (max-width: 1100px) {
+  .teacher-shell .bar {flex-wrap: wrap}
+  .bar-right {margin-left: auto}
+}
+@media (max-width: 720px) {
+  .teacher-shell .brand {width: 100%}
+  #academic-term {border: 0; padding: 0; font-size: .82em}
+  .calendar {flex-direction: column; gap: 0; font-size: .8em}
+  #school-clock {font-size: clamp(18px, 4vw, 31px)}
+  .settings-roster {grid-template-columns: 1fr}
+}

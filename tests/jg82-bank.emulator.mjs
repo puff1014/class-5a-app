@@ -59,6 +59,7 @@ test('JG82 PIN, student correction, teacher settlement, currency exchange and ru
   await signInAnonymously(studentAuth);
   const teacher = (await signInWithEmailAndPassword(teacherAuth,teacherEmail,teacherPassword)).user;
   const teacherHeaders = {Authorization:'Bearer '+await teacher.getIdToken()};
+  const visitorHeaders = {Authorization:'Bearer '+await studentAuth.currentUser.getIdToken()};
 
   const student = id=>db.doc(root+'/students/'+id);
   const wallet = id=>db.doc(root+'/student_bank/'+id);
@@ -76,15 +77,35 @@ test('JG82 PIN, student correction, teacher settlement, currency exchange and ru
   await assert.rejects(updateDoc(doc(studentDb,wallet('1').path),'years.115.gold',100),{code:'permission-denied'});
   await assert.rejects(updateDoc(doc(studentDb,assignment.path),'submissionStatus.1',true),{code:'permission-denied'});
   await assert.rejects(getDoc(doc(studentDb,'jg82_bank_credentials/01')),{code:'permission-denied'});
+  assert.equal((await call('pin-roster')).status,401);
+  assert.equal((await call('pin-roster',{},visitorHeaders)).status,401);
+  assert.deepEqual((await call('pin-roster',{},teacherHeaders)).data,{students:[
+    {seat:'01',studentId:'1',name:'示範學生一',pinConfigured:false},
+    {seat:'02',studentId:'2',name:'示範學生二',pinConfigured:false},
+  ]});
+  const unactivated = await call('login',{seat:'01',pin:'1234'});
+  assert.equal(unactivated.status,403);
+  assert.equal(unactivated.data.error,'pin-setup-required');
+  assert.equal(unactivated.cookie,undefined);
+  const reserved = await call('set-pin',{seat:'01',studentId:'1',pin:'1234'},teacherHeaders);
+  assert.equal(reserved.status,400);
+  assert.equal(reserved.data.error,'reserved-initial-pin');
   assert.equal((await call('set-pin',{seat:'01',studentId:'1',pin:'5921'})).status,401);
   assert.equal((await call('set-pin',{seat:'01',studentId:'1',pin:'5921'},teacherHeaders)).status,200);
+  assert.deepEqual((await call('pin-roster',{},teacherHeaders)).data,{students:[
+    {seat:'01',studentId:'1',name:'示範學生一',pinConfigured:true},
+    {seat:'02',studentId:'2',name:'示範學生二',pinConfigured:false},
+  ]});
   assert.equal((await call('set-pin',{seat:'02',studentId:'2',pin:'6153'},teacherHeaders)).status,200);
+  assert.equal((await call('login',{seat:'01',pin:'1234'})).status,403);
   assert.equal((await call('login',{seat:'02',pin:'5921'})).status,401);
   const signedIn = await call('login',{seat:'01',pin:'5921'});
   assert.equal(signedIn.status,200);
   assert.match(signedIn.cookie,/^jg82-bank-session-local=/);
   const studentHeaders = {Cookie:signedIn.cookie};
   assert.deepEqual(signedIn.data,{seat:'01',studentId:'1'});
+  assert.equal((await call('pin-roster',{},studentHeaders)).status,403);
+  assert.equal((await call('set-pin',{seat:'01',studentId:'1',pin:'8365'},studentHeaders)).status,403);
   assert.equal((await call('overview',{studentId:'1'},studentHeaders)).data.wallet.gold,2);
   assert.equal((await call('convert',{studentId:'2',academicYear:'115',mode:'B2S',requestKey:randomUUID()},studentHeaders)).status,403);
   const swap = {studentId:'1',academicYear:'115',mode:'B2S',requestKey:randomUUID()};
