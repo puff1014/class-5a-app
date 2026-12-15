@@ -47,8 +47,9 @@ export default async function handler(req,res) {
       await convertWalletCoins(db,actor,input);
       return res.status(200).json({ok:true});
     }
-    if (['set-pin','set-coin','reset-wallet','mark-semester'].includes(action)) {
+    if (['pin-roster','set-pin','set-coin','reset-wallet','mark-semester'].includes(action)) {
       if (actor.role !== 'teacher') return res.status(403).json({error:'teacher-required'});
+      if (action === 'pin-roster') return res.status(200).json({students:await identity.listStudentPins()});
       if (action === 'set-pin') await identity.setStudentPin(input);
       else await manageWallet(db,input);
       return res.status(200).json({ok:true});
