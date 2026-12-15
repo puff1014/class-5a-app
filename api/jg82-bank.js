@@ -64,7 +64,14 @@ export default async function handler(req,res) {
     return res.status(404).json({error:'unknown-action'});
   } catch (error) {
     if (error instanceof Jg82IdentityError) {
-      const status = {'invalid-sign-in':401,'rate-limit':429,'invalid-student-binding':400,'pin-in-use':409}[error.code];
+      const status = {
+        'invalid-sign-in':401,
+        'pin-setup-required':403,
+        'reserved-initial-pin':400,
+        'rate-limit':429,
+        'invalid-student-binding':400,
+        'pin-in-use':409,
+      }[error.code];
       if (status) {
         if (error.retryAfterSeconds) res.setHeader('Retry-After',String(error.retryAfterSeconds));
         return res.status(status).json({error:error.code});

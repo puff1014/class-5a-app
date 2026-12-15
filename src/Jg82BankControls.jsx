@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { jg82BankRequest } from './jg82BankSession.js';
+import { JG82_INITIAL_PIN } from '../lib/jg82-pin-policy.js';
 
 export default function Jg82BankControls({ students, auth, authMode }) {
   const dialog = useRef(null);
@@ -38,6 +39,7 @@ export default function Jg82BankControls({ students, auth, authMode }) {
         style={{background:'white',color:'#184d38',padding:24,borderRadius:12,width:'min(560px,92vw)'}}>
         <form onSubmit={savePin} style={{display:'grid',gap:12}}>
           <h2 id="jg82-manage-pins-title" style={{fontSize:24,fontWeight:700}}>學生 PIN 管理</h2>
+          <p>初始 PIN 為 {JG82_INITIAL_PIN}。學生首次登入前，請為該座號設定新的四位數 PIN。</p>
           <label>選擇座號
             <select required value={selected} onChange={event=>setSelected(event.target.value)}
               disabled={busy} style={{display:'block',width:'100%',border:'1px solid #a5c6b5',padding:8}}>

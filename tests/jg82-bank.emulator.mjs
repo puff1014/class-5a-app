@@ -76,9 +76,17 @@ test('JG82 PIN, student correction, teacher settlement, currency exchange and ru
   await assert.rejects(updateDoc(doc(studentDb,wallet('1').path),'years.115.gold',100),{code:'permission-denied'});
   await assert.rejects(updateDoc(doc(studentDb,assignment.path),'submissionStatus.1',true),{code:'permission-denied'});
   await assert.rejects(getDoc(doc(studentDb,'jg82_bank_credentials/01')),{code:'permission-denied'});
+  const unactivated = await call('login',{seat:'01',pin:'1234'});
+  assert.equal(unactivated.status,403);
+  assert.equal(unactivated.data.error,'pin-setup-required');
+  assert.equal(unactivated.cookie,undefined);
+  const reserved = await call('set-pin',{seat:'01',studentId:'1',pin:'1234'},teacherHeaders);
+  assert.equal(reserved.status,400);
+  assert.equal(reserved.data.error,'reserved-initial-pin');
   assert.equal((await call('set-pin',{seat:'01',studentId:'1',pin:'5921'})).status,401);
   assert.equal((await call('set-pin',{seat:'01',studentId:'1',pin:'5921'},teacherHeaders)).status,200);
   assert.equal((await call('set-pin',{seat:'02',studentId:'2',pin:'6153'},teacherHeaders)).status,200);
+  assert.equal((await call('login',{seat:'01',pin:'1234'})).status,403);
   assert.equal((await call('login',{seat:'02',pin:'5921'})).status,401);
   const signedIn = await call('login',{seat:'01',pin:'5921'});
   assert.equal(signedIn.status,200);
