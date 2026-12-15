@@ -1,0 +1,89 @@
+import { useState } from 'react';
+import { Jg82ExamSettings } from './Jg82ExamSettings';
+
+const tabs = ['未完成總表', '作業標籤', '匯出資料', '匯入資料', '打卡匯入', '段考統計'];
+
+function TagsEditor({ tags, save, close }) {
+  const [draft, setDraft] = useState(() => tags.map((name, id) => ({name, id})));
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState('');
+  async function saveDraft() {
+    const names = draft.map(tag => tag.name.trim());
+    if (names.some(name => !name) || new Set(names).size !== names.length) {
+      setMessage('請填寫每個標籤，並確認名稱沒有重複。');
+      return;
+    }
+    setSaving(true);
+    setMessage('');
+    try {
+      await save(names);
+      close();
+    } catch {
+      setMessage('標籤儲存失敗，請稍後再試。');
+      setSaving(false);
+    }
+  }
+  function reorder(index, nextIndex) {
+    setDraft(items => {
+      const arranged = [...items];
+      const [item] = arranged.splice(index, 1);
+      arranged.splice(nextIndex, 0, item);
+      return arranged;
+    });
+  }
+  return (
+    <section>
+      <h3>快速作業標籤管理</h3>
+      <fieldset disabled={saving} className="jg82-tag-editor">
+        <div className="jg82-tag-buttons">
+          <button type="button" onClick={() => setDraft(items => [...items, {
+            id: Math.max(-1, ...items.map(tag => tag.id)) + 1, name: '',
+          }])}>新增標籤</button>
+          <button type="button" className="jg82-management-primary" onClick={saveDraft}>儲存標籤</button>
+          <button type="button" onClick={close}>取消</button>
+        </div>
+        <div className="jg82-tag-grid">
+          {draft.map((tag, index) => <div key={tag.id}>
+            <input aria-label={`標籤 ${index + 1}`} value={tag.name} onChange={event => setDraft(items =>
+              items.map(item => item.id === tag.id ? {...item, name:event.target.value} : item))} />
+            <select aria-label={`標籤 ${index + 1} 順序`} value={index}
+                    onChange={event => reorder(index, Number(event.target.value))}>
+              {draft.map((item, position) => <option key={item.id} value={position}>{position + 1}</option>)}
+            </select>
+            <button type="button" aria-label={`移除標籤 ${index + 1}`}
+                    onClick={() => setDraft(items => items.filter(item => item.id !== tag.id))}>×</button>
+          </div>)}
+        </div>
+      </fieldset>
+      {message && <p role="alert">{message}</p>}
+      <div className="jg82-quick-tags" aria-label="標籤預覽">
+        <strong>標籤預覽</strong>
+        {draft.filter(tag => tag.name.trim()).map(tag => <span key={tag.id}>{tag.name}</span>)}
+      </div>
+    </section>
+  );
+}
+
+export default function Jg82TeacherManagement({ close, report, tags, onSaveTags, exportData, importData, sync, examSettings }) {
+  const [section, setSection] = useState(0);
+  return (
+    <div className="jg82-dialog-backdrop">
+      <section className="jg82-exam-dialog" role="dialog" aria-modal="true" data-report={section === 0}
+               aria-labelledby="jg82-management-title" onKeyDown={event => { if (event.key === 'Escape') close(); }}>
+        <header><h2 id="jg82-management-title">教師管理</h2><button type="button" onClick={close} autoFocus>關閉</button></header>
+        <nav className="jg82-management-tabs" aria-label="教師管理功能">
+          {tabs.map((label, index) => <button key={label} type="button" aria-pressed={section === index}
+                                              onClick={() => setSection(index)}>{label}</button>)}
+        </nav>
+        <div className="jg82-management-body">
+          <div hidden={section !== 0}><h3>未完成作業總表</h3>{report}</div>
+          {section === 1 && <TagsEditor tags={tags} save={onSaveTags} close={close} />}
+          {section === 2 && <><h3>匯出資料</h3><button type="button" className="jg82-management-primary" onClick={exportData}>下載資料 JSON</button></>}
+          {section === 3 && <><h3>匯入資料</h3><label>選擇 JSON 檔案 <input type="file" accept="application/json,.json" onChange={importData} /></label></>}
+          {section === 4 && <><h3>從打卡系統匯入作業</h3><button type="button" className="jg82-management-primary" onClick={sync}>查詢可匯入作業</button></>}
+          {section === 5 && <Jg82ExamSettings {...examSettings} />}
+        </div>
+      </section>
+    </div>
+  );
+}

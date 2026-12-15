@@ -1,0 +1,35 @@
+import * as T from 'react/jsx-runtime';
+
+export function jgSmall(key,size="1.18em"){
+ const gold="#ffce58",amber="#935411",teal="#137863",mint="#83e6c0",red="#b3354c",pink="#ffadb1",blue="#405eaa";
+ const paths={
+ cup:[[gold,"M9 8H3Q3 18 12 18M23 8H29Q29 18 20 18M16 20V26M9 28H23L20 25H12Z",amber],[gold,"M8 5H24Q24 21 16 21Q8 21 8 5Z",amber],["white","M12 9L12.5 13","white"]],
+ crown:[[gold,"M6 22L3 8L11 14L16 4L21 14L29 8L26 22Z M7 26H25",amber],["#de596d","M16 13L19 17L16 20L13 17Z"]],
+ star:[[gold,"M16 3L20 11L29 13L22 20L23 29L16 25L8 29L10 20L3 13L12 11Z",amber]],
+ good:[[mint,"M5 14H10V27H5Z M10 14Q15 11 16 4Q21 3 20 13H26Q30 13 26 25Q25 28 20 27L10 26Z",teal]],
+ grow:[[mint,"M16 28V17Q15 6 29 5Q28 18 16 17Q15 8 3 10Q3 21 16 21",teal]],
+ ok:[[mint,"M16 3A13 13 0 1 1 15.99 3Z",teal],["none","M9 16L14 21L23 11",teal]],
+ warn:[[gold,"M14 5Q16 2 18 5L30 26H2Z",amber],["none","M16 12V18M16 22V22.3",amber]],
+ alert:[[pink,"M16 3A13 13 0 1 1 15.99 3Z",red],["none","M16 9V18M16 23V23.2",red]],
+ info:[["#cde4ff","M16 3A13 13 0 1 1 15.99 3Z",blue],["none","M16 14V23M16 9V9.2",blue]],
+ bars:[["#91daca","M3 26V15H9V26Z",teal],["#b9b4fc","M13 26V5H19V26Z","#594496"],[gold,"M23 26V10H29V26Z",amber]],
+ line:[["#c4f2eb","M3 24L13 13L19 18L29 6V26H3Z"],["none","M3 24L13 13L19 18L29 6M20 6H29V15",blue]],
+ coins:[[gold,"M22 13A9 9 0 1 1 4 13A9 9 0 1 1 22 13Z",amber],["none","M13 10V16",amber],["#dce5f6","M30 21A8 8 0 1 1 14 21A8 8 0 1 1 30 21Z","#516581"]]
+ };
+ return T.jsx("svg",{className:"jg-detail-icon",style:{width:size,height:size,display:"inline-block",verticalAlign:"-.21em",flexShrink:0},viewBox:"0 0 32 32","aria-hidden":true,children:paths[key].map(([fill,d,stroke],i)=>T.jsx("path",{d,fill,stroke:stroke||"none",strokeWidth:fill==="none"?3:1.85,strokeLinejoin:"round",strokeLinecap:"round"},i))})
+}
+const jgMarks={"STATUS🏆 完美無瑕！作業全勤且準時！": ["#985400", "#ffd76c", "M8 4H24V12Q24 21 16 21T8 12Z M12 5V2M20 5V2", "M8 7H3Q3 16 9 16M24 7H29Q29 16 23 16M16 21V27M10 28H22M12 11L15 14L20 9", "完美無瑕！作業全勤且準時！"], "STATUS✨ 超級優秀！你的自律讓人佩服。": ["#985400", "#ffd76c", "M16 2L20 11L30 13L22 20L24 30L16 25L8 30L10 20L2 13L12 11Z", "M12 16L15 19L20 14", "超級優秀！你的自律讓人佩服。"], "STATUS🌟 表現極佳！絕大多數都準時完成。": ["#115d86", "#a4e1fc", "M9 4H24Q27 4 27 7V28H6V7Q6 4 9 4Z", "M11 4V28M15 12L18 15L23 9M15 21H22", "表現極佳！絕大多數都準時完成。"], "STATUS👍 很不錯喔！作業狀況相當穩定。": ["#166449", "#99ebc7", "M4 14H10V28H4Z M10 14Q16 10 16 3Q22 3 20 13H27Q30 14 26 26Q24 29 10 26Z", "", "很不錯喔！作業狀況相當穩定。"], "STATUS👌 保持水準！要減少遲交的情況。": ["#166449", "#99ebc7", "M16 3L28 7V15Q27 24 16 30Q5 24 4 15V7Z", "M10 15L14 19L22 11", "保持水準！要減少遲交的情況。"], "STATUS💪 再加油點！遲交缺交頻率變高了。": ["#166449", "#99ebc7", "M16 19Q15 5 29 4Q30 18 16 19M16 23Q4 24 3 11Q16 11 16 23", "M16 18V29", "再加油點！遲交缺交頻率變高了。"], "STATUS⚠️ 勉強及格！作業狀況令人擔心。": ["#965617", "#ffdc85", "M16 5Q6 5 6 19L3 23H29L26 19Q26 5 16 5Z", "M16 3V5M13 27Q16 31 19 27M16 10V15M16 19h.1", "勉強及格！作業狀況令人擔心。"], "STATUS❌ 紅燈警報！缺交太多了，請檢查聯絡簿。": ["#a02943", "#ffb7bf", "M4 27H28L24 13Q22 6 16 6T8 13Z", "M3 28H29M16 1V2M3 5L6 8M29 5L26 8M16 12V18M16 22h.1", "紅燈警報！缺交太多了，請檢查聯絡簿。"], "STATUS⚪ 資料不足": ["#44597b", "#cfdef5", "M4 6H28V28H4Z", "M4 12H28M10 3V8M22 3V8M12 20H20", "資料不足"], "TREND👑 傳奇等級！完美的 100 分！": ["#985400", "#ffd76c", "M6 25L2 7L10 14L16 3L22 14L30 7L26 25Z", "M7 29H25M16 16V19", "傳奇等級！完美的 100 分！"], "TREND🎖️ 頂尖卓越！幾乎完美的表現！": ["#985400", "#ffd76c", "M4 3H12L18 14H10Z M20 3H28L22 14H14Z M25 21A9 9 0 1 1 7 21A9 9 0 1 1 25 21Z", "M14 19L16 17V25", "頂尖卓越！幾乎完美的表現！"], "TREND🌟 出類拔萃！令人驚嘆的自律！": ["#6041a1", "#dbcbff", "M2 12L9 4H23L30 12L16 29Z", "M2 12H30M16 4L10 12L16 29L22 12L16 4", "出類拔萃！令人驚嘆的自律！"], "TREND✨ 極度優秀！保持得非常好！": ["#115d86", "#a4e1fc", "M10 20Q10 5 29 3Q28 22 12 22Z M10 12L4 14L2 20L10 18M20 21L18 28L12 30L14 22", "M22 11A2 2 0 1 1 18 11A2 2 0 1 1 22 11M8 24L4 28", "極度優秀！保持得非常好！"], "TREND👍 非常棒！是大家學習的榜樣。": ["#985400", "#ffd76c", "M19 2L4 19H14L12 30L28 12H18Z", "", "非常棒！是大家學習的榜樣。"], "TREND🌿 表現優異，維持在高水準。": ["#166449", "#99ebc7", "M5 26L12 15L17 20L27 8V26Z", "M3 20L12 10L17 15L27 4M20 4H27V11", "表現優異，維持在高水準。"], "TREND😊 相當不錯，繼續保持節奏。": ["#166449", "#99ebc7", "M2 27L13 6L20 16L23 12L30 27Z", "M9 14L13 16L16 12M13 6V2H21L19 5H13", "相當不錯，繼續保持節奏。"], "TREND🆗 表現尚可，還有進步空間。": ["#115d86", "#a4e1fc", "M3 22A13 13 0 1 1 29 22L26 26H6Z", "M16 21L22 13M8 16L10 17M16 10V12M14 21H18", "表現尚可，還有進步空間。"], "TREND😐 普普通通，遲交稍微多了點。": ["#44597b", "#cfdef5", "M4 8H11V24H4Z M13 8H20V24H13Z M22 8H29V24H22Z", "M6 16H9M15 16H18M24 16H27", "普普通通，遲交稍微多了點。"], "TREND😟 需要注意，分數開始下滑囉。": ["#965617", "#ffdc85", "M5 5H27V27H5Z", "M9 10L15 16L19 12L24 21M18 21H24V15", "需要注意，分數開始下滑囉。"], "TREND⚠️ 低空飛過，請再多用點心。": ["#965617", "#ffdc85", "M5 3H27Q27 12 19 16Q27 20 27 29H5Q5 20 13 16Q5 12 5 3Z", "M11 9H21M12 25L16 22L20 25", "低空飛過，請再多用點心。"], "TREND🛑 不及格邊緣！必須修正態度！": ["#a02943", "#ffb7bf", "M2 9H27V23H2Z M27 13H30V19H27Z", "M7 13V19", "不及格邊緣！必須修正態度！"], "TREND🌧️ 狀況不佳，缺交遲交太頻繁。": ["#115d86", "#a4e1fc", "M6 18C0 18 1 8 9 9C10 0 24 1 24 9C32 9 32 18 26 18Z", "M10 22L7 28M18 22L15 28M26 22L23 28", "狀況不佳，缺交遲交太頻繁。"], "TREND⛈️ 雷雨警報，信用分數嚴重透支。": ["#6041a1", "#dbcbff", "M7 16C0 16 1 6 9 7C12 0 23 1 24 7C32 7 32 16 26 16Z M16 14L10 23H16L14 30L23 20H17L20 14Z", "", "雷雨警報，信用分數嚴重透支。"], "TREND💔 令人擔憂，作業幾乎都沒完成。": ["#a02943", "#ffb7bf", "M16 28C-10 11 9 -2 16 9C23 -2 42 11 16 28Z", "M16 9L13 15L19 17L15 23", "令人擔憂，作業幾乎都沒完成。"], "TREND🆘 緊急狀態，幾乎一片空白。": ["#a02943", "#ffb7bf", "M29 16A13 13 0 1 1 3 16A13 13 0 1 1 29 16M22 16A6 6 0 1 0 10 16A6 6 0 1 0 22 16", "M7 7L12 12M20 20L25 25M7 25L12 20M20 12L25 7", "緊急狀態，幾乎一片空白。"], "TREND🌫️ 幾近空白，請不要放棄學習！": ["#44597b", "#cfdef5", "M8 16A8 8 0 1 1 24 16Z", "M3 16H29M6 21H26M3 26H29M16 2V4M4 6L6 8M28 6L26 8", "幾近空白，請不要放棄學習！"], "TREND🌑 完全空白，請重新開始努力！": ["#a02943", "#ffb7bf", "M23 3H9L3 9V23L9 29H23L29 23V9Z", "M16 9V18M16 23h.1", "完全空白，請重新開始努力！"], "TREND資料不足": ["#44597b", "#cfdef5", "M4 28V16H9V28Z M14 28V10H19V28Z M24 28V4H29V28Z", "M3 3L29 29", "資料不足"]};
+export function jgFeedback(page,text){
+const item=jgMarks[page+text];if(!item)return text;
+const [stroke,fill,x,y,msg]=item;
+return T.jsxs(T.Fragment,{children:[T.jsxs("svg",{"aria-hidden":true,className:"jg-detail-icon",style:{width:"1.18em",height:"1.18em",display:"inline-block",verticalAlign:"-.21em"},viewBox:"0 0 32 32",stroke,fill,strokeWidth:2,strokeLinejoin:"round",strokeLinecap:"round",children:[T.jsx("path",{d:x,fillRule:"evenodd"}),T.jsx("path",{d:y,fill:"none",strokeWidth:2.5})]})," ",msg]})}
+export function jgReportIcon(animal){
+ const [emoji,name]=animal.split(" ");
+ const asset={"神龍": [0, 0], "獅王": [20, 0], "雄鷹": [40, 0], "獵豹": [60, 0], "駿馬": [80, 0], "戰狼": [100, 0], "靈狐": [0, 50], "貓頭鷹": [20, 50], "大熊": [40, 50], "大象": [60, 50], "鯊魚": [80, 50], "袋鼠": [100, 50], "松鼠": [0, 100], "白兔": [20, 100], "刺蝟": [40, 100], "烏龜": [60, 100], "種子": [80, 100], "蛋": [100, 100]}[name];
+ if(!asset)return animal;
+ const [x,y]=asset;
+ return T.jsxs("span",{className:"jh-rank",children:[
+   T.jsx("span",{className:"jh-ceramic","aria-hidden":true,style:{backgroundPosition:x+"% "+y+"%"},children:T.jsx("span",{children:emoji+" "})}),
+   name
+ ]});
+};

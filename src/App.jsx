@@ -1,6 +1,13 @@
 import { academicYears as ACADEMIC_YEARS, getAnnouncementsCollection, getInitialAcademicYear, isJg83, isJg83Preview, isTeacher, jg83FirebaseConfig } from './siteConfig';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { initializeApp } from 'firebase/app';
+import Jg82Puzzle from './Jg82PuzzleBoard';
+import { useJg82ExamCutoff } from './Jg82ExamSettings';
+import Jg82TeacherManagement from './Jg82TeacherManagement';
+import Jg82Ledger from './Jg82Ledger';
+import Jg82Toolbar from './Jg82Toolbar';
+import { jgFeedback, jgReportIcon, jgSmall } from './Jg82HistoryArt';
+import './jg82-puzzle.css';
 import { 
   getAuth, signInAnonymously, signInWithEmailAndPassword, signOut, onAuthStateChanged 
 } from 'firebase/auth';
@@ -54,19 +61,26 @@ const INITIAL_CATEGORIES = [{ name: '數課', order: 0 }, { name: '數習', orde
 const ItemTypes = { ASSIGNMENT: 'assignment' };
 
 const getAssignmentCollectionPath = () => `/artifacts/${appId}/public/data/assignments`;
-const getAssignmentDatesPath = () => `/artifacts/${appId}/public/data/assignment_dates`;
+const getAssignmentDatesPath = () => isJg83
+  ? `/artifacts/${appId}/public/data/assignment_dates`
+  : `/artifacts/${appId}/public/data/settings/jg82-calendar/dates`;
 const getCategoryCollectionPath = () => `/artifacts/${appId}/public/data/categories`;
 const getBankCollectionPath = () => `/artifacts/${appId}/public/data/student_bank`;
 const getDailySettlementPath = () => `/artifacts/${appId}/public/data/daily_settlements`;
 
 const safeNumber = (val) => { if (typeof val !== 'number') return 0; if (isNaN(val)) return 0; if (!isFinite(val)) return 0; return val; };
 
-const SimpleStackedBarChart = ({ data, height = 300 }) => {
+const SimpleStackedBarChart = ({ data, height = 300, puzzleView }) => {
     if (!data || !Array.isArray(data) || data.length === 0) { return <div className="h-full flex items-center justify-center text-gray-400 text-2xl font-bold">尚無統計數據</div>; }
     const cleanData = data.map(item => ({ ...item, value: safeNumber(item.value), details: { onTime: safeNumber(item.details?.onTime), late: safeNumber(item.details?.late), missing: safeNumber(item.details?.missing) } }));
     return (
         <ResponsiveContainer width="100%" height={height}>
             <BarChart data={cleanData} margin={{ top: 80, right: 60, left: 20, bottom: 10 }}>
+                {puzzleView && <defs>
+                    <linearGradient id="jg-mint" x2="0" y2="1"><stop stopColor="#a5e7c5" /><stop offset="1" stopColor="#72ccaa" /></linearGradient>
+                    <linearGradient id="jg-honey" x2="0" y2="1"><stop stopColor="#ffe894" /><stop offset="1" stopColor="#ecb952" /></linearGradient>
+                    <linearGradient id="jg-coral" x2="0" y2="1"><stop stopColor="#ffb3bd" /><stop offset="1" stopColor="#e97787" /></linearGradient>
+                </defs>}
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
                 <XAxis dataKey="label" tick={{ fontSize: 24, fill: '#6B7280', fontWeight: 'bold' }} axisLine={{ stroke: '#9CA3AF' }} tickLine={false} height={60} />
                 <YAxis hide />
@@ -211,7 +225,7 @@ const SyncTasksModal = ({ candidates, sourceDate, onConfirm, onClose }) => {
   );
 };
 
-const StudentHistoryModal = ({ student, allAssignmentsByDate, onClose, bankBalance, semesterId }) => {
+const StudentHistoryModal = ({ student, allAssignmentsByDate, onClose, bankBalance, semesterId, puzzleView }) => {
     const [viewMode, setViewMode] = useState('STATUS'); 
     if (!student) return null;
     const maskedName = student.name[0] + 'O' + student.name.slice(2);
@@ -294,9 +308,11 @@ const StudentHistoryModal = ({ student, allAssignmentsByDate, onClose, bankBalan
     const safeChartData = (viewMode === 'STATUS' ? healthData : trendData) || [];
 
     return (
-        <div className="fixed inset-0 bg-gray-900 bg-opacity-80 flex items-center justify-center z-[99999] p-4 backdrop-blur-sm animate-fade-in">
+        <div className={`fixed inset-0 bg-gray-900 bg-opacity-80 flex items-center justify-center z-[99999] p-4 backdrop-blur-sm animate-fade-in ${puzzleView ? 'v16-original-history' : ''}`}
+             data-page={puzzleView ? viewMode : undefined} data-alert={puzzleView ? currentFeedback.isAlert : undefined}
+             role={puzzleView ? 'dialog' : undefined} aria-label={puzzleView ? maskedName + ' 的學習歷程' : undefined}>
             <div className={`bg-white rounded-3xl shadow-2xl w-full max-w-[98vw] h-[98vh] flex flex-col overflow-hidden border-[8px] ${currentFeedback.isAlert ? 'border-red-500' : 'border-white'}`}>
-                <div className={`px-4 py-3 flex justify-between items-center text-white shrink-0 transition-colors duration-500 ${currentFeedback.isAlert ? 'bg-red-600' : (viewMode === 'TREND' ? 'bg-gradient-to-r from-blue-600 to-cyan-500' : 'bg-gradient-to-r from-indigo-600 to-purple-500')}`}>
+                <div className={`jh-head px-4 py-3 flex justify-between items-center text-white shrink-0 transition-colors duration-500 ${currentFeedback.isAlert ? 'bg-red-600' : (viewMode === 'TREND' ? 'bg-gradient-to-r from-blue-600 to-cyan-500' : 'bg-gradient-to-r from-indigo-600 to-purple-500')}`}>
                     <div className="flex items-center gap-4 w-full">
                         <div className="flex items-center gap-4 shrink-0">
                             <div className={`w-20 h-20 bg-white rounded-full flex items-center justify-center text-4xl font-bold shadow-lg border-4 ${currentFeedback.isAlert ? 'text-red-600 border-red-200' : (viewMode === 'TREND' ? 'text-blue-600 border-blue-200' : 'text-indigo-600 border-indigo-200')}`}>{student.id}</div>
@@ -308,19 +324,19 @@ const StudentHistoryModal = ({ student, allAssignmentsByDate, onClose, bankBalan
                         <div className="h-12 w-[2px] bg-white/30 mx-2"></div>
                         <div className="flex flex-1 items-center bg-white/10 rounded-xl px-4 py-2 backdrop-blur-sm border border-white/20 h-full">
                             <div className="flex flex-col shrink-0 mr-4">
-                                <div className="text-xl font-bold text-white/80 mb-0">🏆 綜合總分</div>
+                                <div className="text-xl font-bold text-white/80 mb-0">{puzzleView ? jgSmall('cup') : '🏆'} 綜合總分</div>
                                 <span className="text-6xl font-black text-yellow-300 drop-shadow-md leading-none">{overallData.score}</span>
                             </div>
                             <div className="h-10 w-[2px] bg-white/30 mr-4"></div>
                             <div className="flex items-center flex-1">
-                                <span className="text-5xl font-bold text-white mr-3 shrink-0">{overallBadge.animal}</span>
+                                <span className="text-5xl font-bold text-white mr-3 shrink-0">{puzzleView ? jgReportIcon(overallBadge.animal) : overallBadge.animal}</span>
                                 <div className="text-4xl font-medium text-white/95 leading-tight overflow-hidden text-ellipsis whitespace-nowrap bg-white/20 px-3 py-1 rounded-lg backdrop-blur-md border border-white/30">{overallBadge.comment}</div>
                             </div>
                         </div>
                     </div>
-                    <button onClick={onClose} className="bg-white/20 hover:bg-white/30 p-2 rounded-full transition backdrop-blur-md ml-3 shrink-0"><X className="w-6 h-6" /></button>
+                    <button onClick={onClose} aria-label="關閉學習歷程" className="bg-white/20 hover:bg-white/30 p-2 rounded-full transition backdrop-blur-md ml-3 shrink-0"><X className="w-6 h-6" /></button>
                 </div>
-                <div className="bg-gray-100 p-3 flex justify-between items-center shadow-inner shrink-0">
+                <div className="jh-tabs bg-gray-100 p-3 flex justify-between items-center shadow-inner shrink-0">
                     <div className="flex gap-3">
                         <button onClick={() => setViewMode('STATUS')} className={`px-6 py-3 rounded-xl text-3xl font-bold transition-all duration-300 flex items-center gap-2 ${viewMode === 'STATUS' ? 'bg-white text-indigo-600 shadow-md ring-2 ring-indigo-200' : 'text-gray-500 hover:bg-gray-200'}`}><BarChart2 className="w-8 h-8"/> 狀況統計</button>
                         <button onClick={() => setViewMode('TREND')} className={`px-6 py-3 rounded-xl text-3xl font-bold transition-all duration-300 flex items-center gap-2 ${viewMode === 'TREND' ? 'bg-white text-blue-600 shadow-md ring-2 ring-blue-200' : 'text-gray-500 hover:bg-gray-200'}`}><TrendingUp className="w-8 h-8"/> 績效分數</button>
@@ -334,7 +350,7 @@ const StudentHistoryModal = ({ student, allAssignmentsByDate, onClose, bankBalan
                         </div>
                     </div>
                 </div>
-                <div className={`flex-1 overflow-auto p-4 ${currentFeedback.bg} flex flex-col gap-4`}>
+                <div className={`jh-body flex-1 overflow-auto p-4 ${currentFeedback.bg} flex flex-col gap-4`}>
                     <div className="flex gap-4 mb-2 shrink-0">
                         <div className="bg-white p-4 rounded-[2rem] shadow-sm border border-gray-100 flex flex-col justify-center items-center relative overflow-hidden shrink">
                             <div className="absolute top-0 left-0 w-full h-3 bg-gradient-to-r from-blue-400 to-indigo-500"></div>
@@ -349,7 +365,7 @@ const StudentHistoryModal = ({ student, allAssignmentsByDate, onClose, bankBalan
                                         <span className="text-3xl font-bold text-green-600 leading-none">{currentStats.completed}</span>
                                         <span className="text-base text-green-800 font-bold">準時</span>
                                     </div>
-                                    <div className="flex flex-col items-center bg-yellow-50 px-3 py-1 rounded-lg border border-yellow-100">
+                                    <div className="flex flex-col items-center jh-late-count bg-yellow-50 px-3 py-1 rounded-lg border border-yellow-100">
                                         <span className="text-3xl font-bold text-yellow-600 leading-none">{currentStats.late}</span>
                                         <span className="text-base text-yellow-800 font-bold">遲交</span>
                                     </div>
@@ -360,7 +376,7 @@ const StudentHistoryModal = ({ student, allAssignmentsByDate, onClose, bankBalan
                                 </div>
                             </div>
                         </div>
-                        <div className={`p-4 rounded-[2rem] shadow-sm border-l-[10px] flex items-center justify-between grow ${currentFeedback.border} ${currentFeedback.bg}`}>
+                        <div className={`jh-feedback p-4 rounded-[2rem] shadow-sm border-l-[10px] flex items-center justify-between grow ${currentFeedback.border} ${currentFeedback.bg}`}>
                             <div className="flex flex-col items-center gap-0 pl-4 shrink-0">
                                 <span className="text-2xl font-bold text-gray-400 mb-0">健康指數</span>
                                 <div className="flex items-baseline">
@@ -369,7 +385,7 @@ const StudentHistoryModal = ({ student, allAssignmentsByDate, onClose, bankBalan
                                 </div>
                             </div>
                             <div className="flex-1 pl-6 border-l-2 border-gray-200/50 ml-6">
-                                <p className={`${currentFeedback.color} font-bold text-4xl leading-tight text-left`}>{currentFeedback.text}</p>
+                                <p className={`${currentFeedback.color} font-bold text-4xl leading-tight text-left`}>{puzzleView ? jgFeedback(viewMode, currentFeedback.text) : currentFeedback.text}</p>
                             </div>
                         </div>
                     </div>
@@ -378,7 +394,7 @@ const StudentHistoryModal = ({ student, allAssignmentsByDate, onClose, bankBalan
                             <div className="flex items-center justify-between mb-2">
                                 <h3 className="text-4xl font-bold text-gray-700 flex items-center">{viewMode === 'TREND' ? (<><TrendingUp className="w-10 h-10 mr-3 text-blue-500" /> 作業績效趨勢圖</>) : (<><BarChart2 className="w-10 h-10 mr-3 text-indigo-500" /> 每月作業狀況分佈</>)}</h3>
                             </div>
-                            <div className="w-full h-[450px]">{viewMode === 'TREND' ? ( <SimpleLineChart data={safeChartData} height={450} /> ) : ( <SimpleStackedBarChart data={safeChartData} height={450} /> )}</div>
+                            <div className="w-full h-[450px]">{viewMode === 'TREND' ? ( <SimpleLineChart data={safeChartData} height={450} /> ) : ( <SimpleStackedBarChart data={safeChartData} height={450} puzzleView={puzzleView} /> )}</div>
                         </div>
                         <div className="bg-white rounded-[2rem] shadow-sm border border-gray-200 overflow-hidden">
                             <div className="p-5 bg-gray-50 border-b border-gray-200 flex items-center gap-3">
@@ -618,7 +634,7 @@ const useStudentBank = (db, isAuthReady, isOffline, students, selectedAcademicYe
   return { bankData, updateBankBalance, setBankBalancedDirectly, setBankData, toggleClaimedSemester };
 };
 
-const StudentBankModal = ({ bankData, onClose, onUpdateBalance, setBankBalancedDirectly, authMode, students, selectedSemester, toggleClaimedSemester }) => {
+const StudentBankModal = ({ bankData, onClose, onUpdateBalance, setBankBalancedDirectly, authMode, students, selectedSemester, toggleClaimedSemester, puzzleView }) => {
   const sortedStudents = useMemo(() => {
     return [...students].sort((a, b) => { 
         const bankA = bankData[a.id] || { bronze: 0, silver: 0, gold: 0 }; 
@@ -666,6 +682,12 @@ const StudentBankModal = ({ bankData, onClose, onUpdateBalance, setBankBalancedD
           setBankBalancedDirectly(s.id, 'bronze', 0);
       });
   };
+
+  if (puzzleView) {
+    return <Jg82Ledger sortedStudents={sortedStudents} bankData={bankData} selectedSemester={selectedSemester}
+                       authMode={authMode} close={onClose} setBalance={handleInputChange}
+                       exchange={handleExchange} reset={handleResetAll} resetClass={handleResetClass} />;
+  }
 
   return (
     <div className="fixed inset-0 bg-gray-900 bg-opacity-90 flex items-center justify-center z-[10000] p-4">
@@ -803,8 +825,9 @@ const useDailySettlements = (db, isAuthReady, isOffline) => {
     return { settlements, settlementsReady, settlementsError };
 };
 
-const CustomAlert = ({ message, onClose }) => ( 
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9999] p-4"> 
+const CustomAlert = ({ message, onClose, puzzleView }) => (
+    <div className={`fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9999] p-4 ${puzzleView ? 'jg82-notice' : ''}`}
+         role={puzzleView ? 'alertdialog' : undefined} aria-modal={puzzleView || undefined} aria-label={puzzleView ? '通知' : undefined}>
         <div className="bg-white rounded-xl shadow-2xl p-8 w-full max-w-lg transform transition-all duration-300 scale-100"> 
             <h3 className="text-4xl font-semibold text-gray-800 mb-4">通知</h3> 
             <p className="text-3xl text-gray-600 mb-6 whitespace-pre-wrap">{message}</p> 
@@ -848,7 +871,7 @@ const LoginScreen = ({ onAdminLogin, onGuestLogin, isLoading, errorMsg, classNam
   ); 
 };
 
-const AllMissingAssignmentsModal = ({ students, allAssignmentsByDate, onClose, selectedAcademicYear }) => {
+const AllMissingAssignmentsModal = ({ students, allAssignmentsByDate, onClose, selectedAcademicYear, embedded = false }) => {
     const now = new Date();
     const firstDay = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
     const [startDate, setStartDate] = useState(firstDay);
@@ -1061,23 +1084,22 @@ const AllMissingAssignmentsModal = ({ students, allAssignmentsByDate, onClose, s
         printWindow.document.close();
     };
 
-    return (
-        <div className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-[10000] p-4 print:p-0 print:block print:bg-white print:absolute print:inset-0 print:z-[20000]">
-            <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-6xl h-[90vh] flex flex-col border border-gray-200 print:hidden">
+    const report = (
+            <div className={embedded ? "jg82-embedded-report" : "bg-white rounded-2xl shadow-2xl p-6 w-full max-w-6xl h-[90vh] flex flex-col border border-gray-200 print:hidden"}>
                 <div className="flex justify-between items-center mb-4 border-b pb-4">
                     <div className="flex flex-col gap-1">
-                        <h3 className="text-4xl font-bold text-gray-800 flex items-center">
+                        {!embedded && <h3 className="text-4xl font-bold text-gray-800 flex items-center">
                             <AlertCircle className="w-10 h-10 text-red-500 mr-3" />未完成作業總表
-                        </h3>
+                        </h3>}
                         <p className="text-gray-500 text-xl font-bold ml-13">目前顯示區間：{startDate || '不限'} 至 {endDate || '今天'}</p>
                     </div>
                     <div className="flex gap-3">
                         <button onClick={handlePrint} className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-xl text-xl font-bold transition shadow-sm">
                             <Printer className="w-6 h-6"/> 列印所選名單 ({selectedStudentIds.size}人)
                         </button>
-                        <button onClick={onClose} className="text-gray-500 hover:text-gray-800 transition p-2 rounded-full bg-gray-100">
+                        {!embedded && <button onClick={onClose} className="text-gray-500 hover:text-gray-800 transition p-2 rounded-full bg-gray-100">
                             <X className="w-8 h-8" />
-                        </button>
+                        </button>}
                     </div>
                 </div>
 
@@ -1201,20 +1223,43 @@ const AllMissingAssignmentsModal = ({ students, allAssignmentsByDate, onClose, s
                     )}
                 </div>
             </div>
-
-
+    );
+    return embedded ? report : (
+        <div className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-[10000] p-4 print:p-0 print:block print:bg-white print:absolute print:inset-0 print:z-[20000]">
+            {report}
         </div>
     );
 };
 
-const ConfirmationModal = ({ title, message, onConfirm, onCancel, confirmTitle, confirmColor }) => { 
+const ConfirmationModal = ({ title, message, onConfirm, onCancel, confirmTitle, confirmColor, puzzleView }) => {
     const [isAltPressed, setIsAltPressed] = useState(false); 
     useEffect(() => { 
         const handleKeyDown = (e) => { if (e.key === 'Alt') setIsAltPressed(true); }; 
         const handleKeyUp = (e) => { if (e.key === 'Alt') setIsAltPressed(false); }; 
-        window.addEventListener('keydown', handleKeyDown); window.addEventListener('keyup', handleKeyUp); 
-        return () => { window.removeEventListener('keydown', handleKeyDown); window.removeEventListener('keyup', handleKeyUp); }; 
-    }, []); 
+        const clearAlt = () => setIsAltPressed(false);
+        window.addEventListener('keydown', handleKeyDown); window.addEventListener('keyup', handleKeyUp);
+        window.addEventListener('blur', clearAlt);
+        return () => { window.removeEventListener('keydown', handleKeyDown); window.removeEventListener('keyup', handleKeyUp); window.removeEventListener('blur', clearAlt); };
+    }, []);
+    if (puzzleView) {
+        const confirm = event => {
+            if (isAltPressed && event.altKey) onConfirm();
+        };
+        return (
+            <div className="jg82-dialog-backdrop">
+                <section role="alertdialog" aria-modal="true" aria-labelledby="jg82-delete-heading"
+                         aria-describedby="jg82-delete-warning jg82-delete-key" className="jg82-delete-dialog">
+                    <h3 id="jg82-delete-heading">{title}</h3>
+                    <p id="jg82-delete-warning">{message}</p>
+                    <p id="jg82-delete-key">按住 Alt 鍵並點選刪除按鈕。</p>
+                    <div className="jg82-dialog-actions">
+                        <button type="button" onClick={onCancel} autoFocus>取消（保留資料）</button>
+                        <button type="button" onClick={confirm} disabled={!isAltPressed}>刪除{confirmTitle}</button>
+                    </div>
+                </section>
+            </div>
+        );
+    }
     return ( 
         <div className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-[9999] p-4"> 
             <div className="bg-white rounded-xl shadow-2xl p-8 w-full max-w-lg transform transition-all duration-300 scale-100"> 
@@ -1337,7 +1382,8 @@ const MonthlyStudentStats = ({ monthlyStats, months }) => {
     ); 
 };
 
-const MissingDetailsModal = ({ onJump, student, missingStats, onClose, handleDeleteStudentGlobalData, db, userId, allAssignmentsByDate, setAlertMessage, isOffline, authMode, updateBankBalance, setRewardState }) => { 
+const MissingDetailsModal = ({ onJump, student, missingStats, onClose, handleDeleteStudentGlobalData, db, userId, allAssignmentsByDate, setAlertMessage, isOffline, authMode, updateBankBalance, setRewardState, puzzleView }) => {
+    const [sortBy, setSortBy] = useState('date');
     const [selectedItemIds, setSelectedItemIds] = useState([]); 
     const stat = missingStats.find(s => s.id === student.id); 
     const hasMissingItems = stat && stat.missingCount > 0; 
@@ -1351,8 +1397,13 @@ const MissingDetailsModal = ({ onJump, student, missingStats, onClose, handleDel
                     items.push({ date: date, assignmentName: assignment.assignmentName, assignmentId: assignment.id, alreadyClaimed: assignment.makeupClaimed?.[student.id] === true }); 
                 } 
             }); 
-        }); return items.sort((a, b) => a.assignmentName.localeCompare(b.assignmentName, 'zh-TW') || a.date.localeCompare(b.date));
-    }, [allAssignmentsByDate, student.id]); 
+        });
+        const compareName = (a, b) => a.assignmentName.localeCompare(b.assignmentName, 'zh-TW');
+        const compareDate = (a, b) => a.date.localeCompare(b.date);
+        return items.sort(puzzleView && sortBy === 'date'
+            ? (a, b) => compareDate(a, b) || compareName(a, b)
+            : (a, b) => compareName(a, b) || compareDate(a, b));
+    }, [allAssignmentsByDate, student.id, puzzleView, sortBy]);
     const numColumns = 4; 
     const columns = useMemo(() => { 
         if (detailedMissingItems.length === 0) return []; 
@@ -1405,6 +1456,55 @@ const MissingDetailsModal = ({ onJump, student, missingStats, onClose, handleDel
     if (!hasMissingItems) return null; 
     const batchButtonTitle = authMode === 'ADMIN' ? "按住 Control (Ctrl/Cmd) 鍵並點擊以將選定的項目標記為已補交 (遲繳)" : undefined; 
     
+    if (puzzleView) {
+        const teacher = authMode === 'ADMIN';
+        const cardColors = getMissingColorClasses(Math.max(stat.currentMissingCount, stat.legacyMissingCount));
+        const accent = cardColors.bg.match(/#[0-9a-f]{6}/i)?.[0] ?? '#BFDBFE';
+        return (
+            <div className="jg82-dialog-backdrop">
+                <section role="dialog" aria-modal="true" aria-labelledby="jg82-correction-heading"
+                         className="jg82-correction-dialog" data-dark={cardColors.text === 'text-white'}
+                         style={{ '--detail-accent': accent }}>
+                    <header>
+                        <h3 id="jg82-correction-heading">{name} 的未訂正作業</h3>
+                        <button type="button" aria-label="關閉作業明細" onClick={onClose}>×</button>
+                    </header>
+                    <div className="jg82-detail-tools">
+                        <strong>未訂正 {detailedMissingItems.length} 項</strong>
+                        <label>排序 <select value={sortBy} onChange={event => setSortBy(event.target.value)}>
+                            <option value="date">日期</option>
+                            <option value="name">作業名稱</option>
+                        </select></label>
+                        {teacher && <button type="button" onClick={handleToggleSelectAll}>
+                            {selectedItemIds.length === detailedMissingItems.length ? '取消全選' : '全選'}
+                        </button>}
+                    </div>
+                    <ul className="jg82-detail-list">
+                        {detailedMissingItems.map(item => (
+                            <li key={item.assignmentId}>
+                                {teacher && <label>
+                                    <input type="checkbox" aria-label={`選取 ${item.date} ${item.assignmentName}`}
+                                           checked={selectedItemIds.includes(item.assignmentId)}
+                                           onChange={() => handleToggleSelect(item.assignmentId)} />
+                                </label>}
+                                <button type="button" onClick={() => onJump(item)}>
+                                    <time dateTime={item.date}>{item.date}</time>
+                                    <span>{item.assignmentName}</span>
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                    <footer>
+                        {teacher && <button type="button" onClick={handleBatchDeleteSelectedItems}
+                            disabled={!selectedItemIds.length} title={batchButtonTitle}>
+                            ⚠️ 批次標記 {selectedItemIds.length} 項為「已補交 (遲繳)」
+                        </button>}
+                        <button type="button" onClick={onClose}>關閉</button>
+                    </footer>
+                </section>
+            </div>
+        );
+    }
     return ( 
         <div className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-[10000] p-2"> 
             <div className="bg-white rounded-xl shadow-2xl p-6 w-full transform transition-all duration-300 scale-100 max-h-[95vh] flex flex-col"> 
@@ -1470,7 +1570,6 @@ const useCategories = (db, userId, isAuthReady, setAlertMessage, isOffline, stud
 
 // --- [主程式] App ---
 const App = () => {
-  const [cutOffDate, setCutOffDate] = useState(isJg83 ? '' : '2026-11-03');
   const [db, setDb] = useState(null);
   const [auth, setAuth] = useState(null);
   const [userId, setUserId] = useState(null);
@@ -1489,6 +1588,17 @@ const App = () => {
   const [authTimeout, setAuthTimeout] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authMode, setAuthMode] = useState('GUEST');
+  const [appearance, setAppearance] = useState(() => {
+    try { return !isJg83 && localStorage.getItem('jg82-appearance') === 'puzzle' ? 'puzzle' : 'bears'; }
+    catch { return 'bears'; }
+  });
+  const isPuzzleView = !isJg83 && appearance === 'puzzle';
+  const switchAppearance = () => {
+    if (isJg83) return;
+    const next = isPuzzleView ? 'bears' : 'puzzle';
+    setAppearance(next);
+    try { localStorage.setItem('jg82-appearance', next); } catch { /* Device preference is optional. */ }
+  };
   const [showLoginScreen, setShowLoginScreen] = useState(false);
   const [loginError, setLoginError] = useState('');
   const [loadingLogin, setLoadingLogin] = useState(false);
@@ -1500,7 +1610,8 @@ const App = () => {
   const [dashboardStudent, setDashboardStudent] = useState(null);
   const [syncData, setSyncData] = useState(null);
   const [assignmentDates, setAssignmentDates] = useState([]);
-  const manualAssignmentTags = isJg83 && selectedAcademicYear === '115';
+  const manualAssignmentTags = isJg83 ? selectedAcademicYear === '115' : isPuzzleView;
+  const hasDateMarkers = !isJg83 || manualAssignmentTags;
   const [broadcastData, setBroadcastData] = useState(null);
   const [dismissedBroadcastTime, setDismissedBroadcastTime] = useState(null);
   const [showBroadcastEditor, setShowBroadcastEditor] = useState(false);
@@ -1512,16 +1623,19 @@ const App = () => {
   const [bcBiauKai, setBcBiauKai] = useState(false);
   
   const { students, loadingStudents } = useStudents(db, isOffline, !isJg83 || isAuthReady);
+  const puzzlePreferences = Jg82Puzzle.useDisplaySettings(
+    isPuzzleView ? db : null, !isJg83 && isOffline, isAuthReady, authMode === 'ADMIN', setAlertMessage
+  );
   const { bankData, updateBankBalance, setBankBalancedDirectly, setBankData, toggleClaimedSemester } = useStudentBank(db, isAuthReady, isOffline, students, selectedAcademicYear);
   const { settlements: dailySettlements, settlementsReady, settlementsError } = useDailySettlements(db, isAuthReady, isOffline);
   const { categories, loadingCategories, addCategory, deleteCategory, editCategory, moveCategory, getInitialSubmissionStatus } = useCategories(db, userId, isAuthReady, setAlertMessage, isOffline, students);
 
   useEffect(() => {
-    if (!manualAssignmentTags || isOffline || !db || !isAuthReady) return;
+    if (!hasDateMarkers || isOffline || !db || !isAuthReady) return;
     return onSnapshot(collection(db, getAssignmentDatesPath()), snapshot => {
       setAssignmentDates(snapshot.docs.map(dateDoc => dateDoc.id));
     }, error => console.error('Error fetching assignment dates:', error));
-  }, [manualAssignmentTags, isOffline, db, isAuthReady]);
+  }, [hasDateMarkers, isOffline, db, isAuthReady]);
 
   const syncFromVoyageLog = useCallback(async (targetDate) => {
     if (!db || isOffline) return null;
@@ -1647,6 +1761,15 @@ const App = () => {
   const initMonth = String(curM).padStart(2, '0');
 
   const [selectedSemester, setSelectedSemester] = useState(initSemester);
+  const [showExamSettings, setShowExamSettings] = useState(false);
+  const termStart = selectedSemester === 'S1' ? academicStart : `${endYear}-02-01`;
+  const termEnd = selectedSemester === 'S1' ? `${endYear}-01-31` : academicEnd;
+  const examSettings = useJg82ExamCutoff({
+    db, isAuthReady, isOffline, enabled: !isJg83, teacher: authMode === 'ADMIN',
+    academicYear: selectedAcademicYear, semester: selectedSemester,
+    start: termStart, end: termEnd, fallback: isJg83 ? '' : '2026-11-03',
+  });
+  const cutOffDate = examSettings.cutoff;
   const [selectedMonth, setSelectedMonth] = useState(initMonth);
   const [unlockClicks, setUnlockClicks] = useState({});
   const confirmationHeading = useRef(null);
@@ -1694,7 +1817,7 @@ const App = () => {
     setSelectedMonth(month => {
       const selectedDateMonth = selectedDisplayDate.slice(5, 7);
       const selectedDateSemester = selectedDateMonth >= '02' && selectedDateMonth <= '07' ? 'S2' : 'S1';
-      if ((manualAssignmentTags || jumpTarget === selectedDisplayDate) && selectedDisplayDate >= academicStart && selectedDisplayDate <= academicEnd
+      if ((hasDateMarkers || jumpTarget === selectedDisplayDate) && selectedDisplayDate >= academicStart && selectedDisplayDate <= academicEnd
         && selectedDateMonth === month && selectedDateSemester === selectedSemester) return month;
       return defaultMonth;
     });
@@ -1842,21 +1965,23 @@ const App = () => {
   
   const availableDates = useMemo(() => {
     const dates = Object.keys(allAssignmentsByDate);
-    return [...new Set(manualAssignmentTags ? dates.concat(assignmentDates) : dates)].sort();
-  }, [allAssignmentsByDate, assignmentDates, manualAssignmentTags]);
+    const markers = !hasDateMarkers ? [] : isJg83
+      ? assignmentDates
+      : assignmentDates.filter(date => date >= academicStart && date <= academicEnd);
+    return [...new Set(dates.concat(markers))].sort();
+  }, [allAssignmentsByDate, assignmentDates, hasDateMarkers, academicStart, academicEnd]);
   const displayedDates = useMemo(() => availableDates.filter(date =>
     date.slice(5, 7) === selectedMonth
-    && (!isJg83 || Number(date.slice(0, 4)) === (selectedMonth >= '08' ? startYear : endYear))
-  ), [availableDates, selectedMonth, startYear, endYear]);
+    && (!(isJg83 || isPuzzleView) || Number(date.slice(0, 4)) === (selectedMonth >= '08' ? startYear : endYear))
+  ), [availableDates, selectedMonth, startYear, endYear, isPuzzleView]);
   
   useEffect(() => {
     const currentSelectedMonth = selectedDisplayDate.substring(5, 7);
     const displayYear = Number(selectedDisplayDate.slice(0, 4));
     const expectedYear = selectedMonth >= '08' ? startYear : endYear;
     const hasAvailableDate = displayedDates.includes(selectedDisplayDate);
-    if (currentSelectedMonth !== selectedMonth || (isJg83 && (
-      displayYear !== expectedYear || (displayedDates.length > 0 && !hasAvailableDate)
-    ))) {
+    if (currentSelectedMonth !== selectedMonth || ((isJg83 || isPuzzleView) && displayYear !== expectedYear)
+      || (isJg83 && displayedDates.length > 0 && !hasAvailableDate)) {
       if (displayedDates.length > 0) {
         const now = new Date();
         const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -1877,7 +2002,7 @@ const App = () => {
         if (year) setSelectedDisplayDate(`${year}-${selectedMonth.padStart(2, '0')}-01`);
       }
     }
-  }, [displayedDates, selectedMonth, semesters, selectedSemester, selectedDisplayDate, startYear, endYear]);
+  }, [displayedDates, selectedMonth, semesters, selectedSemester, selectedDisplayDate, startYear, endYear, isPuzzleView]);
 
   const studentMissingStats = useMemo(() => {
     const stats = students.map(student => ({ 
@@ -1913,30 +2038,40 @@ const App = () => {
   
   const handleNewAssignmentDateChange = (e) => { setNewAssignmentDate(e.target.value); };
   
-  const handleAddNewDate = useCallback(async () => {
-    if (!newAssignmentDate || (manualAssignmentTags && authMode !== 'ADMIN' && !isOffline)) return;
-    if (isJg83 && (newAssignmentDate < academicStart || newAssignmentDate > academicEnd)) {
+  const handleVoyageImport = async () => {
+    const result = await syncFromVoyageLog(selectedDisplayDate);
+    if (result) {
+      setShowExamSettings(false);
+      setSyncData({ targetDate: selectedDisplayDate, ...result });
+    } else {
+      setAlertMessage('找不到前一天的日誌紀錄。');
+    }
+  };
+
+  const handleAddNewDate = useCallback(async (date = newAssignmentDate) => {
+    if (!date || (manualAssignmentTags && authMode !== 'ADMIN' && !isOffline)) return;
+    if ((isJg83 || isPuzzleView) && (date < academicStart || date > academicEnd)) {
       setAlertMessage('請選擇目前學年度內的日期。');
       return;
     }
-    if (availableDates.includes(newAssignmentDate)) {
+    if (availableDates.includes(date)) {
       alert("該日期已存在，請直接在標籤中選擇。"); 
       return; 
     }
     
     setLoading(true);
-    const syncResult = await syncFromVoyageLog(newAssignmentDate);
+    const syncResult = await syncFromVoyageLog(date);
     setLoading(false);
 
     if (syncResult) {
-      setSyncData({ targetDate: newAssignmentDate, creatingDate: true, ...syncResult });
+      setSyncData({ targetDate: date, creatingDate: true, ...syncResult });
     } else if (manualAssignmentTags) {
-      await createEmptyAssignmentDate(newAssignmentDate);
+      await createEmptyAssignmentDate(date);
     } else {
-      await executeCreateAssignments(newAssignmentDate, categories.map(c => c.name));
+      await executeCreateAssignments(date, categories.map(c => c.name));
       setAlertMessage(`找不到前日日誌，已自動套用預設科目模板。`);
     }
-  }, [newAssignmentDate, availableDates, syncFromVoyageLog, categories, executeCreateAssignments, academicStart, academicEnd, manualAssignmentTags, authMode, isOffline, createEmptyAssignmentDate]);
+  }, [newAssignmentDate, availableDates, syncFromVoyageLog, categories, executeCreateAssignments, academicStart, academicEnd, manualAssignmentTags, authMode, isOffline, createEmptyAssignmentDate, isPuzzleView]);
 
   const handleAddNewAssignment = useCallback(async (category = null) => {
       if (!selectedDisplayDate) { alert("請先選擇或新增一個日期。"); return; }
@@ -2437,8 +2572,8 @@ const App = () => {
       alert('日期格式不正確，請使用 YYYY-MM-DD 格式。');
       return;
     }
-    const hasDateMarker = manualAssignmentTags && assignmentDates.includes(oldDate);
-    if (manualAssignmentTags && (newDate < academicStart || newDate > academicEnd)) {
+    const hasDateMarker = hasDateMarkers && assignmentDates.includes(oldDate);
+    if ((manualAssignmentTags || hasDateMarker) && (newDate < academicStart || newDate > academicEnd)) {
       setAlertMessage('請選擇目前學年度內的日期。');
       return;
     }
@@ -2487,7 +2622,7 @@ const App = () => {
       setLoading(false);
     }
   }, [authMode, selectedDisplayDate, allAssignmentsByDate, isOffline, db, userId,
-    manualAssignmentTags, assignmentDates, availableDates, academicStart, academicEnd]);
+    manualAssignmentTags, hasDateMarkers, assignmentDates, availableDates, academicStart, academicEnd]);
 
   const handleBatchDelete = useCallback(async (assignmentIds, dateMarkers, successMessage, failureMessage) => {
     if (authMode !== 'ADMIN' && !isOffline) {
@@ -2503,7 +2638,8 @@ const App = () => {
           const next = {};
           for (const [date, assignments] of Object.entries(prev)) {
             const remaining = assignments.filter(assignment => !assignmentIds.includes(assignment.id));
-            if (remaining.length > 0 || !dateMarkers.includes(date)) next[date] = remaining;
+            const removedEntireDate = isPuzzleView && remaining.length !== assignments.length && !remaining.length;
+            if (remaining.length > 0 || (!removedEntireDate && !dateMarkers.includes(date))) next[date] = remaining;
           }
           return next;
         });
@@ -2525,7 +2661,7 @@ const App = () => {
     } finally {
       setLoading(false);
     }
-  }, [db, userId, isOffline, authMode]);
+  }, [db, userId, isOffline, authMode, isPuzzleView]);
 
   const handleDeleteStudentGlobalData = useCallback(async (studentId, studentName) => { if (authMode !== 'ADMIN' && !isOffline) { setAlertMessage("權限不足。"); return; } if (isOffline) { setAllAssignmentsByDate(prev => { const newMap = { ...prev }; Object.keys(newMap).forEach(date => { newMap[date] = newMap[date].map(a => { const newStatus = { ...a.submissionStatus }; delete newStatus[studentId]; return { ...a, submissionStatus: newStatus }; }); }); return newMap; }); setAlertMessage(`[離線] 成功刪除 ${studentName} 的所有訂正紀錄。`); return; } if (!db || !userId) return; if (!window.confirm(`【極度危險】確定要永久刪除學生 ${studentName} (${studentId}) 在所有日期上的所有訂正紀錄嗎？此操作不可逆轉！`)) { return; } setLoading(true); try { const path = getAssignmentCollectionPath(); const assignmentCollection = collection(db, path); const snapshot = await getDocs(assignmentCollection); const batch = writeBatch(db); let updateCount = 0; snapshot.docs.forEach(doc => { const docRef = doc.ref; const data = doc.data(); const submissionStatus = data.submissionStatus || {}; if (submissionStatus.hasOwnProperty(studentId)) { const newSubmissionStatus = { ...submissionStatus }; delete newSubmissionStatus[studentId]; batch.set(docRef, { submissionStatus: newSubmissionStatus }, { merge: true }); updateCount++; } }); await batch.commit(); setAlertMessage(`成功刪除 ${studentName} 的所有訂正紀錄 (${updateCount} 筆作業文件受到影響)。`); } catch (e) { console.error("Error deleting student data:", e); setAlertMessage("刪除學生數據失敗，請檢查權限或連線。"); } finally { setLoading(false); } }, [db, userId, setAlertMessage, isOffline, authMode]);
   const showConfirmation = useCallback((type, dates, label) => {
@@ -2534,7 +2670,7 @@ const App = () => {
       return;
     }
     const assignmentIds = dates.flatMap(date => (allAssignmentsByDate[date] || []).map(item => item.id).filter(Boolean));
-    const dateMarkers = manualAssignmentTags ? dates.filter(date => assignmentDates.includes(date)) : [];
+    const dateMarkers = hasDateMarkers ? dates.filter(date => assignmentDates.includes(date)) : [];
     if (assignmentIds.length === 0 && dateMarkers.length === 0) {
       alert(`${label}沒有作業紀錄可以刪除。`);
       return;
@@ -2553,7 +2689,7 @@ const App = () => {
       action: type,
       data: { assignmentIds, dateMarkers, label },
     });
-  }, [authMode, isOffline, allAssignmentsByDate, assignmentDates, manualAssignmentTags]);
+  }, [authMode, isOffline, allAssignmentsByDate, assignmentDates, hasDateMarkers]);
 
   const handleDeleteDateAssignments = () => showConfirmation('DAILY', [selectedDisplayDate], selectedDisplayDate);
 
@@ -2671,11 +2807,22 @@ const App = () => {
    <div className="min-h-screen flex flex-col bg-gray-100 overflow-x-hidden">
      {rewardState && ( <RewardOverlay type={rewardState.type} onClose={() => setRewardState(null)} /> )}
      
-     {showBankModal && ( <StudentBankModal bankData={bankData} onClose={() => setShowBankModal(false)} onUpdateBalance={updateBankBalance} setBankBalancedDirectly={setBankBalancedDirectly} authMode={authMode} students={students} selectedSemester={selectedSemester} toggleClaimedSemester={toggleClaimedSemester} /> )}
-     {dashboardStudent && ( <StudentHistoryModal student={dashboardStudent} allAssignmentsByDate={allAssignmentsByDate} bankBalance={bankData[dashboardStudent.id]} semesterId={selectedSemester} onClose={() => setDashboardStudent(null)} /> )}
-     {confirmationModal && ( <ConfirmationModal title={confirmationModal.title} message={confirmationModal.message} onConfirm={executeDelete} onCancel={() => setConfirmationModal(null)} confirmTitle={confirmationModal.confirmTitle} confirmColor={confirmationModal.confirmColor} /> )}
+     {isPuzzleView && authMode === 'ADMIN' && showExamSettings && (
+       <Jg82TeacherManagement
+         close={() => setShowExamSettings(false)}
+         report={<AllMissingAssignmentsModal students={students} allAssignmentsByDate={allAssignmentsByDate}
+                                             selectedAcademicYear={selectedAcademicYear} embedded />}
+         tags={puzzlePreferences.tags ?? categories.map(category => category.name)}
+         onSaveTags={puzzlePreferences.saveTags} exportData={handleExportData}
+         importData={handleImportData} sync={handleVoyageImport}
+         examSettings={{ ...examSettings, start:termStart, end:termEnd }} />
+     )}
+
+     {showBankModal && ( <StudentBankModal bankData={bankData} onClose={() => setShowBankModal(false)} onUpdateBalance={updateBankBalance} setBankBalancedDirectly={setBankBalancedDirectly} authMode={authMode} students={students} selectedSemester={selectedSemester} toggleClaimedSemester={toggleClaimedSemester} puzzleView={isPuzzleView} /> )}
+     {dashboardStudent && ( <StudentHistoryModal student={dashboardStudent} allAssignmentsByDate={allAssignmentsByDate} bankBalance={bankData[dashboardStudent.id]} semesterId={selectedSemester} puzzleView={isPuzzleView} onClose={() => setDashboardStudent(null)} /> )}
+     {confirmationModal && ( <ConfirmationModal title={confirmationModal.title} message={confirmationModal.message} onConfirm={executeDelete} onCancel={() => setConfirmationModal(null)} confirmTitle={confirmationModal.confirmTitle} confirmColor={confirmationModal.confirmColor} puzzleView={isPuzzleView} /> )}
      
-     {missingStudent && missingStudent.missingCount > 0 && ( <MissingDetailsModal onJump={jumpToMissing} student={students.find(s => s.id === missingStudent.id)} missingStats={studentMissingStats} onClose={() => setMissingStudent(null)} handleDeleteStudentGlobalData={handleDeleteStudentGlobalData} db={db} userId={userId} allAssignmentsByDate={allAssignmentsByDate} setAlertMessage={setAlertMessage} isOffline={isOffline} authMode={authMode} updateBankBalance={updateBankBalance} setRewardState={setRewardState} /> )}
+     {missingStudent && missingStudent.missingCount > 0 && ( <MissingDetailsModal onJump={jumpToMissing} student={students.find(s => s.id === missingStudent.id)} missingStats={studentMissingStats} onClose={() => setMissingStudent(null)} handleDeleteStudentGlobalData={handleDeleteStudentGlobalData} db={db} userId={userId} allAssignmentsByDate={allAssignmentsByDate} setAlertMessage={setAlertMessage} isOffline={isOffline} authMode={authMode} updateBankBalance={updateBankBalance} setRewardState={setRewardState} puzzleView={isPuzzleView} /> )}
     {syncData && (
       <SyncTasksModal 
         candidates={syncData.candidates} 
@@ -2702,23 +2849,78 @@ const App = () => {
         /> 
       )}
  
-     <div className="bg-white shadow-xl w-full flex flex-col h-full print:hidden">
-       <header className="p-4 sm:p-6 text-center border-b border-gray-200 bg-white relative overflow-hidden shrink-0">
+     <div className={`bg-white shadow-xl w-full flex flex-col h-full print:hidden ${isPuzzleView ? 'v16-app jg82-live-puzzle' : ''}`}>
+       {isPuzzleView ? (
+         <header className="jg82-puzzle-header">
+           <div className="jg82-puzzle-heading">
+             <svg viewBox="0 0 60 60" aria-hidden="true"><path d="M2 2H29V12C16 5 16 25 29 19V29H19C25 16 5 16 12 29H2Z" fill="#A18BE9"/><path d="M31 2H58V29H48C55 16 35 16 41 29H31V19C18 25 18 5 31 12Z" fill="#68C7AE"/><path d="M2 31H12C5 18 25 18 19 31H29V41C16 35 16 55 29 48V58H2Z" fill="#F4C567"/><path d="M31 31H41C35 18 55 18 48 31H58V58H31V48C18 55 18 35 31 41Z" fill="#ED92AE"/></svg>
+             <div><h1>學習拼圖 <small>JG82 六甲</small></h1><p>學而不思則罔，思而不學則殆。</p></div>
+           </div>
+           <div className="jg82-puzzle-role">
+             <button type="button" title={authMode === 'ADMIN' ? '登出教師帳號' : '老師登入'} onClick={authMode === 'ADMIN' ? handleLogout : () => setShowLoginScreen(true)}>
+               {authMode === 'ADMIN' ? '教師模式' : '學生模式'}
+             </button>
+             <button type="button" className="jg82-switch-view" onClick={switchAppearance}>切換雙熊版</button>
+           </div>
+           <div className="jg82-school-term">
+             <select aria-label="學年" value={selectedAcademicYear} onChange={handleAcademicYearChange} disabled={isGlobalLoading}>
+               {Object.entries(ACADEMIC_YEARS).map(([year, config]) => <option key={year} value={year}>{config.label}</option>)}
+             </select>
+             <select aria-label="學期" value={selectedSemester} onChange={event => setSelectedSemester(event.target.value)} disabled={isGlobalLoading}>
+               {semesters.map(term => <option key={term.id} value={term.id}>{term.name}</option>)}
+             </select>
+           </div>
+           <Jg82Toolbar.Clock />
+         </header>
+       ) : <header className="p-4 sm:p-6 text-center border-b border-gray-200 bg-white relative overflow-hidden shrink-0">
          {isOffline && ( <div className="absolute top-0 left-0 w-full bg-gray-800 text-white text-center py-2 text-xl font-bold tracking-wider z-10"> ⚠️ 目前為離線演示模式 (Guest Mode) </div> )}
-          {authMode === 'ADMIN' ? (
+          {isJg83 ? authMode === 'ADMIN' ? (
               <button onClick={handleLogout} className="absolute top-4 left-4 flex items-center gap-2 px-4 py-2 bg-red-100 hover:bg-red-200 rounded-lg text-red-700 font-bold transition z-20" title="登出系統"><LogOut className="w-5 h-5" />登出 (老師)</button>
           ) : (
               <button onClick={() => { setLoginError(''); setLoadingLogin(false); setShowLoginScreen(true); }} className="absolute top-4 left-4 flex items-center gap-2 px-4 py-2 bg-blue-100 hover:bg-blue-200 rounded-lg text-blue-700 font-bold transition z-20" title="輸入老師帳號密碼"><Key className="w-5 h-5" />老師登入</button>
+          ) : (
+            <div className="jg82-mode-actions">
+              {authMode === 'ADMIN' ? (
+              <button onClick={handleLogout} className="absolute top-4 left-4 flex items-center gap-2 px-4 py-2 bg-red-100 hover:bg-red-200 rounded-lg text-red-700 font-bold transition z-20" title="登出系統"><LogOut className="w-5 h-5" />登出 (老師)</button>
+          ) : (
+              <button onClick={() => { setLoginError(''); setLoadingLogin(false); setShowLoginScreen(true); }} className="absolute top-4 left-4 flex items-center gap-2 px-4 py-2 bg-blue-100 hover:bg-blue-200 rounded-lg text-blue-700 font-bold transition z-20" title="輸入老師帳號密碼"><Key className="w-5 h-5" />老師登入</button>
+          )}
+              <button type="button" className="jg82-switch-view" onClick={switchAppearance}>切換拼圖版</button>
+            </div>
           )}
  
          <div className={`flex items-center justify-center text-5xl font-extrabold text-gray-900 mb-2 ${isOffline ? 'mt-8' : ''}`}><span className="text-6xl mr-3">🐼</span><span className="text-5xl">{currentYearConfig.className}訂正作業表</span><span className="text-6xl ml-3">🐻‍❄️</span></div>
          <p className="text-3xl text-gray-600 mb-4"> {new Date().toLocaleDateString('zh-TW', { year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'long' })}</p>
          <p className={`absolute right-4 text-xl text-gray-500 font-bold z-30 transition-all ${authMode === 'ADMIN' ? 'top-20' : 'top-4'}`}> 版本: {VERSION}</p>
-       </header>
+       </header>}
        {rosterMissing && <p role="status" className="p-4 text-center text-2xl font-bold text-amber-800">83 屆學生名單尚未載入。請確認新班 Firebase 的名單與讀取權限。</p>}
-       {alertMessage && ( <CustomAlert message={alertMessage} onClose={() => setAlertMessage(null)} /> )}
+       {alertMessage && ( <CustomAlert message={alertMessage} onClose={() => setAlertMessage(null)} puzzleView={isPuzzleView} /> )}
        
        <div className="flex-1 overflow-x-hidden bg-gray-50 p-4 relative flex flex-col">
+           {isPuzzleView ? (
+             <Jg82Toolbar.Controls
+               months={filteredMonths} month={selectedMonth} setMonth={setSelectedMonth} dates={displayedDates}
+               day={selectedDisplayDate} start={academicStart} end={academicEnd}
+               selectDay={date => {
+                 const month = date.slice(5, 7);
+                 setSelectedDisplayDate(date);
+                 setSelectedMonth(month);
+                 setSelectedSemester(month >= '02' && month <= '07' ? 'S2' : 'S1');
+               }}
+               teacher={authMode === 'ADMIN'} busy={isGlobalLoading} settled={isDaySettled}
+               hasDate={availableDates.includes(selectedDisplayDate)} hasAssignments={assignmentsForSelectedDate.length > 0}
+               pendingCount={isDaySettled ? students.filter(student =>
+                 !dailySettlements[selectedDisplayDate]?.silverRewardClaimed?.[student.id]
+                 && assignmentsForSelectedDate.length > 0
+                 && assignmentsForSelectedDate.every(assignment =>
+                   assignment.submissionStatus[student.id] === true
+                   || (assignment.submissionStatus[student.id] === 'late'
+                     && assignment.lateCompletedDate?.[student.id] === selectedDisplayDate))).length : 0}
+               openBank={() => setShowBankModal(true)} publish={handleBatchSettlement}
+               addDate={() => handleAddNewDate(selectedDisplayDate)} deleteDate={handleDeleteDateAssignments}
+               broadcast={() => setShowBroadcastEditor(true)} manage={() => setShowExamSettings(true)}
+             />
+           ) : <>
            <div className="flex items-center gap-4 mb-4 w-full flex-nowrap overflow-x-auto py-1">
           <div className="flex items-center gap-3 flex-nowrap shrink-0">
             <label className="font-extrabold text-gray-800 whitespace-nowrap text-3xl">學年：</label>
@@ -2801,7 +3003,7 @@ const App = () => {
                     className="p-2 text-3xl border-none font-bold w-[230px] focus:ring-0 outline-none text-gray-700" 
                   />
                   <button 
-                    onClick={handleAddNewDate} 
+                    onClick={() => handleAddNewDate()}
                     className="px-6 py-3 bg-yellow-500 text-white rounded-xl text-2xl font-black hover:bg-yellow-600 transition-all active:scale-95 shadow-md whitespace-nowrap"
                     disabled={isGlobalLoading || !newAssignmentDate || (manualAssignmentTags && authMode !== 'ADMIN' && !isOffline)}
                   > 
@@ -2855,7 +3057,8 @@ const App = () => {
                     </div>
                 )}
           </div>
-            <div className="flex flex-wrap justify-between items-center gap-4 mb-6 shrink-0">
+          </>}
+            <div className={`flex flex-wrap justify-between items-center gap-4 mb-6 shrink-0 ${isPuzzleView ? 'jg82-work-heading' : ''}`}>
                <h2 ref={confirmationHeading} style={{scrollMarginTop: 16}} className="text-5xl font-bold text-gray-800 flex items-center">
                    <span className="text-gray-500 mr-3 text-5xl">📋</span>
                    {selectedDisplayDate ? (
@@ -2878,6 +3081,9 @@ const App = () => {
                        <div className="flex flex-wrap items-center gap-2">
                            <button onClick={() => handleSetAllSubmissions(false)} disabled={isGlobalLoading || isDaySettled || !assignmentsForSelectedDate.length || !students.length} className="px-4 py-3 text-2xl font-bold rounded-lg bg-red-100 text-red-700 hover:bg-red-200 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2 shadow-md" title="將目前日期全班所有作業設為紅色叉叉（未發布日期適用）"><X className="h-7 w-7" />全部紅色 ✕</button>
                            <button onClick={() => handleSetAllSubmissions(true)} disabled={isGlobalLoading || isDaySettled || !assignmentsForSelectedDate.length || !students.length} className="px-4 py-3 text-2xl font-bold rounded-lg bg-green-100 text-green-700 hover:bg-green-200 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2 shadow-md" title="將目前日期全班所有作業設為綠色勾勾（未發布日期適用）"><Check className="h-7 w-7" />全部綠色 ✓</button>
+                           {isPuzzleView && authMode === 'ADMIN' && (
+                               <Jg82Puzzle.Switch mono={puzzlePreferences.mono} select={puzzlePreferences.setMono} />
+                           )}
                            {isDaySettled && <span className="text-lg text-gray-600">已發布，請逐格調整</span>}
                        </div>
                    )}
@@ -2886,7 +3092,15 @@ const App = () => {
                </div>
             </div>
  
-            {manualAssignmentTags && (authMode === 'ADMIN' || isOffline) && availableDates.includes(selectedDisplayDate) && categories.length > 0 && (
+            {isPuzzleView && authMode === 'ADMIN' && availableDates.includes(selectedDisplayDate) && (
+                <div className="jg82-quick-tags" role="group" aria-label="作業標籤">
+                    {(puzzlePreferences.tags ?? categories.map(category => category.name)).map(name => (
+                        <button key={name} type="button" onClick={() => handleAddNewAssignment({name})}
+                            disabled={isGlobalLoading || Boolean(assignmentMap[name])}>{name}</button>
+                    ))}
+                </div>
+            )}
+            {isJg83 && manualAssignmentTags && (authMode === 'ADMIN' || isOffline) && availableDates.includes(selectedDisplayDate) && categories.length > 0 && (
                 <div className="flex flex-wrap items-center gap-3 mb-4" aria-label="作業標籤" role="group">
                     <span className="text-xl font-bold text-gray-700">作業標籤</span>
                     {categories.map(category => (
@@ -2901,7 +3115,16 @@ const App = () => {
             )}
             {assignmentsForSelectedDate.length === 0 && selectedDisplayDate !== '' && ( <div className="text-center p-12 bg-gray-50 rounded-xl shadow-inner"><svg xmlns="http://www.w3.org/2000/svg" className="mx-auto h-16 w-16 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg><h3 className="mt-4 text-3xl font-medium text-gray-900">該日無作業紀錄。</h3><p className='text-3xl text-gray-600 mt-2'>{manualAssignmentTags && availableDates.includes(selectedDisplayDate) && (authMode === 'ADMIN' || isOffline) ? '點選作業標籤，新增今天要訂正的項目。' : '請選擇左側的日期標籤，或在上方輸入日期並點擊「新增日期」。'}</p></div> )}
             
-            <div className={`w-full max-w-[100vw] relative border border-gray-300 rounded-lg shadow-xl overflow-auto h-[90vh] min-h-[500px] mb-8 bg-white`}> 
+            {isPuzzleView ? (
+              assignmentsForSelectedDate.length > 0 && selectedDisplayDate && <div className="jg82-puzzle-work">
+                <Jg82Puzzle.Board day={selectedDisplayDate} students={students} tasks={assignmentsForSelectedDate}
+                  focus={focusedStudentId} setFocus={setFocusedStudentId} history={setDashboardStudent}
+                  byName={assignmentMap} pending={pendingCorrections} disabled={isGlobalLoading}
+                  toggle={handleToggleSubmission} mono={puzzlePreferences.mono}
+                  header={{isGlobalLoading,handleDeleteAssignment,handleEditSave:handleEditAssignmentName,handleMoveAssignment,
+                    setEditingAssignmentId,setEditingAssignmentName,editingAssignmentId,editingAssignmentName,authMode}} />
+              </div>
+            ) : <div className={`w-full max-w-[100vw] relative border border-gray-300 rounded-lg shadow-xl overflow-auto h-[90vh] min-h-[500px] mb-8 bg-white`}>
                 <div className="min-w-full">
                     {assignmentsForSelectedDate.length > 0 && selectedDisplayDate !== '' && (
                          <table className="divide-y divide-gray-300 min-w-full w-max">
@@ -2952,7 +3175,7 @@ const App = () => {
                          </table>
                     )}
                 </div>
-            </div>
+            </div>}
             
             <div className="mt-12 p-6 bg-gray-50 rounded-xl shadow-inner border border-gray-200 shrink-0">
                 <h2 className="text-4xl font-extrabold text-gray-800 mb-6 flex items-center"><span className="text-5xl mr-3">⚠️</span><span className="text-4xl">全班未訂正統計</span></h2>
@@ -3064,8 +3287,9 @@ const App = () => {
       })()}
 
         {showBroadcastEditor && authMode === 'ADMIN' && (
-          <div className="fixed inset-0 bg-sky-900/90 backdrop-blur-md z-[100000] flex items-center justify-center p-4 animate-in fade-in print:hidden">
-            <div className="bg-white rounded-[3rem] shadow-2xl p-8 md:p-10 w-full max-w-5xl border-8 border-sky-200 flex flex-col max-h-[95vh] relative">
+          <div className={`fixed inset-0 bg-sky-900/90 backdrop-blur-md z-[100000] flex items-center justify-center p-4 animate-in fade-in print:hidden ${isPuzzleView ? 'jg82-broadcast-backdrop' : ''}`}>
+            <div className={`bg-white rounded-[3rem] shadow-2xl p-8 md:p-10 w-full max-w-5xl border-8 border-sky-200 flex flex-col max-h-[95vh] relative ${isPuzzleView ? 'jg82-broadcast-editor' : ''}`}
+                 role={isPuzzleView ? 'dialog' : undefined} aria-modal={isPuzzleView || undefined} aria-label={isPuzzleView ? '廣播' : undefined}>
               
               <div className="flex flex-wrap items-center justify-between gap-4 mb-6 border-b-4 border-sky-100 pb-4 shrink-0">
                 <h2 className="text-4xl font-black text-sky-800 flex items-center gap-3">
@@ -3096,10 +3320,11 @@ const App = () => {
 
                   <button 
                     type="button"
-                    onClick={() => setShowBroadcastEditor(false)} 
+                    onClick={() => setShowBroadcastEditor(false)}
+                    aria-label="關閉廣播"
                     className="p-2.5 text-slate-400 hover:text-red-500 bg-slate-100 hover:bg-red-50 rounded-full transition-colors"
                   >
-                    <X size={28} />
+                    <X size={isPuzzleView ? 40 : 28} />
                   </button>
                 </div>
               </div>
