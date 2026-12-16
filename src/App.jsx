@@ -640,7 +640,7 @@ const StudentBankModal = ({ bankData, onClose, onUpdateBalance, setBankBalancedD
   const useBankServer = !isJg83 && jg82BankEnabled && !isOffline;
   const exchanging = useRef(false);
   const teacherUser = () => authMode === 'ADMIN' ? auth?.currentUser : null;
-  const bankEntry = !isJg83 && <Jg82BankEntry />;
+  const bankEntry = !isJg83 && authMode === 'ADMIN' && <Jg82BankEntry />;
   const sortedStudents = useMemo(() => {
     return [...students].sort((a, b) => { 
         const bankA = bankData[a.id] || { bronze: 0, silver: 0, gold: 0 }; 
