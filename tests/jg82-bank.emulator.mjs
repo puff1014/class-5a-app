@@ -96,6 +96,28 @@ test('JG82 PIN, student correction, teacher settlement, currency exchange and ru
 
   const student = id=>db.doc(root+'/students/'+id);
   const wallet = id=>db.doc(root+'/student_bank/'+id);
+  await t.test('wallet operations use the default roster only when the cloud roster is empty',async()=>{
+    const defaultWallet = wallet('10');
+    const cloudStudent = student('9');
+    const change = {studentId:'10',academicYear:'115',coin:'bronze',value:120};
+    const swap = {studentId:'10',academicYear:'115',mode:'B2S',requestKey:randomUUID()};
+    try {
+      assert.equal((await call('set-coin',change,teacherHeaders)).status,200);
+      assert.equal((await call('convert',swap,teacherHeaders)).status,200);
+      assert.deepEqual(
+        [(await defaultWallet.get()).get('years.115.bronze'),(await defaultWallet.get()).get('years.115.silver')],
+        [20,1],
+      );
+      assert.equal((await call('set-coin',{...change,studentId:'99'},teacherHeaders)).status,404);
+
+      await cloudStudent.set({name:'雲端測試學生'});
+      assert.equal((await call('set-coin',change,teacherHeaders)).status,404);
+      assert.equal((await call('convert',{...swap,requestKey:randomUUID()},teacherHeaders)).status,404);
+      assert.equal((await defaultWallet.get()).get('years.115.bronze'),20);
+    } finally {
+      await Promise.all([cloudStudent.delete(),defaultWallet.delete()]);
+    }
+  });
   const date = '2026-12-10';
   const assignmentId = 'fixture-assignment';
   const assignment = db.doc(root+'/assignments/'+assignmentId);
