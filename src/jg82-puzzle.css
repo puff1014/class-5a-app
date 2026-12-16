@@ -65,21 +65,32 @@
   border:1px solid #e0e5ee;border-radius:14px 14px 0 0;background:white;color:#26354a;
 }
 .jg82-puzzle-header::after{
-  content:"";position:absolute;inset:auto 0 0;height:4px;pointer-events:none;
-  background:linear-gradient(90deg,#a18be9,#68c7ae,#f4c567,#ed92ae,#a18be9,#68c7ae,#f4c567,#ed92ae,#a18be9);
-  background-size:200% 100%;
+  --jg82-stripe:linear-gradient(90deg,#986de2,#55bdab,#eeb650,#e67f9d);
+  content:"";position:absolute;inset:auto 0 0;height:5px;pointer-events:none;
+  background:var(--jg82-stripe);
 }
-@keyframes jg82-stripe-flow{to{background-position:200% 0}}
+@keyframes jg82-stripe-flow{
+  from{background-position:-28% 0,0 0}
+  to{background-position:128% 0,0 0}
+}
 @media(prefers-reduced-motion:no-preference){
-  .jg82-puzzle-header::after{animation:jg82-stripe-flow 13s linear infinite}
+  .jg82-puzzle-header::after{
+    background-image:linear-gradient(90deg,transparent,#ffffff50 22%,#fff 50%,#ffffff50 78%,transparent),var(--jg82-stripe);
+    background-size:21% 100%,100% 100%;
+    background-repeat:no-repeat;
+    animation:jg82-stripe-flow 4.5s linear infinite;
+  }
 }
 .jg82-puzzle-heading{display:flex;align-items:center;gap:clamp(7px,.8vw,13px);flex:1 1 min(100%,22rem);min-width:0}
 .jg82-brandmark{flex:none;display:grid;justify-items:center;gap:3px}
 .jg82-brandmark svg{width:clamp(38px,3.2vw,60px);height:auto}
 .jg82-brandmark time{font-size:.75rem;line-height:1.15;color:#536579;font-variant-numeric:tabular-nums}
-@keyframes jg82-brand-breathe{50%{transform:scale(1.055)}}
+@keyframes jg82-brand-breathe{
+  0%,100%{transform:scale(1);opacity:.82;filter:drop-shadow(0 0 0 #a18be900)}
+  50%{transform:scale(1.08);opacity:1;filter:drop-shadow(0 0 7px #a18be9b0)}
+}
 @media(prefers-reduced-motion:no-preference){
-  .jg82-brandmark svg{animation:jg82-brand-breathe 3.4s ease-in-out infinite}
+  .jg82-brandmark svg{animation:jg82-brand-breathe 3.2s ease-in-out infinite}
 }
 .jg82-puzzle-heading h1{
   display:flex;align-items:baseline;flex-wrap:wrap;gap:2px clamp(7px,.8vw,13px);
