@@ -90,9 +90,15 @@
   font-size:clamp(1.12rem,2.1vw,2.67rem);font-weight:700;color:#40566c;white-space:nowrap;
 }
 .jg82-puzzle-heading p{
-  margin-top:5px;font:500 clamp(.85rem,.97vw,1.125rem)/1.45 "Noto Serif TC","PMingLiU",serif;
+  margin-top:5px;font:500 clamp(19px,1.48vw,29px)/1.5 "Noto Serif TC","PMingLiU",serif;
 }
-.jg82-puzzle-heading p small{margin-inline-start:3px;font-size:.86em;color:#526579;white-space:nowrap}
+.jg82-puzzle-heading p small{display:inline-block;margin-inline-start:3px;font-size:.78em;color:#526579;white-space:nowrap}
+@media(max-width:650px){
+  .jg82-puzzle-heading p small{display:block;margin-inline-start:0}
+}
+@media(max-width:480px){
+  .jg82-puzzle-heading p{font-size:18px}
+}
 .jg82-puzzle-role{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .jg82-puzzle-role>button{
   font-size:clamp(.93rem,1vw,1.16rem);line-height:1.2;background:#d8f1e5;color:#255a48;
