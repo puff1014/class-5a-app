@@ -43,7 +43,7 @@ async function startPinManagement() {
   const close = byId('close-pin');
   let selectedStudent = null;
 
-  byId('pin-help').textContent = '初始 PIN 為 '+JG82_INITIAL_PIN+'。學生第一次登入前，請為該座號設定新的四位數 PIN。';
+  byId('pin-help').textContent = '學生可先用 '+JG82_INITIAL_PIN+' 查幣數。老師為該座號設定四位數個人 PIN 後，初始碼就會失效。';
 
   function studentLabel(student) {
     return student.name ? student.seat+' 號 '+student.name : student.seat+' 號';

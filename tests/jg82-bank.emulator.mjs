@@ -14,6 +14,7 @@ process.env.JG82_BANK_TEACHER_UID = 'demo-jg82-teacher';
 
 const {getJg82Server} = await import('../lib/jg82-server.js');
 const {createJg82Identity} = await import('../lib/jg82-identity.mjs');
+const {JG82_WALLET_VIEW_PURPOSE} = await import('../lib/jg82-pin-policy.js');
 const {default:bank} = await import('../api/jg82-bank.js');
 const {default:correction} = await import('../api/jg82-correction.js');
 const {initializeApp,deleteApp} = await import('firebase/app');
@@ -38,6 +39,8 @@ test('JG82 PIN, student correction, teacher settlement, currency exchange and ru
       {seat:'91',studentId:'91',name:'測試學生甲',pinConfigured:false},
       {seat:'92',studentId:'92',name:'測試學生乙',pinConfigured:false},
     ]);
+    const initial = await identity.login({seat:'92',pin:'1234'},JG82_WALLET_VIEW_PURPOSE);
+    assert.deepEqual(await identity.resolveSession(initial.token,JG82_WALLET_VIEW_PURPOSE),{seat:'92',studentId:'92'});
     await identity.setStudentPin({seat:'91',studentId:'91',pin:'7401'});
     const {token} = await identity.login({seat:'91',pin:'7401'});
     assert.deepEqual(await identity.resolveSession(token),{seat:'91',studentId:'91'});
@@ -49,6 +52,7 @@ test('JG82 PIN, student correction, teacher settlement, currency exchange and ru
         {seat:'91',studentId:'91',name:'雲端測試學生',pinConfigured:false},
       ]);
       assert.equal(await identity.resolveSession(token),null);
+      assert.equal(await identity.resolveSession(initial.token,JG82_WALLET_VIEW_PURPOSE),null);
       await assert.rejects(identity.login({seat:'91',pin:'7401'}),{code:'invalid-sign-in'});
       await assert.rejects(identity.setStudentPin({seat:'92',studentId:'92',pin:'7402'}),{code:'invalid-student-binding'});
       await identity.setStudentPin({seat:'91',studentId:'91',pin:'7402'});
@@ -56,6 +60,7 @@ test('JG82 PIN, student correction, teacher settlement, currency exchange and ru
     } finally {
       await replacement.delete();
       await identity.revokeSession(token);
+      await identity.revokeSession(initial.token,JG82_WALLET_VIEW_PURPOSE);
     }
   });
   await auth.createUser({uid:'demo-jg82-teacher',email:teacherEmail,password:teacherPassword});
@@ -124,7 +129,27 @@ test('JG82 PIN, student correction, teacher settlement, currency exchange and ru
   assert.equal(reserved.status,400);
   assert.equal(reserved.data.error,'reserved-initial-pin');
   assert.equal((await call('set-pin',{seat:'01',studentId:'1',pin:'5921'})).status,401);
-  assert.equal((await call('set-pin',{seat:'01',studentId:'1',pin:'5921'},teacherHeaders)).status,200);
+  await t.test('initial PIN works only for wallet lookup before the teacher sets a personal PIN',async()=>{
+    const before = await wallet('1').get();
+    const account = db.doc('jg82_bank_accounts/115-1');
+    assert.equal((await call('wallet-login',{seat:'99',pin:'1234'})).status,401);
+    const login = await call('wallet-login',{seat:'01',pin:'1234'});
+    assert.equal(login.status,200);
+    assert.deepEqual(login.data,{seat:'01'});
+    const headers = {Cookie:login.cookie};
+    assert.deepEqual((await call('wallet-view',{},headers)).data,{
+      seat:'01',wallet:{gold:2,silver:8,bronze:145},
+    });
+    assert.equal((await call('wallet-view',{studentId:'2'},headers)).status,403);
+    assert.equal((await call('redeem',{studentId:'1'},headers)).status,401);
+    assert.equal((await call('toggle',{studentId:'1'},headers,'/api/jg82-correction')).status,401);
+    assert.equal((await account.get()).exists,false);
+    assert.deepEqual((await wallet('1').get()).data(),before.data());
+    assert.equal((await call('set-pin',{seat:'01',studentId:'1',pin:'5921'},teacherHeaders)).status,200);
+    assert.equal((await call('wallet-view',{},headers)).status,401);
+    assert.equal((await call('wallet-login',{seat:'01',pin:'1234'})).status,401);
+    assert.equal((await call('wallet-logout',{},headers)).status,200);
+  });
   assert.deepEqual((await call('pin-roster',{},teacherHeaders)).data,{students:[
     {seat:'01',studentId:'1',name:'示範學生一',pinConfigured:true},
     {seat:'02',studentId:'2',name:'示範學生二',pinConfigured:false},
@@ -134,7 +159,7 @@ test('JG82 PIN, student correction, teacher settlement, currency exchange and ru
     const account = db.doc('jg82_bank_accounts/115-1');
     const before = await wallet('1').get();
     assert.equal((await call('wallet-view')).status,401);
-    assert.equal((await call('wallet-login',{seat:'01',pin:'1234'})).status,403);
+    assert.equal((await call('wallet-login',{seat:'01',pin:'1234'})).status,401);
     const lookup = await call('wallet-login',{seat:'01',pin:'5921'});
     assert.equal(lookup.status,200);
     assert.deepEqual(lookup.data,{seat:'01'});
