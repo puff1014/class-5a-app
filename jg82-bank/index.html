@@ -45,7 +45,6 @@
       <section class="exchange" aria-labelledby="exchange-title">
         <div class="section-head">
           <h2 id="exchange-title">金銀幣兌換</h2>
-          <button id="wallet-refresh" type="button" hidden>更新幣數</button>
         </div>
         <p id="exchange-rates">金幣 1 枚換 100 元，銀幣 1 枚換 10 元。銅幣留在學習拼圖。</p>
         <dl class="wallet">
@@ -71,13 +70,14 @@
       <div id="exchange-history"></div>
     </section>
   </section>
+  <section id="student-wallet-view" aria-label="訂正存簿錢幣查詢" hidden></section>
 </main>
 </div>
 <div class="bank-showcase" id="bank-showcase" hidden>
   <div class="bank-showcase-toolbar">
     <p><strong>完整師生版</strong><span>示範資料</span></p>
     <div class="controls">
-      <a id="showcase-wallet-entry" href="?view=coins" hidden>查詢正式錢幣</a>
+      <a id="showcase-wallet-entry" href="?view=coins" hidden>學生登入・查詢正式錢幣</a>
       <a id="showcase-teacher-entry" href="./teacher/" hidden>正式教師登入・PIN 管理</a>
     </div>
   </div>

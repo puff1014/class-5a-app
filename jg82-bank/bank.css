@@ -72,10 +72,6 @@ dialog::backdrop{background:#16352985}
 .wallet div:nth-child(2){background:#e9eeed;color:#3b5451}
 .wallet div:nth-child(3){background:#f7e9e1;color:#78482e}
 .wallet dd,.exchange-preview{font-weight:750}
-.wallet-view .panels{grid-template-columns:minmax(0,1fr);max-width:720px;margin-inline:auto}
-.wallet-view .wallet div{padding:12px}
-.wallet-view .wallet dd{font-size:clamp(18px,3.4vw,35px);overflow-wrap:anywhere}
-.wallet-view .section-head h2{margin:0}
 .exchange-preview{margin:5px 0;color:#235742}
 #exchange-form button:disabled{cursor:default}
 #exchange-history .request{grid-template-columns:auto 1fr auto}

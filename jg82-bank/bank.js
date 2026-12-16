@@ -10,16 +10,10 @@ byId('initial-pin-note').textContent = walletView
   ? '尚未改 PIN 可用初始碼 '+JG82_INITIAL_PIN+' 查詢。老師改好後，請使用自己的 PIN。'
   : '第一次使用請先找老師更換初始 PIN '+JG82_INITIAL_PIN+'。';
 const exchange = byId('exchange');
-const walletRefresh = byId('wallet-refresh');
 if (walletView) {
   document.title = '知識銀行｜訂正存簿錢幣查詢';
-  document.body.classList.add('wallet-view');
-  byId('wallet-return').hidden = walletRefresh.hidden = false;
-  byId('bank-balance').hidden = byId('exchange-rates').hidden =
-    byId('bank-history-panel').hidden = exchange.hidden = true;
+  byId('wallet-return').hidden = false;
   byId('signin-title').textContent = '訂正存簿錢幣查詢';
-  byId('exchange-title').textContent = '115 學年度錢幣';
-  byId('workspace').setAttribute('aria-label','訂正存簿錢幣查詢');
   login.querySelector('[type=submit]').textContent = '登入查詢';
 }
 const money = amount => new Intl.NumberFormat('zh-TW').format(amount)+' 元';
@@ -29,6 +23,7 @@ let session = null;
 let overview = null;
 let busy = false;
 let attempt = null;
+let studentWalletView = null;
 
 function notice(id,text) {
   const node = byId(id);
@@ -50,18 +45,19 @@ function preview() {
 function render() {
   const active = Boolean(session?.seat && overview);
   byId('signin').hidden = !(walletView || jg82BankEnabled) || active || (walletView && busy && !selectedSeat);
-  byId('workspace').hidden = !active;
+  byId('workspace').hidden = walletView || !active;
   byId('logout').hidden = !active;
-  walletRefresh.disabled = busy;
   login.querySelector('[type=submit]').disabled = !selectedSeat || busy;
   for (const button of byId('seats').children) {
     button.setAttribute('aria-pressed',String(button.value === selectedSeat));
   }
+  if (walletView) {
+    studentWalletView?.render(active ? overview : null,busy);
+    return;
+  }
   if (!active) return;
-  const studentLabel = walletView && session.studentName ? session.studentName : session.seat+' 號';
-  byId('student-title').textContent = studentLabel+'的'+(walletView ? '錢幣' : '存簿');
+  byId('student-title').textContent = session.seat+' 號的存簿';
   for (const type of ['gold','silver','bronze']) byId(type).textContent = overview.wallet[type]+' 枚';
-  if (walletView) return;
   byId('balance').textContent = money(overview.balance);
   exchange.elements.gold.max = overview.wallet.gold;
   exchange.elements.silver.max = overview.wallet.silver;
@@ -88,8 +84,13 @@ function render() {
 
 async function refresh() {
   if (walletView) {
-    overview = await jg82BankRequest('wallet-view');
-    session = {seat:overview.seat,studentName:overview.studentName};
+    const data = await jg82BankRequest('wallet-view');
+    if (!studentWalletView) {
+      const {createStudentWalletView} = await import('./student-wallet-view.js');
+      studentWalletView = createStudentWalletView(byId('student-wallet-view'),()=>perform(refresh));
+    }
+    overview = data;
+    session = {seat:data.seat};
     return;
   }
   if (!session?.studentId) {overview = null; return;}
@@ -145,7 +146,6 @@ byId('logout').onclick = () => perform(async () => {
   exchange.reset();
 });
 byId('refresh').onclick = () => perform(refresh);
-walletRefresh.onclick = () => perform(refresh);
 byId('all-coins').onclick = () => {
   if (!overview || busy) return;
   exchange.elements.gold.value = overview.wallet.gold;
