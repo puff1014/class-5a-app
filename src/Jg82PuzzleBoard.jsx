@@ -1,5 +1,6 @@
 import * as z from 'react';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { PuzzleMark } from './Jg82HeaderLinks';
 
 function PuzzleAssignmentHeader({assignment,authMode,isGlobalLoading,handleDeleteAssignment,handleEditSave,setEditingAssignmentId,setEditingAssignmentName,editingAssignmentId,editingAssignmentName}) {
   const canEdit=authMode==='ADMIN'&&!isGlobalLoading;
@@ -348,8 +349,10 @@ const JgPuzzle = (() => {
   }
   function AppearanceSwitch({appearance,select,disabled}) {
     return h("div",{className:"jg82-appearance-switch",role:"group","aria-label":"網站樣式"},
-      h("button",{type:"button",disabled,"aria-pressed":appearance==="bears",onClick:()=>select("bears")},"雙熊版"),
-      h("button",{type:"button",disabled,"aria-pressed":appearance==="puzzle",onClick:()=>select("puzzle")},"拼圖版"));
+      h("button",{type:"button",disabled,title:"雙熊版","aria-label":"雙熊版","aria-pressed":appearance==="bears",onClick:()=>select("bears")},
+        h("span",{"aria-hidden":true},"🐼🐻‍❄️")),
+      h("button",{type:"button",disabled,title:"拼圖版","aria-label":"拼圖版","aria-pressed":appearance==="puzzle",onClick:()=>select("puzzle")},
+        h(PuzzleMark)));
   }
   return {Board,Switch,useDisplaySettings,AppearanceSwitch};
 })();

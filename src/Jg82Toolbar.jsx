@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
+import { BookOpen, CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, ClipboardCheck, Megaphone, Send, Settings, Trash2 } from 'lucide-react';
 
 const classroomDay = new Intl.DateTimeFormat('zh-TW', {
   timeZone:'Asia/Taipei', month:'long', day:'numeric', weekday:'long',
@@ -29,8 +29,7 @@ function step(day, amount) {
 }
 
 function Controls({months, month, setMonth, dates, day, start, end, selectDay,
-                   teacher, busy, settled, hasDate, hasAssignments, pendingCount,
-                   openBank, publish, addDate, deleteDate, broadcast, manage}) {
+                   teacher, busy, settled, hasDate, addDate, deleteDate, broadcast, manage}) {
   const dateTabs = useRef(null);
   useLayoutEffect(() => {
     const strip = dateTabs.current;
@@ -66,16 +65,11 @@ function Controls({months, month, setMonth, dates, day, start, end, selectDay,
         </div>
       </div>
       <div className="jg82-toolbar-actions">
-        <button className="jg82-tool-book" type="button" onClick={openBank}>訂正存簿</button>
-        {teacher && <>
-          <button className={settled && pendingCount ? 'jg82-tool-pending' : 'jg82-tool-publish'} type="button"
-                  disabled={busy || !hasAssignments || (settled && !pendingCount)} onClick={publish}>
-            {settled ? pendingCount ? `待補發（${pendingCount}人）` : '已發布' : '結算發布'}
-          </button>
-          <button className="jg82-tool-trash" type="button" aria-label="刪除日期" disabled={busy || !hasDate || settled} onClick={deleteDate}>
+        {teacher && (
+          <button className="jg82-tool-trash" type="button" aria-label="刪除日期" title="刪除日期" disabled={busy || !hasDate || settled} onClick={deleteDate}>
             <Trash2 aria-hidden="true" />
           </button>
-        </>}
+        )}
         <div className="jg82-toolbar-date">
           <button type="button" aria-label="前一天" disabled={busy || previous < start} onClick={() => selectDay(previous)}>
             <ChevronLeft aria-hidden="true" />
@@ -85,8 +79,8 @@ function Controls({months, month, setMonth, dates, day, start, end, selectDay,
             <ChevronRight aria-hidden="true" />
           </button>
         </div>
-        {teacher && <button className="jg82-tool-plus" type="button" aria-label="新增日期" onClick={addDate}
-                            disabled={busy || hasDate || day < start || day > end}><Plus aria-hidden="true" /></button>}
+        {teacher && <button className="jg82-tool-plus" type="button" aria-label="新增日期" title="新增日期" onClick={addDate}
+                            disabled={busy || hasDate || day < start || day > end}><CalendarPlus aria-hidden="true" /></button>}
         <label className="jg82-tool-calendar" title="選擇日期">
           <CalendarDays aria-hidden="true" />
           <input type="date" aria-label="選擇日期" min={start} max={end} value={day} disabled={busy}
@@ -96,12 +90,36 @@ function Controls({months, month, setMonth, dates, day, start, end, selectDay,
                  }} />
         </label>
         {teacher && <>
-          <button className="jg82-tool-broadcast" type="button" onClick={broadcast}>廣播</button>
-          <button className="jg82-open-management" type="button" onClick={manage}>教師管理</button>
+          <button className="jg82-tool-broadcast" type="button" aria-label="廣播" title="廣播" onClick={broadcast}>
+            <Megaphone aria-hidden="true" />
+          </button>
+          <button className="jg82-open-management" type="button" aria-label="教師管理" title="教師管理" onClick={manage}>
+            <Settings aria-hidden="true" />
+          </button>
         </>}
       </div>
     </div>
   );
 }
 
-export default { Clock, Controls };
+function WorkActions({ teacher, busy, settled, hasAssignments, pendingCount, openBank, publish }) {
+  const publishLabel = settled ? pendingCount ? `待補發（${pendingCount}人）` : '已發布' : '結算發布';
+  return (
+    <div className="jg82-work-primary">
+      <button className="jg82-tool-book" type="button" onClick={openBank} aria-label="訂正存簿" title="訂正存簿">
+        <BookOpen aria-hidden="true" />
+      </button>
+      {teacher && (
+        <button className={`jg82-tool-publish ${settled && pendingCount ? 'jg82-tool-pending' : ''}`} type="button"
+                disabled={busy || !hasAssignments || (settled && !pendingCount)} onClick={publish}
+                aria-label={publishLabel} title={publishLabel}>
+          <ClipboardCheck aria-hidden="true" />
+          <Send className="jg82-send-mark" aria-hidden="true" />
+          {settled && pendingCount > 0 && <span className="jg82-publish-count" aria-hidden="true">{pendingCount}</span>}
+        </button>
+      )}
+    </div>
+  );
+}
+
+export default { Clock, Controls, WorkActions };

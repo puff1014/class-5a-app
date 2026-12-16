@@ -12,6 +12,7 @@ import { jgFeedback, jgReportIcon, jgSmall } from './Jg82HistoryArt';
 import './jg82-puzzle.css';
 import { ensureJg82Session, clearJg82Session, jg82BankEnabled, jg82BankRequest } from './jg82BankSession';
 import Jg82BankEntry from './Jg82BankEntry';
+import Jg82HeaderLinks, { PuzzleMark } from './Jg82HeaderLinks';
 import { requestJg82Correction } from './jg82CorrectionClient';
 import { 
   connectAuthEmulator, getAuth, signInAnonymously, signInWithEmailAndPassword, signOut, onAuthStateChanged
@@ -23,7 +24,7 @@ import { useDrag, useDrop, DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
 import { 
   BookOpen, Download, Upload, X, Check, RefreshCw, WifiOff, LogOut, FileText, AlertCircle, Eye, Shield, User, Key, Edit, Pencil, Star, Coins, Eraser, Moon, PlusCircle, TrendingUp, Activity, BarChart2, Megaphone, Lock, Unlock, RotateCw, Printer, BellRing, Type, Minus, Plus 
-, Ship, DownloadCloud, ChevronLeft } from 'lucide-react';
+, Ship, DownloadCloud, ChevronLeft, FilePlus, SquareCheck, SquareX } from 'lucide-react';
 import { 
   LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, LabelList, ReferenceLine 
 } from 'recharts';
@@ -2996,7 +2997,7 @@ const App = () => {
          <header className="jg82-puzzle-header">
            <div className="jg82-puzzle-heading">
              <div className="jg82-brandmark">
-               <svg viewBox="0 0 60 60" aria-hidden="true"><path d="M2 2H29V12C16 5 16 25 29 19V29H19C25 16 5 16 12 29H2Z" fill="#A18BE9"/><path d="M31 2H58V29H48C55 16 35 16 41 29H31V19C18 25 18 5 31 12Z" fill="#68C7AE"/><path d="M2 31H12C5 18 25 18 19 31H29V41C16 35 16 55 29 48V58H2Z" fill="#F4C567"/><path d="M31 31H41C35 18 55 18 48 31H58V58H31V48C18 55 18 35 31 41Z" fill="#ED92AE"/></svg>
+               <PuzzleMark />
                <time dateTime="2026-12-10" aria-label="版本 12.10.26">12.10.26</time>
              </div>
              <div>
@@ -3004,24 +3005,29 @@ const App = () => {
                <p>學而不思則罔，思而不學則殆。 <small>孔子《論語・為政》</small></p>
              </div>
            </div>
-           <div className="jg82-puzzle-role">
-             {authMode === 'ADMIN' && (
+           <div className="jg82-puzzle-controls">
+             <div className="jg82-puzzle-role">
+               {authMode === 'ADMIN' && (
                  <Jg82Puzzle.AppearanceSwitch appearance={puzzlePreferences.appearance} select={puzzlePreferences.setAppearance}
                      disabled={puzzlePreferences.displayStatus !== 'ready' || puzzlePreferences.savingAppearance} />
-             )}
-             <button type="button" title={authMode === 'ADMIN' ? '登出教師帳號' : '老師登入'} onClick={authMode === 'ADMIN' ? handleLogout : () => setShowLoginScreen(true)}>
-               {authMode === 'ADMIN' ? '教師模式' : '學生模式'}
-             </button>
+               )}
+               <button type="button" title={authMode === 'ADMIN' ? '登出教師帳號' : '老師登入'} onClick={authMode === 'ADMIN' ? handleLogout : () => setShowLoginScreen(true)}>
+                 {authMode === 'ADMIN' ? '教師模式' : '學生模式'}
+               </button>
+             </div>
+             <div className="jg82-school-term">
+               <select aria-label="學年" value={selectedAcademicYear} onChange={handleAcademicYearChange} disabled={isGlobalLoading}>
+                 {Object.keys(ACADEMIC_YEARS).map(year => <option key={year} value={year}>{year} 學年度</option>)}
+               </select>
+               <select aria-label="學期" value={selectedSemester} onChange={event => setSelectedSemester(event.target.value)} disabled={isGlobalLoading}>
+                 {semesters.map(term => <option key={term.id} value={term.id}>{term.id === 'S1' ? '上學期' : '下學期'}</option>)}
+               </select>
+             </div>
            </div>
-           <div className="jg82-school-term">
-             <select aria-label="學年" value={selectedAcademicYear} onChange={handleAcademicYearChange} disabled={isGlobalLoading}>
-               {Object.entries(ACADEMIC_YEARS).map(([year, config]) => <option key={year} value={year}>{config.label}</option>)}
-             </select>
-             <select aria-label="學期" value={selectedSemester} onChange={event => setSelectedSemester(event.target.value)} disabled={isGlobalLoading}>
-               {semesters.map(term => <option key={term.id} value={term.id}>{term.name}</option>)}
-             </select>
+           <div className="jg82-clock-links">
+             <Jg82HeaderLinks teacher={authMode === 'ADMIN'} />
+             <Jg82Toolbar.Clock />
            </div>
-           <Jg82Toolbar.Clock />
          </header>
        ) : <header className="p-4 sm:p-6 text-center border-b border-gray-200 bg-white relative overflow-hidden shrink-0">
          {isOffline && ( <div className="absolute top-0 left-0 w-full bg-gray-800 text-white text-center py-2 text-xl font-bold tracking-wider z-10"> ⚠️ 目前為離線演示模式 (Guest Mode) </div> )}
@@ -3030,22 +3036,28 @@ const App = () => {
           ) : (
               <button onClick={() => { setLoginError(''); setLoadingLogin(false); setShowLoginScreen(true); }} className="absolute top-4 left-4 flex items-center gap-2 px-4 py-2 bg-blue-100 hover:bg-blue-200 rounded-lg text-blue-700 font-bold transition z-20" title="輸入老師帳號密碼"><Key className="w-5 h-5" />老師登入</button>
           ) : (
-            <div className="jg82-mode-actions">
-             {authMode === 'ADMIN' && (
-                 <Jg82Puzzle.AppearanceSwitch appearance={puzzlePreferences.appearance} select={puzzlePreferences.setAppearance}
-                     disabled={puzzlePreferences.displayStatus !== 'ready' || puzzlePreferences.savingAppearance} />
-             )}
-              {authMode === 'ADMIN' ? (
-              <button onClick={handleLogout} className="absolute top-4 left-4 flex items-center gap-2 px-4 py-2 bg-red-100 hover:bg-red-200 rounded-lg text-red-700 font-bold transition z-20" title="登出系統"><LogOut className="w-5 h-5" />登出 (老師)</button>
-          ) : (
-              <button onClick={() => { setLoginError(''); setLoadingLogin(false); setShowLoginScreen(true); }} className="absolute top-4 left-4 flex items-center gap-2 px-4 py-2 bg-blue-100 hover:bg-blue-200 rounded-lg text-blue-700 font-bold transition z-20" title="輸入老師帳號密碼"><Key className="w-5 h-5" />老師登入</button>
-          )}
+            <div className={`jg82-bears-header-tools ${isOffline ? 'mt-8' : ''}`}>
+              <div className="jg82-mode-actions">
+                {authMode === 'ADMIN' ? (
+                  <>
+                    <Jg82Puzzle.AppearanceSwitch appearance={puzzlePreferences.appearance} select={puzzlePreferences.setAppearance}
+                        disabled={puzzlePreferences.displayStatus !== 'ready' || puzzlePreferences.savingAppearance} />
+                    <button onClick={handleLogout} className="flex items-center gap-2 px-4 py-2 bg-red-100 hover:bg-red-200 rounded-lg text-red-700 font-bold transition" title="登出系統"><LogOut className="w-5 h-5" />登出 (老師)</button>
+                  </>
+                ) : (
+                  <button onClick={() => { setLoginError(''); setLoadingLogin(false); setShowLoginScreen(true); }} className="flex items-center gap-2 px-4 py-2 bg-blue-100 hover:bg-blue-200 rounded-lg text-blue-700 font-bold transition" title="輸入老師帳號密碼"><Key className="w-5 h-5" />老師登入</button>
+                )}
+              </div>
+              <div className="jg82-clock-links">
+                <Jg82HeaderLinks teacher={authMode === 'ADMIN'} />
+                <Jg82Toolbar.Clock />
+              </div>
             </div>
           )}
  
          <div className={`flex items-center justify-center text-5xl font-extrabold text-gray-900 mb-2 ${isOffline ? 'mt-8' : ''}`}><span className="text-6xl mr-3">🐼</span><span className="text-5xl">{currentYearConfig.className}訂正作業表</span><span className="text-6xl ml-3">🐻‍❄️</span></div>
-         <p className="text-3xl text-gray-600 mb-4"> {new Date().toLocaleDateString('zh-TW', { year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'long' })}</p>
-         <p className={`absolute right-4 text-xl text-gray-500 font-bold z-30 transition-all ${authMode === 'ADMIN' ? 'top-20' : 'top-4'}`}> 版本: {VERSION}</p>
+         {isJg83 && <p className="text-3xl text-gray-600 mb-4"> {new Date().toLocaleDateString('zh-TW', { year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'long' })}</p>}
+         <p className={`text-xl text-gray-500 font-bold ${isJg83 ? `absolute right-4 z-30 transition-all ${authMode === 'ADMIN' ? 'top-20' : 'top-4'}` : ''}`}> 版本: {VERSION}</p>
        </header>}
        {rosterMissing && <p role="status" className="p-4 text-center text-2xl font-bold text-amber-800">83 屆學生名單尚未載入。請確認新班 Firebase 的名單與讀取權限。</p>}
        {alertMessage && ( <CustomAlert message={alertMessage} onClose={() => setAlertMessage(null)} puzzleView={isPuzzleView} /> )}
@@ -3062,15 +3074,7 @@ const App = () => {
                  setSelectedSemester(month >= '02' && month <= '07' ? 'S2' : 'S1');
                }}
                teacher={authMode === 'ADMIN'} busy={isGlobalLoading} settled={isDaySettled}
-               hasDate={availableDates.includes(selectedDisplayDate)} hasAssignments={assignmentsForSelectedDate.length > 0}
-               pendingCount={isDaySettled ? students.filter(student =>
-                 !dailySettlements[selectedDisplayDate]?.silverRewardClaimed?.[student.id]
-                 && assignmentsForSelectedDate.length > 0
-                 && assignmentsForSelectedDate.every(assignment =>
-                   assignment.submissionStatus[student.id] === true
-                   || (assignment.submissionStatus[student.id] === 'late'
-                     && assignment.lateCompletedDate?.[student.id] === selectedDisplayDate))).length : 0}
-               openBank={() => setShowBankModal(true)} publish={handleBatchSettlement}
+               hasDate={availableDates.includes(selectedDisplayDate)}
                addDate={() => handleAddNewDate(selectedDisplayDate)} deleteDate={handleDeleteDateAssignments}
                broadcast={() => setShowBroadcastEditor(true)} manage={() => setShowExamSettings(true)}
              />
@@ -3227,10 +3231,23 @@ const App = () => {
                     </div>
                 ) : confirmationTitle}
                <div className="flex items-center gap-4">
+                   {isPuzzleView && (
+                       <Jg82Toolbar.WorkActions
+                           teacher={authMode === 'ADMIN'} busy={isGlobalLoading} settled={isDaySettled}
+                           hasAssignments={assignmentsForSelectedDate.length > 0}
+                           pendingCount={isDaySettled && assignmentsForSelectedDate.length ? students.filter(student =>
+                               !dailySettlements[selectedDisplayDate]?.silverRewardClaimed?.[student.id]
+                               && assignmentsForSelectedDate.every(assignment =>
+                                   assignment.submissionStatus[student.id] === true
+                                   || (assignment.submissionStatus[student.id] === 'late'
+                                       && assignment.lateCompletedDate?.[student.id] === selectedDisplayDate))).length : 0}
+                           openBank={() => setShowBankModal(true)} publish={handleBatchSettlement}
+                       />
+                   )}
                    {(authMode === 'ADMIN' || (isJg83 && isOffline)) && (
                        <div className="flex flex-wrap items-center gap-2">
-                           <button onClick={() => handleSetAllSubmissions(false)} disabled={isGlobalLoading || isDaySettled || !assignmentsForSelectedDate.length || !students.length} className="jg82-bulk-action px-4 py-3 text-2xl font-bold rounded-lg bg-red-100 text-red-700 hover:bg-red-200 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2 shadow-md" aria-label={!isJg83 ? "全X，將本日全班作業設為未完成" : undefined} title="將目前日期全班所有作業設為紅色叉叉（未發布日期適用）">{!isJg83 ? "全X" : <><X className="h-7 w-7" />全部紅色 ✕</>}</button>
-                           <button onClick={() => handleSetAllSubmissions(true)} disabled={isGlobalLoading || isDaySettled || !assignmentsForSelectedDate.length || !students.length} className="jg82-bulk-action px-4 py-3 text-2xl font-bold rounded-lg bg-green-100 text-green-700 hover:bg-green-200 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2 shadow-md" aria-label={!isJg83 ? "全✓，將本日全班作業設為已完成" : undefined} title="將目前日期全班所有作業設為綠色勾勾（未發布日期適用）">{!isJg83 ? "全✓" : <><Check className="h-7 w-7" />全部綠色 ✓</>}</button>
+                           <button onClick={() => handleSetAllSubmissions(false)} disabled={isGlobalLoading || isDaySettled || !assignmentsForSelectedDate.length || !students.length} className="jg82-bulk-action jg82-bulk-cross px-4 py-3 text-2xl font-bold rounded-lg bg-red-100 text-red-700 hover:bg-red-200 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2 shadow-md" aria-label={!isJg83 ? "全X，將本日全班作業設為未完成" : undefined} title="將目前日期全班所有作業設為紅色叉叉（未發布日期適用）">{isPuzzleView ? <SquareX aria-hidden="true" /> : !isJg83 ? "全X" : <><X className="h-7 w-7" />全部紅色 ✕</>}</button>
+                           <button onClick={() => handleSetAllSubmissions(true)} disabled={isGlobalLoading || isDaySettled || !assignmentsForSelectedDate.length || !students.length} className="jg82-bulk-action jg82-bulk-check px-4 py-3 text-2xl font-bold rounded-lg bg-green-100 text-green-700 hover:bg-green-200 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2 shadow-md" aria-label={!isJg83 ? "全✓，將本日全班作業設為已完成" : undefined} title="將目前日期全班所有作業設為綠色勾勾（未發布日期適用）">{isPuzzleView ? <SquareCheck aria-hidden="true" /> : !isJg83 ? "全✓" : <><Check className="h-7 w-7" />全部綠色 ✓</>}</button>
                            {isPuzzleView && authMode === 'ADMIN' && (
                                <Jg82Puzzle.Switch mono={puzzlePreferences.mono} select={puzzlePreferences.setMono} />
                            )}
@@ -3238,7 +3255,13 @@ const App = () => {
                        </div>
                    )}
                    {focusedStudentId && ( <button onClick={() => setFocusedStudentId(null)} className="px-5 py-3 text-3xl font-medium rounded-lg text-white bg-gray-600 hover:bg-gray-700 transition duration-150 shadow-md flex items-center"> <Eye className="h-8 w-8 mr-2" /> 顯示全部學生 </button> )}
-                   {(isJg83 || authMode === 'ADMIN') && (
+                   {isPuzzleView && authMode === 'ADMIN' && (
+                       <button type="button" className="jg82-tool-assignment" onClick={() => handleAddNewAssignment()}
+                               disabled={isGlobalLoading || !selectedDisplayDate} aria-label="新增作業" title="新增作業">
+                           <FilePlus aria-hidden="true" />
+                       </button>
+                   )}
+                   {!isPuzzleView && (isJg83 || authMode === 'ADMIN') && (
                        <button onClick={() => handleAddNewAssignment()} className={`px-5 py-3 text-3xl font-medium rounded-lg text-white transition duration-150 shadow-md flex items-center ${isGlobalLoading ? 'bg-blue-300 cursor-not-allowed' : 'bg-blue-400 hover:bg-blue-500'}`} disabled={isGlobalLoading || !selectedDisplayDate}><svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" /></svg>新增作業</button>
                    )}
                </div>
