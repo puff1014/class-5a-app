@@ -31,7 +31,7 @@ function startClock() {
 }
 
 async function startPinManagement() {
-  const {loadTeacherPinRoster, loginTeacher, saveTeacherPin, logoutTeacher} = await import('../teacher-auth.js');
+  const {loadTeacherPinRoster, loginTeacher, saveTeacherPin, logoutTeacher, teacherMarketRequest} = await import('../teacher-auth.js');
   const signin = byId('teacher-signin');
   const loginSection = byId('teacher-login');
   const logout = byId('teacher-logout');
@@ -42,11 +42,82 @@ async function startPinManagement() {
   const save = pinForm.querySelector('[type="submit"]');
   const close = byId('close-pin');
   let selectedStudent = null;
+  let marketRevision = 0;
+  const marketButton = byId('teacher-market-open');
+  const marketPanel = byId('teacher-market');
+  const marketCards = byId('teacher-market-cards');
+  const marketDeposits = byId('teacher-market-deposits');
+  const marketStatus = byId('teacher-market-status');
+  marketButton.hidden = true;
+  const {jg82BankRequest} = await import('../../src/jg82BankSession.js');
+  void jg82BankRequest('market-status').then(({open})=>{marketButton.hidden=!open;}).catch(()=>{});
 
   byId('pin-help').textContent = '學生可先用 '+JG82_INITIAL_PIN+' 查幣數。老師為該座號設定四位數個人 PIN 後，初始碼就會失效。';
 
   function studentLabel(student) {
     return student.name ? student.seat+' 號 '+student.name : student.seat+' 號';
+  }
+
+  async function renderMarket(students,change) {
+    marketPanel.hidden = false;
+    const revision = ++marketRevision;
+    try {
+      if (change) await teacherMarketRequest(change.action,change.data);
+      const [{cards},{requests}] = await Promise.all([
+        teacherMarketRequest('market-teacher-queue'),teacherMarketRequest('market-deposit-queue'),
+      ]);
+      if (revision!==marketRevision) return;
+      marketStatus.textContent = cards.length ? '' : '目前沒有待處理的卡片。';
+      const roster = new Map(students.map(student=>[student.studentId,studentLabel(student)]));
+      marketDeposits.replaceChildren(...requests.map(request=>{
+        const row = document.createElement('li');
+        const label = document.createElement('strong');
+        label.textContent = (roster.get(request.studentId)??request.studentId+' 號')+'　'+request.amount.toLocaleString('zh-TW')+' 元';
+        const actions = document.createElement('div');
+        actions.className = 'settings-student-actions';
+        for (const [decision,title] of [['approved','核准存入'],['returned','退回存入']]) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = title;
+          button.onclick = ()=>{
+            for (const item of actions.children) item.disabled = true;
+            void renderMarket(students,{action:'market-deposit-review',data:{requestId:request.id,decision}})
+              .finally(()=>{for (const item of actions.children) item.disabled = false;});
+          };
+          actions.append(button);
+        }
+        row.append(label,actions);
+        return row;
+      }));
+      marketCards.replaceChildren(...cards.map(card=>{
+        const row = document.createElement('li');
+        const label = document.createElement('div');
+        const name = document.createElement('strong');
+        name.textContent = (roster.get(card.studentId)??card.studentId+' 號')+'　'+card.name;
+        const timing = document.createElement('p');
+        timing.textContent = card.application?.when ?? '';
+        label.append(name,timing);
+        const buttons = document.createElement('div');
+        buttons.className = 'settings-student-actions';
+        const actions = card.status==='pending' ? [['approve','核准'],['return','退回']] :
+          card.status==='approved' ? [['use','確認已使用'],['return','退回']] : [['use','確認已使用']];
+        for (const [operation,title] of actions) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = title;
+          button.onclick = ()=>{
+            for (const item of buttons.children) item.disabled = true;
+            void renderMarket(students,{action:'market-teacher-card',data:{cardId:card.id,operation}})
+              .finally(()=>{for (const item of buttons.children) item.disabled = false;});
+          };
+          buttons.append(button);
+        }
+        row.append(label,buttons);
+        return row;
+      }));
+    } catch (error) {
+      if (revision===marketRevision) marketStatus.textContent = error.message;
+    }
   }
 
   function setStudentStatus(node,configured) {
@@ -59,6 +130,11 @@ async function startPinManagement() {
     roster.replaceChildren();
     loginSection.hidden = Boolean(students);
     page.hidden = logout.hidden = !students;
+    marketRevision++;
+    marketPanel.hidden = true;
+    marketCards.replaceChildren();
+    marketDeposits.replaceChildren();
+    marketButton.onclick = students ? ()=>renderMarket(students) : null;
     if (!students) return;
 
     byId('empty-roster').hidden = students.length !== 0;

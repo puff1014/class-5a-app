@@ -1,0 +1,286 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": "2026-12-17",
+  "classId": "JG82",
+  "className": "六年甲班",
+  "catalogName": "森林市集｜獎勵卡",
+  "currencyUnit": "知識銀行元",
+  "levels": [
+    {
+      "level": 1,
+      "name": "希望種子"
+    },
+    {
+      "level": 2,
+      "name": "破土嫩芽"
+    },
+    {
+      "level": 3,
+      "name": "向光幼苗"
+    },
+    {
+      "level": 4,
+      "name": "扎根小樹"
+    },
+    {
+      "level": 5,
+      "name": "茁壯大樹"
+    },
+    {
+      "level": 6,
+      "name": "枝繁葉茂"
+    },
+    {
+      "level": 7,
+      "name": "繁花盛開"
+    },
+    {
+      "level": 8,
+      "name": "碩果累累"
+    },
+    {
+      "level": 9,
+      "name": "參天巨木"
+    },
+    {
+      "level": 10,
+      "name": "知識森林"
+    }
+  ],
+  "rules": {
+    "levelUnlock": "學生等級達到商品 minLevel 即取得購買資格，已開放商品在升級後仍可購買。消費後等級保留。",
+    "purchaseLimits": {
+      "classField": "monthlyStock",
+      "perStudentField": "monthlyLimit",
+      "period": "calendar_month",
+      "timeZone": "Asia/Taipei"
+    },
+    "usage": "購買後在「我的獎勵」出示。老師確認後，實際使用時才標記「已使用」。當天排不上可留到下次。",
+    "usageGroups": {
+      "nap": {
+        "dailyClassLimit": 2,
+        "dailyPerStudentLimit": 1,
+        "note": "三種午休卡共用名額。早上先確認 20 分鐘和整段午休，有空位再受理 10 分鐘卡。"
+      },
+      "lunch-music": {
+        "dailyClassLimit": 1
+      }
+    }
+  },
+  "importNotes": [
+    "products 採用網站預覽版可辨識的 id、name、price、stock、monthlyLimit、active，並補充分類、最低等級、全班月限售及使用規則。",
+    "stock 是新商品首次建檔時的期初庫存。monthlyStock 才是每月全班限售上限。更新已存在的商品時保留當月已售數量、交易紀錄與已購卡片，避免重新匯入重置庫存。",
+    "接入既有商品時核對同名商品與正式商品 ID，有既有紀錄則沿用正式 ID，避免重複建檔。商品資格由正式程式依 minLevel、可用餘額和限量檢查。",
+    "本檔用於 JG82 六甲商品設定。正式專案需核對實際匯入或初始化入口，再對應新增欄位。"
+  ],
+  "products": [
+    {
+      "id": "serving-first",
+      "name": "打菜先選卡",
+      "category": "生活",
+      "minLevel": 1,
+      "price": 160,
+      "stock": 8,
+      "monthlyStock": 8,
+      "monthlyLimit": 2,
+      "active": true,
+      "application": {
+        "mode": "on_site",
+        "label": "當場出示",
+        "when": "午餐時，該道菜開始分配前出示。"
+      },
+      "description": "從同一道菜中優先挑選自己的一份。已分配完的菜色，下次再用。"
+    },
+    {
+      "id": "lunch",
+      "name": "自助餐卡",
+      "category": "生活",
+      "minLevel": 1,
+      "price": 220,
+      "stock": 8,
+      "monthlyStock": 8,
+      "monthlyLimit": 2,
+      "active": true,
+      "application": {
+        "mode": "on_site",
+        "label": "當場出示",
+        "when": "午餐時，輪到自己取餐前出示。"
+      },
+      "description": "當餐從現有菜色自選要吃哪些菜。"
+    },
+    {
+      "id": "nap-10",
+      "name": "午休自主 10 分鐘卡",
+      "category": "時間自主",
+      "minLevel": 1,
+      "price": 200,
+      "stock": 6,
+      "monthlyStock": 6,
+      "monthlyLimit": 2,
+      "active": true,
+      "application": {
+        "mode": "on_site",
+        "label": "當場出示",
+        "when": "午休開始前出示，當天尚有名額即可使用。"
+      },
+      "description": "從午休開始算，前 10 分鐘可在教室做安靜的個人活動，時間到回到全班作息。",
+      "usageGroup": "nap"
+    },
+    {
+      "id": "individual-submission",
+      "name": "不用等別人卡",
+      "category": "作業與班級處理",
+      "minLevel": 2,
+      "price": 300,
+      "stock": 6,
+      "monthlyStock": 6,
+      "monthlyLimit": 2,
+      "active": true,
+      "application": {
+        "mode": "on_site",
+        "label": "當場出示",
+        "when": "自己完成作業後，連同卡片一起交給老師。"
+      },
+      "description": "原本要和同學一起繳交的作業，可以先交自己完成的那份。"
+    },
+    {
+      "id": "music",
+      "name": "午餐點歌卡",
+      "category": "生活",
+      "minLevel": 3,
+      "price": 280,
+      "stock": 6,
+      "monthlyStock": 6,
+      "monthlyLimit": 1,
+      "active": true,
+      "application": {
+        "mode": "same_day_morning",
+        "label": "當天早上申請",
+        "when": "在使用當天的晨光時間提出並選好歌單。"
+      },
+      "description": "從班上現有歌單選一份，從午餐開動播放到 12:20。",
+      "usageGroup": "lunch-music"
+    },
+    {
+      "id": "nap-20",
+      "name": "午休自主 20 分鐘卡",
+      "category": "時間自主",
+      "minLevel": 4,
+      "price": 350,
+      "stock": 4,
+      "monthlyStock": 4,
+      "monthlyLimit": 1,
+      "active": true,
+      "application": {
+        "mode": "same_day_morning",
+        "label": "當天早上申請",
+        "when": "在使用當天的晨光時間提出，先確認名額。"
+      },
+      "description": "從午休開始算，前 20 分鐘可在教室做安靜的個人活動，時間到回到全班作息。",
+      "usageGroup": "nap"
+    },
+    {
+      "id": "recess-choice",
+      "name": "下課自主卡",
+      "category": "時間自主",
+      "minLevel": 5,
+      "price": 320,
+      "stock": 10,
+      "monthlyStock": 10,
+      "monthlyLimit": 2,
+      "active": true,
+      "application": {
+        "mode": "previous_school_day",
+        "label": "前一個上課日申請",
+        "when": "在前一個上課日先告知老師想用在哪一節下課。"
+      },
+      "description": "經老師確認班級安排後，可在指定的一個下課自行決定活動，留在教室或到平常開放的區域玩。"
+    },
+    {
+      "id": "one-fewer-copy",
+      "name": "少寫一遍卡",
+      "category": "作業與班級處理",
+      "minLevel": 6,
+      "price": 400,
+      "stock": 4,
+      "monthlyStock": 4,
+      "monthlyLimit": 1,
+      "active": true,
+      "application": {
+        "mode": "after_assignment_before_dismissal",
+        "label": "作業公布後、當天放學前提出",
+        "when": "作業公布後至當天放學前出示，確認適用的作業。"
+      },
+      "description": "一項指定的重複書寫作業少寫一遍，例如三遍改成兩遍。"
+    },
+    {
+      "id": "nap-full",
+      "name": "整段午休自主卡",
+      "category": "時間自主",
+      "minLevel": 7,
+      "price": 650,
+      "stock": 2,
+      "monthlyStock": 2,
+      "monthlyLimit": 1,
+      "active": true,
+      "application": {
+        "mode": "same_day_morning",
+        "label": "當天早上申請",
+        "when": "在使用當天的晨光時間提出，先確認名額。"
+      },
+      "description": "當天整段午休可在教室做安靜的個人活動。",
+      "usageGroup": "nap"
+    },
+    {
+      "id": "skip-penalty-writing",
+      "name": "免罰寫卡",
+      "category": "作業與班級處理",
+      "minLevel": 8,
+      "price": 630,
+      "stock": 3,
+      "monthlyStock": 3,
+      "monthlyLimit": 1,
+      "active": true,
+      "application": {
+        "mode": "on_site",
+        "label": "當場出示",
+        "when": "知道罰寫內容後、開始寫之前出示。"
+      },
+      "description": "免除一次指定罰寫。應補交、訂正或補救的事項依原約定完成。"
+    },
+    {
+      "id": "skip-one-assignment",
+      "name": "免寫一項作業卡",
+      "category": "作業與班級處理",
+      "minLevel": 9,
+      "price": 1000,
+      "stock": 2,
+      "monthlyStock": 2,
+      "monthlyLimit": 1,
+      "active": true,
+      "application": {
+        "mode": "after_assignment_before_dismissal",
+        "label": "作業公布後、當天放學前提出",
+        "when": "作業公布後至當天放學前出示，確認適用的作業。"
+      },
+      "description": "從老師當天開放用卡的導師作業中免寫一整項，由老師在原作業表標記「免交」。"
+    },
+    {
+      "id": "skip-class-consequence",
+      "name": "免處罰卡",
+      "category": "作業與班級處理",
+      "minLevel": 10,
+      "price": 1500,
+      "stock": 1,
+      "monthlyStock": 1,
+      "monthlyLimit": 1,
+      "active": true,
+      "application": {
+        "mode": "on_site",
+        "label": "當場出示",
+        "when": "知道處理方式後、執行前出示。"
+      },
+      "description": "免除一次老師事先列為可用卡的班級處罰。歸還、道歉或修復等事項依原約定完成。"
+    }
+  ]
+}

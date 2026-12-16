@@ -42,6 +42,7 @@
     <section class="panel">
       <h2 id="student-title">銀行存簿</h2>
       <div class="balance" id="bank-balance"><span>銀行可用餘額</span><strong id="balance"></strong></div>
+      <button class="primary" id="open-market" type="button" hidden>森林市集</button>
       <section class="exchange" aria-labelledby="exchange-title">
         <div class="section-head">
           <h2 id="exchange-title">金銀幣兌換</h2>
@@ -70,6 +71,7 @@
       <div id="exchange-history"></div>
     </section>
   </section>
+  <section class="panel" id="market-workspace" aria-labelledby="market-title" hidden></section>
   <section id="student-wallet-view" aria-label="訂正存簿錢幣查詢" hidden></section>
 </main>
 </div>
@@ -78,6 +80,7 @@
     <p><strong>完整師生版</strong><span>示範資料</span></p>
     <div class="controls">
       <a id="showcase-wallet-entry" href="?view=coins" hidden>學生登入・查詢正式錢幣</a>
+      <a id="showcase-market-entry" href="?view=market" hidden>森林市集</a>
       <a id="showcase-teacher-entry" href="./teacher/" hidden>正式教師登入・PIN 管理</a>
     </div>
   </div>

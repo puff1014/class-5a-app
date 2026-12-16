@@ -79,3 +79,10 @@ dialog::backdrop{background:#16352985}
 
 
 #signin{max-width:520px;margin:3vh auto} #signin p{margin:12px 0 6px} #seats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin-bottom:15px} #seats button{padding:4px;white-space:nowrap}
+.market-catalog{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px}
+.market-item{display:grid;gap:5px;align-content:start;padding:12px;border:1px solid #a9c5b6;border-radius:10px;background:#f2f8f4}
+.market-item :is(h4,p){margin:0}
+.market-item details{margin-block:4px}
+.market-history{padding-inline-start:1.7em}
+#market-workspace dialog{width:min(480px,calc(100% - 36px));border:1px solid #97b6a6;border-radius:12px;padding:22px;color:#194e3b}
+#market-workspace dialog::backdrop{background:#193f3566}

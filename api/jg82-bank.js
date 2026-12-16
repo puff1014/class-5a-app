@@ -1,7 +1,15 @@
 import { BankError, bankOverview, convertWalletCoins, initializeAccount, manageWallet, readWalletCounts } from '../lib/jg82-bank.js';
 import { Jg82IdentityError } from '../lib/jg82-identity.mjs';
+import { auditJg82Market, changeJg82Card, decideMarketDeposit, importJg82Market, jg82MarketIsOpen, jg82MarketOverview, jg82MarketQueue, marketDeposits, purchaseJg82Reward, reconcileJg82MarketApproval, requestMarketDeposit } from '../lib/jg82-market.js';
 import { redeemCoins } from '../lib/jg82-redeem.js';
-import { getJg82Actor, getJg82Server, readJg82Request, readSessionToken, setSessionCookie, walletViewPurpose } from '../lib/jg82-server.js';
+import { getJg82Actor, getJg82Server, marketPurpose, readJg82Request, readSessionToken, setSessionCookie, walletViewPurpose } from '../lib/jg82-server.js';
+
+const teacherMarketActions = new Set([
+  'market-audit','market-import','market-teacher-card','market-teacher-queue','market-deposit-queue','market-deposit-review',
+]);
+const studentMarketActions = new Set([
+  'market-overview','market-purchase','market-student-card','market-deposits','market-deposit-request',
+]);
 
 const serverErrors = {
   'insufficient-coins':409,
@@ -19,6 +27,31 @@ export default async function handler(req,res) {
     if (!service) return res.status(503).json({error:'service-unavailable'});
     const {db,identity} = service;
     const {action} = input;
+    if (action==='market-status') {
+      const open = await reconcileJg82MarketApproval(db);
+      return res.status(200).json({open});
+    }
+    if (action === 'market-login' || action === 'login') {
+      const market = action==='market-login';
+      if (market ? !await jg82MarketIsOpen(db) : !service.walletReady) {
+        return res.status(503).json({error:market?'market-not-open':'service-unavailable'});
+      }
+      const purpose = market ? marketPurpose : 'bank';
+      const session = await identity.login(input,purpose);
+      try {
+        await initializeAccount(db,session.studentId);
+        await identity.revokeSession(readSessionToken(req,purpose),purpose);
+      } catch (error) {
+        await identity.revokeSession(session.token,purpose);
+        throw error;
+      }
+      setSessionCookie(res,session.token,Math.max(0,Math.floor((session.expiresAt-Date.now())/1000)),purpose);
+      return res.status(200).json({studentId:session.studentId,seat:session.seat});
+    }
+    if (action === 'market-session') {
+      const session = await identity.resolveSession(readSessionToken(req,marketPurpose),marketPurpose);
+      return res.status(200).json({studentId:session?.studentId??null,seat:session?.seat??null});
+    }
     if (action === 'wallet-login') {
       const session = await identity.login(input,walletViewPurpose);
       try {
@@ -45,23 +78,39 @@ export default async function handler(req,res) {
       const wallet = await readWalletCounts(db,session.studentId);
       return res.status(200).json({seat:session.seat,studentName:session.studentName,wallet});
     }
-    if (action === 'logout') {
-      await identity.revokeSession(readSessionToken(req));
-      setSessionCookie(res,'',0);
+    if (action === 'logout' || action === 'market-logout') {
+      const purpose = action==='market-logout' ? marketPurpose : 'bank';
+      await identity.revokeSession(readSessionToken(req,purpose),purpose);
+      setSessionCookie(res,'',0,purpose);
       return res.status(200).json({ok:true});
     }
-    if (action === 'login') {
-      if (!service.walletReady) return res.status(503).json({error:'service-unavailable'});
-      const session = await identity.login(input);
-      try {
-        await initializeAccount(db,session.studentId);
-        await identity.revokeSession(readSessionToken(req));
-      } catch (error) {
-        await identity.revokeSession(session.token);
-        throw error;
+    if (studentMarketActions.has(action) || teacherMarketActions.has(action)) {
+      const actor = await getJg82Actor(req,service,marketPurpose) ?? await getJg82Actor(req,service);
+      if (!actor) return res.status(401).json({error:'pin-required'});
+      if (teacherMarketActions.has(action)) {
+        if (actor.role !== 'teacher') return res.status(403).json({error:'teacher-required'});
+        const operations = {
+          'market-audit':()=>auditJg82Market(db),
+          'market-import':()=>importJg82Market(db,input),
+          'market-teacher-card':()=>changeJg82Card(db,actor,input),
+          'market-teacher-queue':async()=>({cards:await jg82MarketQueue(db)}),
+          'market-deposit-queue':async()=>({requests:await marketDeposits(db)}),
+          'market-deposit-review':()=>decideMarketDeposit(db,input),
+        };
+        const result = await operations[action]();
+        return res.status(200).json(result);
       }
-      setSessionCookie(res,session.token,Math.max(0,Math.floor((session.expiresAt-Date.now())/1000)));
-      return res.status(200).json({studentId:session.studentId,seat:session.seat});
+      if (actor.role !== 'student') return res.status(403).json({error:'student-required'});
+      if (input.studentId != null && input.studentId !== actor.studentId) return res.status(403).json({error:'wrong-seat'});
+      const operations = {
+        'market-overview':()=>jg82MarketOverview(db,actor.studentId),
+        'market-purchase':()=>purchaseJg82Reward(db,actor.studentId,input),
+        'market-student-card':()=>changeJg82Card(db,actor,input),
+        'market-deposits':async()=>({requests:await marketDeposits(db,actor.studentId)}),
+        'market-deposit-request':()=>requestMarketDeposit(db,actor.studentId,input),
+      };
+      const result = await operations[action]();
+      return res.status(200).json(result);
     }
     const actor = await getJg82Actor(req,service);
     if (action === 'session') {

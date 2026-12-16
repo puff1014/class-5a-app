@@ -3,8 +3,10 @@ import { JG82_INITIAL_PIN } from '../lib/jg82-pin-policy.js';
 
 const byId = id => document.getElementById(id);
 const teacherSetupEnabled = import.meta.env.VITE_JG82_BANK_SETUP === '1';
-const walletView = teacherSetupEnabled && new URLSearchParams(location.search).get('view') === 'coins';
-byId('teacher-entry').hidden = !teacherSetupEnabled || walletView;
+const requestedView = new URLSearchParams(location.search).get('view');
+const walletView = teacherSetupEnabled && requestedView === 'coins';
+const marketOnly = requestedView === 'market';
+byId('teacher-entry').hidden = !teacherSetupEnabled || walletView || marketOnly;
 const login = byId('login');
 byId('initial-pin-note').textContent = walletView
   ? '尚未改 PIN 可用初始碼 '+JG82_INITIAL_PIN+' 查詢。老師改好後，請使用自己的 PIN。'
@@ -16,6 +18,12 @@ if (walletView) {
   byId('signin-title').textContent = '訂正存簿錢幣查詢';
   login.querySelector('[type=submit]').textContent = '登入查詢';
 }
+if (marketOnly) {
+  document.title = '森林市集｜JG82 六甲';
+  byId('wallet-return').hidden = false;
+  byId('signin-title').textContent = '森林市集・學生登入';
+  login.querySelector('[type=submit]').textContent = '登入森林市集';
+}
 const money = amount => new Intl.NumberFormat('zh-TW').format(amount)+' 元';
 const date = new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
 let selectedSeat = null;
@@ -24,6 +32,10 @@ let overview = null;
 let busy = false;
 let attempt = null;
 let studentWalletView = null;
+let marketView = null;
+const marketEnabled = import.meta.env.VITE_JG82_MARKET_ENABLED === '1';
+const marketHost = byId('market-workspace');
+byId('open-market').hidden = !marketEnabled;
 
 function notice(id,text) {
   const node = byId(id);
@@ -44,9 +56,13 @@ function preview() {
 
 function render() {
   const active = Boolean(session?.seat && overview);
-  byId('signin').hidden = !(walletView || jg82BankEnabled) || active || (walletView && busy && !selectedSeat);
-  byId('workspace').hidden = walletView || !active;
+  byId('signin').hidden = !(marketOnly || walletView || jg82BankEnabled) || active || (walletView && busy && !selectedSeat);
+  byId('workspace').hidden = walletView || marketOnly || !active;
   byId('logout').hidden = !active;
+  if (!active && marketView) {
+    marketView.clear();
+    marketView = null;
+  }
   login.querySelector('[type=submit]').disabled = !selectedSeat || busy;
   for (const button of byId('seats').children) {
     button.setAttribute('aria-pressed',String(button.value === selectedSeat));
@@ -55,6 +71,7 @@ function render() {
     studentWalletView?.render(active ? overview : null,busy);
     return;
   }
+  if (marketOnly) return;
   if (!active) return;
   byId('student-title').textContent = session.seat+' 號的存簿';
   for (const type of ['gold','silver','bronze']) byId(type).textContent = overview.wallet[type]+' 枚';
@@ -83,6 +100,12 @@ function render() {
 }
 
 async function refresh() {
+  if (marketOnly) {
+    if (!session?.seat) return;
+    await openMarket();
+    overview = {};
+    return;
+  }
   if (walletView) {
     const data = await jg82BankRequest('wallet-view');
     if (!studentWalletView) {
@@ -135,17 +158,32 @@ login.onsubmit = event => {
   event.preventDefault();
   if (!selectedSeat) return;
   void perform(async () => {
-    session = await jg82BankRequest(walletView ? 'wallet-login' : 'login',{seat:selectedSeat,pin:login.elements.pin.value});
+    const action = marketOnly ? 'market-login' : walletView ? 'wallet-login' : 'login';
+    session = await jg82BankRequest(action,{seat:selectedSeat,pin:login.elements.pin.value});
     login.reset();
     await refresh();
   });
 };
 byId('logout').onclick = () => perform(async () => {
-  await jg82BankRequest(walletView ? 'wallet-logout' : 'logout');
+  await jg82BankRequest(marketOnly ? 'market-logout' : walletView ? 'wallet-logout' : 'logout');
   selectedSeat = session = overview = attempt = null;
   exchange.reset();
 });
 byId('refresh').onclick = () => perform(refresh);
+async function openMarket() {
+  if ((!marketOnly && !marketEnabled) || !session?.seat) return;
+  if (!marketView) {
+    const {createMarketView} = await import('./market-view.js');
+    const heading = document.createElement('h2');
+    heading.id = 'market-title';
+    heading.textContent = '森林市集';
+    marketHost.append(heading);
+    marketView = createMarketView(marketHost,session.seat,marketOnly ? async()=>{} : ()=>perform(refresh));
+  }
+  await marketView.open();
+  marketHost.scrollIntoView({block:'start'});
+}
+byId('open-market').onclick = () => perform(openMarket);
 byId('all-coins').onclick = () => {
   if (!overview || busy) return;
   exchange.elements.gold.value = overview.wallet.gold;
@@ -173,7 +211,16 @@ exchange.onsubmit = event => {
   });
 };
 
-if (walletView) {
+if (marketOnly) {
+  void perform(async ()=>{
+    const status = await jg82BankRequest('market-status');
+    if (!status.open) notice('message','森林市集尚未開放。');
+    else {
+      session = await jg82BankRequest('market-session');
+      await refresh();
+    }
+  });
+} else if (walletView) {
   void perform(async () => {
     try {await refresh();} catch (error) {if (error.code !== 'pin-required') throw error;}
   });
@@ -184,6 +231,9 @@ if (walletView) {
   });
 } else {
   import('./showcase/showcase.js')
-    .then(({showBankShowcase}) => showBankShowcase(teacherSetupEnabled))
+    .then(({showBankShowcase}) => {
+      showBankShowcase(teacherSetupEnabled);
+      void jg82BankRequest('market-status').then(({open})=>{byId('showcase-market-entry').hidden=!open;}).catch(()=>{});
+    })
     .catch(() => notice('message','完整師生版載入失敗，請重新整理。'));
 }

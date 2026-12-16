@@ -45,6 +45,11 @@ export async function saveTeacherPin(student,pin) {
   await jg82BankRequest('set-pin',{seat,studentId,pin},auth.currentUser);
 }
 
+export function teacherMarketRequest(action,body = {}) {
+  if (!auth.currentUser) throw new Error('教師登入已失效，請重新登入。');
+  return jg82BankRequest(action,body,auth.currentUser);
+}
+
 export function logoutTeacher() {
   return signOut(auth);
 }

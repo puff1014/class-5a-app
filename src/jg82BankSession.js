@@ -14,6 +14,15 @@ const errors = {
   'pin-in-use':'這組 PIN 已由另一個座號使用。',
   'service-unavailable':'知識銀行服務暫未啟用。',
   'invalid-student-binding':'這個座號在正式名單中找不到相符的學生。',
+  'market-not-open':'森林市集尚未開放。',
+  'growth-unverified':'成長值尚未建立，請由老師確認。',
+  'market-sold-out':'這張卡本月已售完。',
+  'market-student-limit':'你已達這張卡的每月限購張數。',
+  'market-insufficient-balance':'銀行可用餘額不足。',
+  'market-level-locked':'你的成長等級尚未達到這張卡的開放等級。',
+  'market-price-changed':'這張卡的價格已更新，請重新確認。',
+  'market-card-status-changed':'這張卡的狀態已更新，請重新整理。',
+  'market-daily-limit':'今天的用卡名額已滿。',
 };
 
 export async function jg82BankRequest(action, payload = {}, user = null) {

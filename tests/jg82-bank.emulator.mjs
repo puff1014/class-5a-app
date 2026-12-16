@@ -147,6 +147,8 @@ test('JG82 PIN, student correction, teacher settlement, currency exchange and ru
     });
     assert.equal((await call('wallet-view',{studentId:'2'},headers)).status,403);
     assert.equal((await call('redeem',{studentId:'1'},headers)).status,401);
+    assert.equal((await call('market-overview',{},headers)).status,401);
+    assert.equal((await call('market-purchase',{},headers)).status,401);
     assert.equal((await call('toggle',{studentId:'1'},headers,'/api/jg82-correction')).status,401);
     assert.equal((await account.get()).exists,false);
     assert.deepEqual((await wallet('1').get()).data(),before.data());
@@ -198,6 +200,10 @@ test('JG82 PIN, student correction, teacher settlement, currency exchange and ru
   const studentHeaders = {Cookie:signedIn.cookie};
   assert.deepEqual(signedIn.data,{seat:'01',studentId:'1'});
   assert.equal((await call('pin-roster',{},studentHeaders)).status,403);
+  assert.equal((await call('market-audit',{},studentHeaders)).status,403);
+  assert.equal((await call('market-import',{},studentHeaders)).status,403);
+  assert.equal((await call('market-overview',{studentId:'2'},studentHeaders)).status,403);
+  assert.equal((await call('market-overview',{},teacherHeaders)).status,403);
   assert.equal((await call('set-pin',{seat:'01',studentId:'1',pin:'8365'},studentHeaders)).status,403);
   assert.equal((await call('overview',{studentId:'1'},studentHeaders)).data.wallet.gold,2);
   assert.equal((await call('convert',{studentId:'2',academicYear:'115',mode:'B2S',requestKey:randomUUID()},studentHeaders)).status,403);
