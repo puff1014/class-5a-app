@@ -173,9 +173,15 @@ const JgPuzzle = (() => {
       Math.ceil(ctx.measureText("座號／姓名").width)+24,
       ...studentNames.map(name=>Math.ceil(ctx.measureText(name).width)+seatWidth+18)
     );
-    const columns=labels.map(title=>Math.max(130,Math.ceil(ctx.measureText(title).width)+(teacher?68:48)));
-    const extra=Math.max(0,width-64-nameWidth-columns.reduce((sum,n)=>sum+n,0))/columns.length;
-    const widths=[nameWidth,...columns.map(n=>n+extra)],xs=[0];
+    const titleWidths=labels.map(title=>Math.ceil(ctx.measureText(title).width));
+    const headerPadding=teacher?68:48;
+    const minimumWidths=titleWidths.map(titleWidth=>Math.max(130,titleWidth+headerPadding));
+    const minimumBoardWidth=64+nameWidth+minimumWidths.reduce((sum,columnWidth)=>sum+columnWidth,0);
+    const remainingWidth=Math.max(0,width-minimumBoardWidth);
+    const weights=titleWidths.map(titleWidth=>titleWidth+48);
+    const totalWeight=weights.reduce((sum,weight)=>sum+weight,0);
+    const columns=minimumWidths.map((minimum,i)=>minimum+remainingWidth*(weights[i]/totalWeight));
+    const widths=[nameWidth,...columns],xs=[0];
     widths.forEach(n=>xs.push(xs.at(-1)+n));
     const W=xs.at(-1),R=rows+1,C=widths.length,B=R*H;
     function hs(r,c){return (r*7+c*3+r*c)%4<2?1:-1}function vs(r,c){return (r*3+c*7+r*c)%4<2?-1:1}function puzzlePath(r,c){let x=xs[c],X=xs[c+1],y=r*H,Y=y+H;return `M${x},${y}`+edge(x,y,X,y,r>1?hs(r,c):0)+edge(X,y,X,Y,c<C-1?vs(r,c+1):0)+edge(X,Y,x,Y,r<R-1?-hs(r+1,c):0)+edge(x,Y,x,y,c>1?-vs(r,c):0)+'Z'}

@@ -7,6 +7,7 @@ import { useJg82ExamCutoff } from './Jg82ExamSettings';
 import Jg82TeacherManagement from './Jg82TeacherManagement';
 import Jg82Ledger from './Jg82Ledger';
 import Jg82Toolbar from './Jg82Toolbar';
+import { Jg82BroadcastEditor, Jg82BroadcastNotice, legacyBroadcastSettings } from './Jg82Broadcast';
 import { jgFeedback, jgReportIcon, jgSmall } from './Jg82HistoryArt';
 import './jg82-puzzle.css';
 import { ensureJg82Session, clearJg82Session, jg82BankEnabled, jg82BankRequest } from './jg82BankSession';
@@ -1690,6 +1691,7 @@ const App = () => {
   const [dismissedBroadcastTime, setDismissedBroadcastTime] = useState(null);
   const [showBroadcastEditor, setShowBroadcastEditor] = useState(false);
   const [broadcastInput, setBroadcastInput] = useState("");
+  const [puzzleBroadcastDraft, setPuzzleBroadcastDraft] = useState("");
   const [bcBgColor, setBcBgColor] = useState("bg-white");
   const [bcTextColor, setBcTextColor] = useState("text-slate-800");
   const [bcFontSize, setBcFontSize] = useState(80);
@@ -3406,6 +3408,9 @@ const App = () => {
           const isBroadcastVisible = broadcastData?.active && currentBroadcastId && currentBroadcastId !== dismissedBroadcastTime;
           
           if (!isBroadcastVisible) return null;
+          if (!isJg83 && broadcastData.richMessage?.version === 1) {
+            return <Jg82BroadcastNotice broadcast={broadcastData} onDismiss={() => setDismissedBroadcastTime(currentBroadcastId)} />;
+          }
           
           const settings = broadcastData.settings || { bgColor: 'bg-amber-400', textColor: 'text-slate-900', fontSize: 80, biauKai: false, textAlign: 'text-center' };
           
@@ -3440,10 +3445,25 @@ const App = () => {
           );
       })()}
 
-        {showBroadcastEditor && authMode === 'ADMIN' && (
-          <div className={`fixed inset-0 bg-sky-900/90 backdrop-blur-md z-[100000] flex items-center justify-center p-4 animate-in fade-in print:hidden ${isPuzzleView ? 'jg82-broadcast-backdrop' : ''}`}>
-            <div className={`bg-white rounded-[3rem] shadow-2xl p-8 md:p-10 w-full max-w-5xl border-8 border-sky-200 flex flex-col max-h-[95vh] relative ${isPuzzleView ? 'jg82-broadcast-editor' : ''}`}
-                 role={isPuzzleView ? 'dialog' : undefined} aria-modal={isPuzzleView || undefined} aria-label={isPuzzleView ? '廣播' : undefined}>
+        {showBroadcastEditor && authMode === 'ADMIN' && isPuzzleView && (
+          <Jg82BroadcastEditor
+            draft={puzzleBroadcastDraft}
+            onDraft={setPuzzleBroadcastDraft}
+            onClose={() => setShowBroadcastEditor(false)}
+            onPublish={(message, richMessage) => setDoc(doc(db, "broadcasts", "current"), {
+              message,
+              richMessage,
+              settings: legacyBroadcastSettings(richMessage),
+              timestamp: serverTimestamp(),
+              active: true,
+            })}
+            onRecall={() => setDoc(doc(db, "broadcasts", "current"), { active: false }, { merge: true })}
+          />
+        )}
+
+        {showBroadcastEditor && authMode === 'ADMIN' && !isPuzzleView && (
+          <div className="fixed inset-0 bg-sky-900/90 backdrop-blur-md z-[100000] flex items-center justify-center p-4 animate-in fade-in print:hidden">
+            <div className="bg-white rounded-[3rem] shadow-2xl p-8 md:p-10 w-full max-w-5xl border-8 border-sky-200 flex flex-col max-h-[95vh] relative">
               
               <div className="flex flex-wrap items-center justify-between gap-4 mb-6 border-b-4 border-sky-100 pb-4 shrink-0">
                 <h2 className="text-4xl font-black text-sky-800 flex items-center gap-3">
@@ -3478,7 +3498,7 @@ const App = () => {
                     aria-label="關閉廣播"
                     className="p-2.5 text-slate-400 hover:text-red-500 bg-slate-100 hover:bg-red-50 rounded-full transition-colors"
                   >
-                    <X size={isPuzzleView ? 40 : 28} />
+                    <X size={28} />
                   </button>
                 </div>
               </div>
