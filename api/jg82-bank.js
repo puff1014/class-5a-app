@@ -1,7 +1,7 @@
-import { BankError, bankOverview, convertWalletCoins, initializeAccount, manageWallet } from '../lib/jg82-bank.js';
+import { BankError, bankOverview, convertWalletCoins, initializeAccount, manageWallet, readWalletCounts } from '../lib/jg82-bank.js';
 import { Jg82IdentityError } from '../lib/jg82-identity.mjs';
 import { redeemCoins } from '../lib/jg82-redeem.js';
-import { getJg82Actor, getJg82Server, readJg82Request, readSessionToken, setSessionCookie } from '../lib/jg82-server.js';
+import { getJg82Actor, getJg82Server, readJg82Request, readSessionToken, setSessionCookie, walletViewPurpose } from '../lib/jg82-server.js';
 
 const serverErrors = {
   'insufficient-coins':409,
@@ -19,6 +19,32 @@ export default async function handler(req,res) {
     if (!service) return res.status(503).json({error:'service-unavailable'});
     const {db,identity} = service;
     const {action} = input;
+    if (action === 'wallet-login') {
+      const session = await identity.login(input,walletViewPurpose);
+      try {
+        await identity.revokeSession(readSessionToken(req,walletViewPurpose),walletViewPurpose);
+      } catch (error) {
+        await identity.revokeSession(session.token,walletViewPurpose);
+        throw error;
+      }
+      const maxAge = Math.max(0,Math.floor((session.expiresAt-Date.now())/1000));
+      setSessionCookie(res,session.token,maxAge,walletViewPurpose);
+      return res.status(200).json({seat:session.seat});
+    }
+    if (action === 'wallet-logout') {
+      await identity.revokeSession(readSessionToken(req,walletViewPurpose),walletViewPurpose);
+      setSessionCookie(res,'',0,walletViewPurpose);
+      return res.status(200).json({ok:true});
+    }
+    if (action === 'wallet-view') {
+      const session = await identity.resolveSession(readSessionToken(req,walletViewPurpose),walletViewPurpose);
+      if (!session) return res.status(401).json({error:'pin-required'});
+      if (input.studentId != null && input.studentId !== session.studentId) {
+        return res.status(403).json({error:'wrong-seat'});
+      }
+      const wallet = await readWalletCounts(db,session.studentId);
+      return res.status(200).json({seat:session.seat,wallet});
+    }
     if (action === 'logout') {
       await identity.revokeSession(readSessionToken(req));
       setSessionCookie(res,'',0);

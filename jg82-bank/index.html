@@ -20,7 +20,8 @@
     <div><h1>知識銀行 <span>JG82 六甲</span></h1><p>學如富賈在博收，仰取俯拾無遺籌。 <cite>——蘇軾〈代書答梁先〉</cite></p></div>
   </div>
   <div class="controls">
-    <a id="teacher-entry" href="./teacher/" hidden>教師登入</a>
+    <a class="bank-link" id="wallet-return" href="./" hidden>返回知識銀行</a>
+    <a class="bank-link" id="teacher-entry" href="./teacher/" hidden>教師登入</a>
     <button type="button" id="logout" hidden>登出</button>
   </div>
 </header>
@@ -40,10 +41,13 @@
   <section class="panels" id="workspace" aria-label="學生存簿" hidden>
     <section class="panel">
       <h2 id="student-title">銀行存簿</h2>
-      <div class="balance"><span>銀行可用餘額</span><strong id="balance"></strong></div>
+      <div class="balance" id="bank-balance"><span>銀行可用餘額</span><strong id="balance"></strong></div>
       <section class="exchange" aria-labelledby="exchange-title">
-        <h2 id="exchange-title">金銀幣兌換</h2>
-        <p>金幣 1 枚換 100 元，銀幣 1 枚換 10 元。銅幣留在學習拼圖。</p>
+        <div class="section-head">
+          <h2 id="exchange-title">金銀幣兌換</h2>
+          <button id="wallet-refresh" type="button" hidden>更新幣數</button>
+        </div>
+        <p id="exchange-rates">金幣 1 枚換 100 元，銀幣 1 枚換 10 元。銅幣留在學習拼圖。</p>
         <dl class="wallet">
           <div><dt>金幣</dt><dd id="gold"></dd></div>
           <div><dt>銀幣</dt><dd id="silver"></dd></div>
@@ -62,7 +66,7 @@
         </form>
       </section>
     </section>
-    <section class="panel" aria-labelledby="history-title">
+    <section class="panel" id="bank-history-panel" aria-labelledby="history-title">
       <div class="section-head"><h2 id="history-title">兌換紀錄</h2><button id="refresh" type="button">更新</button></div>
       <div id="exchange-history"></div>
     </section>
@@ -72,7 +76,10 @@
 <div class="bank-showcase" id="bank-showcase" hidden>
   <div class="bank-showcase-toolbar">
     <p><strong>完整師生版</strong><span>示範資料</span></p>
-    <a id="showcase-teacher-entry" href="./teacher/" hidden>正式教師登入・PIN 管理</a>
+    <div class="controls">
+      <a id="showcase-wallet-entry" href="?view=coins" hidden>查詢正式錢幣</a>
+      <a id="showcase-teacher-entry" href="./teacher/" hidden>正式教師登入・PIN 管理</a>
+    </div>
   </div>
   <iframe id="bank-showcase-frame" title="知識銀行完整師生版示範"
     sandbox="allow-scripts allow-forms allow-downloads allow-modals" allowfullscreen></iframe>

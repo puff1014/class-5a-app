@@ -130,6 +130,34 @@ test('JG82 PIN, student correction, teacher settlement, currency exchange and ru
     {seat:'02',studentId:'2',name:'示範學生二',pinConfigured:false},
   ]});
   assert.equal((await call('set-pin',{seat:'02',studentId:'2',pin:'6153'},teacherHeaders)).status,200);
+  await t.test('wallet lookup can only read the signed-in seat and never changes balances',async()=>{
+    const account = db.doc('jg82_bank_accounts/115-1');
+    const before = await wallet('1').get();
+    assert.equal((await call('wallet-view')).status,401);
+    assert.equal((await call('wallet-login',{seat:'01',pin:'1234'})).status,403);
+    const lookup = await call('wallet-login',{seat:'01',pin:'5921'});
+    assert.equal(lookup.status,200);
+    assert.deepEqual(lookup.data,{seat:'01'});
+    assert.match(lookup.cookie,/^jg82-wallet-view-local=/);
+    const lookupHeaders = {Cookie:lookup.cookie};
+    assert.deepEqual((await call('wallet-view',{},lookupHeaders)).data,{
+      seat:'01',wallet:{gold:2,silver:8,bronze:145},
+    });
+    assert.equal((await call('wallet-view',{studentId:'2'},lookupHeaders)).status,403);
+    assert.deepEqual((await call('session',{},lookupHeaders)).data,{studentId:null,seat:null});
+    const sameTokenInBankCookie = {Cookie:lookup.cookie.replace('jg82-wallet-view-local=','jg82-bank-session-local=')};
+    assert.equal((await call('overview',{studentId:'1'},sameTokenInBankCookie)).status,401);
+    assert.equal((await call('convert',{studentId:'1'},sameTokenInBankCookie)).status,401);
+    assert.equal((await call('toggle',{studentId:'1'},sameTokenInBankCookie,'/api/jg82-correction')).status,401);
+    assert.equal((await account.get()).exists,false);
+    assert.deepEqual((await wallet('1').get()).data(),before.data());
+    assert.equal((await call('wallet-logout',{},lookupHeaders)).status,200);
+    assert.equal((await call('wallet-view',{},lookupHeaders)).status,401);
+    const previousPin = await call('wallet-login',{seat:'02',pin:'6153'});
+    assert.equal(previousPin.status,200);
+    assert.equal((await call('set-pin',{seat:'02',studentId:'2',pin:'8925'},teacherHeaders)).status,200);
+    assert.equal((await call('wallet-view',{},{Cookie:previousPin.cookie})).status,401);
+  });
   assert.equal((await call('login',{seat:'01',pin:'1234'})).status,403);
   assert.equal((await call('login',{seat:'02',pin:'5921'})).status,401);
   const signedIn = await call('login',{seat:'01',pin:'5921'});

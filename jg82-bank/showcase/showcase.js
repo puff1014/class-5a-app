@@ -20,6 +20,7 @@ export function showBankShowcase(teacherSetupEnabled) {
     '<head>',
     `<head><meta http-equiv="Content-Security-Policy" content="${demoPolicy}">`,
   );
+  document.getElementById('showcase-wallet-entry').hidden = !teacherSetupEnabled;
   document.getElementById('showcase-teacher-entry').hidden = !teacherSetupEnabled;
   document.getElementById('bank-account-view').hidden = true;
   document.getElementById('bank-showcase').hidden = false;
