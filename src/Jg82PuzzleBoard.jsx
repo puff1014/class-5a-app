@@ -33,17 +33,27 @@ const JgPuzzle = (() => {
       ? doc(db, "artifacts/class-5a-app/public/data/settings/jg82-puzzle-display")
       : null, [db, offline, ready]);
     const [preferences, setPreferences] = z.useState({});
+    const [displayStatus, setDisplayStatus] = z.useState("loading");
+    const [savingAppearance, setSavingAppearance] = z.useState(false);
+    const appearance = preferences.appearance === "puzzle" ? "puzzle" : "bears";
     const trialKey = modeKey + "-settings";
     z.useEffect(() => {
       if (ref) {
         return onSnapshot(ref, { includeMetadataChanges:true }, snapshot => {
-          if (!snapshot.metadata.hasPendingWrites) setPreferences(snapshot.data() ?? {});
-        }, () => notify("無法同步拼圖顯示設定，請檢查班級設定權限。"));
+          if (snapshot.metadata.hasPendingWrites) return;
+          if (snapshot.metadata.fromCache && !snapshot.exists()) return;
+          setPreferences(snapshot.data() ?? {});
+          setDisplayStatus(snapshot.metadata.fromCache ? "cached" : "ready");
+        }, () => {
+          setDisplayStatus("error");
+          notify("無法同步班級顯示設定，請確認連線後再試。");
+        });
       }
       if (!offline) return;
       function read() {
         try { setPreferences(JSON.parse(localStorage.getItem(trialKey)) ?? {}); }
         catch { setPreferences({}); }
+        setDisplayStatus("ready");
       }
       function sync(event) {
         if (event.key === trialKey || event.key === null) read();
@@ -65,6 +75,17 @@ const JgPuzzle = (() => {
       }
     }
     return {
+      appearance,
+      displayStatus,
+      savingAppearance,
+      async setAppearance(value) {
+        if (!teacher || displayStatus !== "ready" || savingAppearance || value === appearance) return;
+        if (value !== "bears" && value !== "puzzle") return;
+        setSavingAppearance(true);
+        try { await save({ appearance:value }); }
+        catch { notify("班級版面未儲存，請確認連線或教師權限後再試。"); }
+        finally { setSavingAppearance(false); }
+      },
       mono: preferences.mode === "mono",
       tags: Array.isArray(preferences.tags) ? preferences.tags : null,
       async setMono(value) {
@@ -319,10 +340,10 @@ const JgPuzzle = (() => {
           h("g",{pointerEvents:"none"},icons),h("g",null,targets)),
         h("div",{className:"jg-corner",style:panelStyle(0,0)},"座號／姓名"),headers,people));
   }
-  function AppearanceSwitch({appearance,select}) {
+  function AppearanceSwitch({appearance,select,disabled}) {
     return h("div",{className:"jg82-appearance-switch",role:"group","aria-label":"網站樣式"},
-      h("button",{type:"button","aria-pressed":appearance==="bears",onClick:()=>select("bears")},"雙熊版"),
-      h("button",{type:"button","aria-pressed":appearance==="puzzle",onClick:()=>select("puzzle")},"拼圖版"));
+      h("button",{type:"button",disabled,"aria-pressed":appearance==="bears",onClick:()=>select("bears")},"雙熊版"),
+      h("button",{type:"button",disabled,"aria-pressed":appearance==="puzzle",onClick:()=>select("puzzle")},"拼圖版"));
   }
   return {Board,Switch,useDisplaySettings,AppearanceSwitch};
 })();

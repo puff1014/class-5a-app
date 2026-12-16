@@ -1669,16 +1669,10 @@ const App = () => {
   const [authTimeout, setAuthTimeout] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authMode, setAuthMode] = useState('GUEST');
-  const [appearance, setAppearance] = useState(() => {
-    try { return !isJg83 && localStorage.getItem('jg82-appearance') === 'puzzle' ? 'puzzle' : 'bears'; }
-    catch { return 'bears'; }
-  });
-  const isPuzzleView = !isJg83 && appearance === 'puzzle';
-  const switchAppearance = (next) => {
-    if (isJg83 || next === appearance) return;
-    setAppearance(next);
-    try { localStorage.setItem('jg82-appearance', next); } catch { /* Device preference is optional. */ }
-  };
+  const puzzlePreferences = Jg82Puzzle.useDisplaySettings(
+    isJg83 ? null : db, !isJg83 && isOffline, isAuthReady, authMode === 'ADMIN', setAlertMessage
+  );
+  const isPuzzleView = !isJg83 && puzzlePreferences.appearance === 'puzzle';
   const [showLoginScreen, setShowLoginScreen] = useState(false);
   const [loginError, setLoginError] = useState('');
   const [loadingLogin, setLoadingLogin] = useState(false);
@@ -1703,9 +1697,6 @@ const App = () => {
   const [bcBiauKai, setBcBiauKai] = useState(false);
   
   const { students, loadingStudents } = useStudents(db, isOffline, !isJg83 || isAuthReady);
-  const puzzlePreferences = Jg82Puzzle.useDisplaySettings(
-    isPuzzleView ? db : null, !isJg83 && isOffline, isAuthReady, authMode === 'ADMIN', setAlertMessage
-  );
   const { bankData, updateBankBalance, setBankBalancedDirectly, setBankData, toggleClaimedSemester } = useStudentBank(db, isAuthReady, isOffline, students, selectedAcademicYear);
   const { settlements: dailySettlements, settlementsReady, settlementsError } = useDailySettlements(db, isAuthReady, isOffline);
   const { categories, loadingCategories, addCategory, deleteCategory, editCategory, moveCategory, getInitialSubmissionStatus } = useCategories(db, userId, isAuthReady, setAlertMessage, isOffline, students);
@@ -2911,11 +2902,13 @@ const App = () => {
     if (isJg83) document.title = `${currentYearConfig.className}訂正作業表`;
   }, [currentYearConfig.className]);
   
-  if (!error && isGlobalLoading && !isAuthReady && !isOffline) {
+  const waitingForClassLayout = !isJg83 && !isOffline && isAuthReady && db && !showLoginScreen
+    && puzzlePreferences.displayStatus === 'loading';
+  if (!error && (waitingForClassLayout || (isGlobalLoading && !isAuthReady && !isOffline))) {
     return ( 
       <div className="flex flex-col items-center justify-center min-h-screen bg-gray-50 p-6">
         <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600 mb-4"></div>
-        <p className="text-3xl text-gray-600 mb-6">正在連線至雲端資料庫...</p>
+        <p className="text-3xl text-gray-600 mb-6">{waitingForClassLayout ? '正在讀取班級版面…' : '正在連線至雲端資料庫...'}</p>
         {authTimeout && ( <div className="text-center animate-fade-in"> <p className="text-2xl text-amber-600 mb-4">連線似乎有點慢，或是無法連接到伺服器。</p> <button onClick={handleGoOffline} className="bg-gray-800 hover:bg-gray-900 text-white px-8 py-4 rounded-xl text-3xl font-bold shadow-lg transition transform hover:scale-105 flex items-center gap-3 mx-auto"> <WifiOff className="w-8 h-8" /> 強制進入 (離線/演示模式) </button> </div> )}
       </div> 
     );
@@ -3010,7 +3003,10 @@ const App = () => {
              </div>
            </div>
            <div className="jg82-puzzle-role">
-             <Jg82Puzzle.AppearanceSwitch appearance={appearance} select={switchAppearance} />
+             {authMode === 'ADMIN' && (
+                 <Jg82Puzzle.AppearanceSwitch appearance={puzzlePreferences.appearance} select={puzzlePreferences.setAppearance}
+                     disabled={puzzlePreferences.displayStatus !== 'ready' || puzzlePreferences.savingAppearance} />
+             )}
              <button type="button" title={authMode === 'ADMIN' ? '登出教師帳號' : '老師登入'} onClick={authMode === 'ADMIN' ? handleLogout : () => setShowLoginScreen(true)}>
                {authMode === 'ADMIN' ? '教師模式' : '學生模式'}
              </button>
@@ -3033,7 +3029,10 @@ const App = () => {
               <button onClick={() => { setLoginError(''); setLoadingLogin(false); setShowLoginScreen(true); }} className="absolute top-4 left-4 flex items-center gap-2 px-4 py-2 bg-blue-100 hover:bg-blue-200 rounded-lg text-blue-700 font-bold transition z-20" title="輸入老師帳號密碼"><Key className="w-5 h-5" />老師登入</button>
           ) : (
             <div className="jg82-mode-actions">
-             <Jg82Puzzle.AppearanceSwitch appearance={appearance} select={switchAppearance} />
+             {authMode === 'ADMIN' && (
+                 <Jg82Puzzle.AppearanceSwitch appearance={puzzlePreferences.appearance} select={puzzlePreferences.setAppearance}
+                     disabled={puzzlePreferences.displayStatus !== 'ready' || puzzlePreferences.savingAppearance} />
+             )}
               {authMode === 'ADMIN' ? (
               <button onClick={handleLogout} className="absolute top-4 left-4 flex items-center gap-2 px-4 py-2 bg-red-100 hover:bg-red-200 rounded-lg text-red-700 font-bold transition z-20" title="登出系統"><LogOut className="w-5 h-5" />登出 (老師)</button>
           ) : (
