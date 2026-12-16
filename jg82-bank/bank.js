@@ -58,7 +58,8 @@ function render() {
     button.setAttribute('aria-pressed',String(button.value === selectedSeat));
   }
   if (!active) return;
-  byId('student-title').textContent = session.seat+' 號的'+(walletView ? '錢幣' : '存簿');
+  const studentLabel = walletView && session.studentName ? session.studentName : session.seat+' 號';
+  byId('student-title').textContent = studentLabel+'的'+(walletView ? '錢幣' : '存簿');
   for (const type of ['gold','silver','bronze']) byId(type).textContent = overview.wallet[type]+' 枚';
   if (walletView) return;
   byId('balance').textContent = money(overview.balance);
@@ -88,7 +89,7 @@ function render() {
 async function refresh() {
   if (walletView) {
     overview = await jg82BankRequest('wallet-view');
-    session = {seat:overview.seat};
+    session = {seat:overview.seat,studentName:overview.studentName};
     return;
   }
   if (!session?.studentId) {overview = null; return;}

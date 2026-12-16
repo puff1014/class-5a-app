@@ -43,7 +43,7 @@ export default async function handler(req,res) {
         return res.status(403).json({error:'wrong-seat'});
       }
       const wallet = await readWalletCounts(db,session.studentId);
-      return res.status(200).json({seat:session.seat,wallet});
+      return res.status(200).json({seat:session.seat,studentName:session.studentName,wallet});
     }
     if (action === 'logout') {
       await identity.revokeSession(readSessionToken(req));

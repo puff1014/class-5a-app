@@ -43,6 +43,10 @@ test('JG82 PIN, student correction, teacher settlement, currency exchange and ru
     assert.deepEqual(await identity.resolveSession(initial.token,JG82_WALLET_VIEW_PURPOSE),{seat:'92',studentId:'92'});
     await identity.setStudentPin({seat:'91',studentId:'91',pin:'7401'});
     const {token} = await identity.login({seat:'91',pin:'7401'});
+    const namedLookup = await identity.login({seat:'91',pin:'7401'},JG82_WALLET_VIEW_PURPOSE);
+    assert.deepEqual(await identity.resolveSession(namedLookup.token,JG82_WALLET_VIEW_PURPOSE),{
+      seat:'91',studentId:'91',studentName:'測試學生甲',
+    });
     assert.deepEqual(await identity.resolveSession(token),{seat:'91',studentId:'91'});
     assert.equal((await identity.listStudentPins())[0].pinConfigured,true);
     const replacement = db.doc(root+'/students/91');
@@ -61,6 +65,7 @@ test('JG82 PIN, student correction, teacher settlement, currency exchange and ru
       await replacement.delete();
       await identity.revokeSession(token);
       await identity.revokeSession(initial.token,JG82_WALLET_VIEW_PURPOSE);
+      await identity.revokeSession(namedLookup.token,JG82_WALLET_VIEW_PURPOSE);
     }
   });
   await auth.createUser({uid:'demo-jg82-teacher',email:teacherEmail,password:teacherPassword});
@@ -166,8 +171,10 @@ test('JG82 PIN, student correction, teacher settlement, currency exchange and ru
     assert.match(lookup.cookie,/^jg82-wallet-view-local=/);
     const lookupHeaders = {Cookie:lookup.cookie};
     assert.deepEqual((await call('wallet-view',{},lookupHeaders)).data,{
-      seat:'01',wallet:{gold:2,silver:8,bronze:145},
+      seat:'01',studentName:'示範學生一',wallet:{gold:2,silver:8,bronze:145},
     });
+    await student('1').update({name:'更新姓名的示範學生'});
+    assert.equal((await call('wallet-view',{},lookupHeaders)).data.studentName,'更新姓名的示範學生');
     assert.equal((await call('wallet-view',{studentId:'2'},lookupHeaders)).status,403);
     assert.deepEqual((await call('session',{},lookupHeaders)).data,{studentId:null,seat:null});
     const sameTokenInBankCookie = {Cookie:lookup.cookie.replace('jg82-wallet-view-local=','jg82-bank-session-local=')};
