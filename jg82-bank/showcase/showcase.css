@@ -1,0 +1,55 @@
+.bank-showcase {
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.bank-showcase-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 4px clamp(12px, 2vw, 38px);
+  border-bottom: 1px solid #c9d9cf;
+  background: #f7fbf8;
+  font-size: .9rem;
+  color: #194f3d;
+}
+
+.bank-showcase-toolbar p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bank-showcase-toolbar span {
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: #f4e6c5;
+  color: #5d471d;
+  font-weight: 700;
+}
+
+.bank-showcase-toolbar a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding-inline: 10px;
+  border: 1px solid #a3b9ac;
+  border-radius: 7px;
+  color: inherit;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.bank-showcase-toolbar a:hover {text-decoration: underline}
+
+.bank-showcase iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+}

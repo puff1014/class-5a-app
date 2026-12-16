@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>知識銀行｜金銀幣兌換</title>
+  <title>知識銀行｜JG82 六甲</title>
   <link rel="stylesheet" href="./bank.css">
   <script type="module" src="./bank.js"></script>
 </head>
 <body>
+<div id="bank-account-view">
 <header class="bar">
   <div class="brand">
     <svg class="bank-mark" viewBox="0 0 24 24" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -67,5 +68,14 @@
     </section>
   </section>
 </main>
+</div>
+<div class="bank-showcase" id="bank-showcase" hidden>
+  <div class="bank-showcase-toolbar">
+    <p><strong>完整師生版</strong><span>示範資料</span></p>
+    <a id="showcase-teacher-entry" href="./teacher/" hidden>正式教師登入・PIN 管理</a>
+  </div>
+  <iframe id="bank-showcase-frame" title="知識銀行完整師生版示範"
+    sandbox="allow-scripts allow-forms allow-downloads allow-modals" allowfullscreen></iframe>
+</div>
 </body>
 </html>
