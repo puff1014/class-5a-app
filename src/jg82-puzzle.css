@@ -1,5 +1,16 @@
 @import url("https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@700;800&family=Noto+Serif+TC:wght@500&display=swap");
 
+@font-face{
+  font-family:"JG82 Header Round";
+  src:url("/fonts/jg82-header/round.woff") format("woff");
+  font-style:normal;font-weight:400;font-display:swap;
+}
+@font-face{
+  font-family:"JG82 Header Quote";
+  src:url("/fonts/jg82-header/quote.woff") format("woff");
+  font-style:normal;font-weight:400;font-display:swap;
+}
+
 .jg-puzzle-scroll{width:100%;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;font:800 1.875rem/1.2 "Microsoft JhengHei",sans-serif}
 .jg-puzzle-frame{position:relative;user-select:none;-webkit-user-select:none;isolation:isolate}
 .v16-app .jg-puzzle-frame .jg-board{display:block;width:100%;height:100%;max-width:none;overflow:hidden}
@@ -94,14 +105,15 @@
 }
 .jg82-puzzle-heading h1{
   display:flex;align-items:baseline;flex-wrap:wrap;gap:2px clamp(7px,.8vw,13px);
-  font-size:clamp(1.625rem,2.7vw,3.45rem);font-weight:800;line-height:1.17;
+  font-family:"JG82 Header Round","Noto Sans TC","Microsoft JhengHei",sans-serif;
+  font-size:clamp(1.625rem,2.7vw,3.45rem);font-weight:400;line-height:1.17;
 }
 .jg82-puzzle-heading h1 small{
   padding-inline-start:clamp(6px,.65vw,12px);border-inline-start:1px solid #a8b5c3;
-  font-size:clamp(1.12rem,2.1vw,2.67rem);font-weight:700;color:#40566c;white-space:nowrap;
+  font-size:clamp(1.12rem,2.1vw,2.67rem);color:#40566c;white-space:nowrap;
 }
 .jg82-puzzle-heading p{
-  margin-top:5px;font:500 clamp(19px,1.48vw,29px)/1.5 "Noto Serif TC","PMingLiU",serif;
+  margin-top:5px;font:400 clamp(19px,1.48vw,29px)/1.5 "JG82 Header Quote","Noto Serif TC","PMingLiU",serif;
 }
 .jg82-puzzle-heading p small{display:inline-block;margin-inline-start:3px;font-size:.78em;color:#526579;white-space:nowrap}
 @media(max-width:650px){
