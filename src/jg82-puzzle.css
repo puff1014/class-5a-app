@@ -100,34 +100,41 @@
 .jg82-brandmark{flex:none;display:grid;justify-items:center;gap:3px}
 .jg82-brandmark svg{width:clamp(38px,3.2vw,60px);height:auto}
 .jg82-brandmark time{font-size:.75rem;line-height:1.15;color:#536579;font-variant-numeric:tabular-nums}
-@keyframes jg82-piece-purple{0%,3%{opacity:0}9%,100%{opacity:1}}
-@keyframes jg82-piece-green{0%,10%{opacity:0}16%,100%{opacity:1}}
-@keyframes jg82-piece-gold{0%,17%{opacity:0}23%,100%{opacity:1}}
-@keyframes jg82-piece-pink{0%,24%{opacity:0}30%,100%{opacity:1}}
-@keyframes jg82-pieces-join{
-  0%,36%{transform:translate(var(--jg82-piece-x),var(--jg82-piece-y))}
-  48%,100%{transform:translate(0,0)}
+@keyframes jg82-piece-purple{
+  0%,2%{opacity:0;transform:translate(-7px,-6px)}
+  10%,100%{opacity:1;transform:translate(0,0)}
+}
+@keyframes jg82-piece-green{
+  0%,11%{opacity:0;transform:translate(7px,-6px)}
+  19%,100%{opacity:1;transform:translate(0,0)}
+}
+@keyframes jg82-piece-gold{
+  0%,20%{opacity:0;transform:translate(-7px,4px)}
+  28%,100%{opacity:1;transform:translate(0,0)}
+}
+@keyframes jg82-piece-pink{
+  0%,29%{opacity:0;transform:translate(7px,4px)}
+  37%,100%{opacity:1;transform:translate(0,0)}
 }
 @keyframes jg82-assembled-glow{
-  0%,48%,73%,100%{filter:drop-shadow(0 0 0 #a18be900)}
-  55%{filter:drop-shadow(0 0 8px #a18be9c9)}
+  0%,39%,56%,100%{transform:scale(1);filter:drop-shadow(0 0 0 #a18be900)}
+  47%{transform:scale(1.13);filter:drop-shadow(0 0 8px #a18be9c9)}
   0%,92%{opacity:1}
   100%{opacity:0}
 }
 @media(prefers-reduced-motion:no-preference){
   .jg82-brandmark > svg{
     --jg82-puzzle-cycle:6s;
-    overflow:visible;
+    overflow:visible;transform-origin:center;
     animation:jg82-assembled-glow var(--jg82-puzzle-cycle) ease-in-out infinite;
   }
   .jg82-brandmark > svg > path{
-    animation:var(--jg82-piece-reveal) var(--jg82-puzzle-cycle) ease-out infinite,
-              jg82-pieces-join var(--jg82-puzzle-cycle) ease-in-out infinite;
+    animation:var(--jg82-piece-animation) var(--jg82-puzzle-cycle) ease-out infinite;
   }
-  .jg82-brandmark > svg > path:nth-of-type(1){--jg82-piece-reveal:jg82-piece-purple;--jg82-piece-x:-6px;--jg82-piece-y:-5px}
-  .jg82-brandmark > svg > path:nth-of-type(2){--jg82-piece-reveal:jg82-piece-green;--jg82-piece-x:6px;--jg82-piece-y:-5px}
-  .jg82-brandmark > svg > path:nth-of-type(3){--jg82-piece-reveal:jg82-piece-gold;--jg82-piece-x:-6px;--jg82-piece-y:4px}
-  .jg82-brandmark > svg > path:nth-of-type(4){--jg82-piece-reveal:jg82-piece-pink;--jg82-piece-x:6px;--jg82-piece-y:4px}
+  .jg82-brandmark > svg > path:nth-of-type(1){--jg82-piece-animation:jg82-piece-purple}
+  .jg82-brandmark > svg > path:nth-of-type(2){--jg82-piece-animation:jg82-piece-green}
+  .jg82-brandmark > svg > path:nth-of-type(3){--jg82-piece-animation:jg82-piece-gold}
+  .jg82-brandmark > svg > path:nth-of-type(4){--jg82-piece-animation:jg82-piece-pink}
 }
 .jg82-puzzle-heading h1{
   display:flex;align-items:baseline;flex-wrap:wrap;gap:2px clamp(7px,.8vw,13px);
