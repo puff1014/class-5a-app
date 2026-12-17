@@ -3251,7 +3251,7 @@ const App = () => {
                            {isPuzzleView && authMode === 'ADMIN' && (
                                <Jg82Puzzle.Switch mono={puzzlePreferences.mono} select={puzzlePreferences.setMono} />
                            )}
-                           {isDaySettled && <span className="text-lg text-gray-600">已發布，請逐格調整</span>}
+                           {!isPuzzleView && isDaySettled && <span className="text-lg text-gray-600">已發布，請逐格調整</span>}
                        </div>
                    )}
                    {focusedStudentId && ( <button onClick={() => setFocusedStudentId(null)} className="px-5 py-3 text-3xl font-medium rounded-lg text-white bg-gray-600 hover:bg-gray-700 transition duration-150 shadow-md flex items-center"> <Eye className="h-8 w-8 mr-2" /> 顯示全部學生 </button> )}

@@ -104,19 +104,22 @@ function Controls({months, month, setMonth, dates, day, start, end, selectDay,
 
 function WorkActions({ teacher, busy, settled, hasAssignments, pendingCount, openBank, publish }) {
   const publishLabel = settled ? pendingCount ? `待補發（${pendingCount}人）` : '已發布' : '結算發布';
+  const adjustmentHint = settled ? '如需調整作業，請逐格修改。' : undefined;
   return (
     <div className="jg82-work-primary">
       <button className="jg82-tool-book" type="button" onClick={openBank} aria-label="訂正存簿" title="訂正存簿">
         <BookOpen aria-hidden="true" />
       </button>
       {teacher && (
-        <button className={`jg82-tool-publish ${settled && pendingCount ? 'jg82-tool-pending' : ''}`} type="button"
-                disabled={busy || !hasAssignments || (settled && !pendingCount)} onClick={publish}
-                aria-label={publishLabel} title={publishLabel}>
-          <ClipboardCheck aria-hidden="true" />
-          <Send className="jg82-send-mark" aria-hidden="true" />
-          {settled && pendingCount > 0 && <span className="jg82-publish-count" aria-hidden="true">{pendingCount}</span>}
-        </button>
+        <span title={adjustmentHint ? `${publishLabel}。${adjustmentHint}` : publishLabel}>
+          <button className={`jg82-tool-publish ${settled && pendingCount ? 'jg82-tool-pending' : ''}`} type="button"
+                  disabled={busy || !hasAssignments || (settled && !pendingCount)} onClick={publish}
+                  aria-label={publishLabel} aria-description={adjustmentHint}>
+            <ClipboardCheck aria-hidden="true" />
+            <Send className="jg82-send-mark" aria-hidden="true" />
+            {settled && pendingCount > 0 && <span className="jg82-publish-count" aria-hidden="true">{pendingCount}</span>}
+          </button>
+        </span>
       )}
     </div>
   );
