@@ -61,11 +61,16 @@
   --jg82-selected-border:#697585;
   background:#fff;border-color:#bcc4cf;
 }
-.jg82-appearance-switch button:last-child{background:#eee7fa}
+.jg82-appearance-switch button[data-layout="puzzle"]{background:#eee7fa}
+.jg82-appearance-switch button[data-layout="candy"]{background:#fff1f5}
 .jg82-appearance-switch svg{width:29px;height:29px}
 .jg82-appearance-switch button[aria-pressed="true"]{
   border-color:var(--jg82-selected-border,#7457bd);
   box-shadow:inset 0 0 0 1px var(--jg82-selected-border,#7457bd);
+}
+.jg82-appearance-switch button[data-layout="candy"][aria-pressed="true"]{
+  background:linear-gradient(135deg,#f8c8da,#fbe1db 44%,#b9e8cd);
+  border-color:transparent;box-shadow:none;
 }
 .jg82-appearance-switch button:focus-visible{outline:3px solid #6253a3;outline-offset:2px}
 .jg82-bears-header-tools,.jg82-mode-actions,.jg82-puzzle-controls{

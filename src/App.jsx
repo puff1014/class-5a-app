@@ -5,6 +5,7 @@ import { initializeApp } from 'firebase/app';
 import Jg82Puzzle from './Jg82PuzzleBoard';
 import { useJg82ExamCutoff } from './Jg82ExamSettings';
 import Jg82TeacherManagement from './Jg82TeacherManagement';
+import Jg82Candy from './Jg82Candy';
 import Jg82Ledger from './Jg82Ledger';
 import Jg82Toolbar from './Jg82Toolbar';
 import { Jg82BroadcastEditor, Jg82BroadcastNotice, legacyBroadcastSettings } from './Jg82Broadcast';
@@ -1675,6 +1676,8 @@ const App = () => {
     isJg83 ? null : db, !isJg83 && isOffline, isAuthReady, authMode === 'ADMIN', setAlertMessage
   );
   const isPuzzleView = !isJg83 && puzzlePreferences.appearance === 'puzzle';
+  const isCandyView = !isJg83 && puzzlePreferences.appearance === 'candy';
+  const usesJg82ClassTools = isPuzzleView || isCandyView;
   const [showLoginScreen, setShowLoginScreen] = useState(false);
   const [loginError, setLoginError] = useState('');
   const [loadingLogin, setLoadingLogin] = useState(false);
@@ -1686,7 +1689,7 @@ const App = () => {
   const [dashboardStudent, setDashboardStudent] = useState(null);
   const [syncData, setSyncData] = useState(null);
   const [assignmentDates, setAssignmentDates] = useState([]);
-  const manualAssignmentTags = isJg83 ? selectedAcademicYear === '115' : isPuzzleView;
+  const manualAssignmentTags = isJg83 ? selectedAcademicYear === '115' : usesJg82ClassTools;
   const hasDateMarkers = !isJg83 || manualAssignmentTags;
   const [broadcastData, setBroadcastData] = useState(null);
   const [dismissedBroadcastTime, setDismissedBroadcastTime] = useState(null);
@@ -1836,6 +1839,7 @@ const App = () => {
 
   const [selectedSemester, setSelectedSemester] = useState(initSemester);
   const [showExamSettings, setShowExamSettings] = useState(false);
+  const [candySettingsSection, setCandySettingsSection] = useState(null);
   const termStart = selectedSemester === 'S1' ? academicStart : `${endYear}-02-01`;
   const termEnd = selectedSemester === 'S1' ? `${endYear}-01-31` : academicEnd;
   const examSettings = useJg82ExamCutoff({
@@ -2050,15 +2054,26 @@ const App = () => {
   }, [allAssignmentsByDate, assignmentDates, hasDateMarkers, academicStart, academicEnd]);
   const displayedDates = useMemo(() => availableDates.filter(date =>
     date.slice(5, 7) === selectedMonth
-    && (!(isJg83 || isPuzzleView) || Number(date.slice(0, 4)) === (selectedMonth >= '08' ? startYear : endYear))
-  ), [availableDates, selectedMonth, startYear, endYear, isPuzzleView]);
+    && (!(isJg83 || usesJg82ClassTools) || Number(date.slice(0, 4)) === (selectedMonth >= '08' ? startYear : endYear))
+  ), [availableDates, selectedMonth, startYear, endYear, usesJg82ClassTools]);
+
+  const candyCompletedDates = useMemo(() => {
+    if (!isCandyView || authMode !== 'ADMIN' || !students.length) return new Set();
+    return new Set(displayedDates.filter(date => {
+      const assignments = allAssignmentsByDate[date];
+      return assignments?.length && assignments.every(assignment => students.every(({ id }) => {
+        const status = assignment.submissionStatus?.[id];
+        return status === true || status === 'late';
+      }));
+    }));
+  }, [isCandyView, authMode, students, displayedDates, allAssignmentsByDate]);
   
   useEffect(() => {
     const currentSelectedMonth = selectedDisplayDate.substring(5, 7);
     const displayYear = Number(selectedDisplayDate.slice(0, 4));
     const expectedYear = selectedMonth >= '08' ? startYear : endYear;
     const hasAvailableDate = displayedDates.includes(selectedDisplayDate);
-    if (currentSelectedMonth !== selectedMonth || ((isJg83 || isPuzzleView) && displayYear !== expectedYear)
+    if (currentSelectedMonth !== selectedMonth || ((isJg83 || usesJg82ClassTools) && displayYear !== expectedYear)
       || (isJg83 && displayedDates.length > 0 && !hasAvailableDate)) {
       if (displayedDates.length > 0) {
         const now = new Date();
@@ -2080,7 +2095,7 @@ const App = () => {
         if (year) setSelectedDisplayDate(`${year}-${selectedMonth.padStart(2, '0')}-01`);
       }
     }
-  }, [displayedDates, selectedMonth, semesters, selectedSemester, selectedDisplayDate, startYear, endYear, isPuzzleView]);
+  }, [displayedDates, selectedMonth, semesters, selectedSemester, selectedDisplayDate, startYear, endYear, usesJg82ClassTools]);
 
   const studentMissingStats = useMemo(() => {
     const stats = students.map(student => ({ 
@@ -2120,6 +2135,7 @@ const App = () => {
     const result = await syncFromVoyageLog(selectedDisplayDate);
     if (result) {
       setShowExamSettings(false);
+      setCandySettingsSection(null);
       setSyncData({ targetDate: selectedDisplayDate, ...result });
     } else {
       setAlertMessage('找不到前一天的日誌紀錄。');
@@ -2128,7 +2144,7 @@ const App = () => {
 
   const handleAddNewDate = useCallback(async (date = newAssignmentDate) => {
     if (!date || (manualAssignmentTags && authMode !== 'ADMIN' && !isOffline)) return;
-    if ((isJg83 || isPuzzleView) && (date < academicStart || date > academicEnd)) {
+    if ((isJg83 || usesJg82ClassTools) && (date < academicStart || date > academicEnd)) {
       setAlertMessage('請選擇目前學年度內的日期。');
       return;
     }
@@ -2149,7 +2165,7 @@ const App = () => {
       await executeCreateAssignments(date, categories.map(c => c.name));
       setAlertMessage(`找不到前日日誌，已自動套用預設科目模板。`);
     }
-  }, [newAssignmentDate, availableDates, syncFromVoyageLog, categories, executeCreateAssignments, academicStart, academicEnd, manualAssignmentTags, authMode, isOffline, createEmptyAssignmentDate, isPuzzleView]);
+  }, [newAssignmentDate, availableDates, syncFromVoyageLog, categories, executeCreateAssignments, academicStart, academicEnd, manualAssignmentTags, authMode, isOffline, createEmptyAssignmentDate, usesJg82ClassTools]);
 
   const handleAddNewAssignment = useCallback(async (category = null) => {
       if (!isJg83 && authMode !== 'ADMIN') return;
@@ -2257,6 +2273,14 @@ const App = () => {
   }, [assignmentsForSelectedDate, isOffline, db, selectedDisplayDate, authMode]);
 
   const isDaySettled = useMemo(() => dailySettlements[selectedDisplayDate]?.isSettled || false, [dailySettlements, selectedDisplayDate]);
+  const pendingSettlementCount = usesJg82ClassTools && isDaySettled && assignmentsForSelectedDate.length
+    ? students.filter(student =>
+      !dailySettlements[selectedDisplayDate]?.silverRewardClaimed?.[student.id]
+      && assignmentsForSelectedDate.every(assignment =>
+        assignment.submissionStatus?.[student.id] === true
+        || (assignment.submissionStatus?.[student.id] === 'late'
+          && assignment.lateCompletedDate?.[student.id] === selectedDisplayDate))).length
+    : 0;
   
   const handleBatchSettlement = useCallback(async () => {
     if (!selectedDisplayDate) return;
@@ -2759,7 +2783,7 @@ const App = () => {
           const next = {};
           for (const [date, assignments] of Object.entries(prev)) {
             const remaining = assignments.filter(assignment => !assignmentIds.includes(assignment.id));
-            const removedEntireDate = isPuzzleView && remaining.length !== assignments.length && !remaining.length;
+            const removedEntireDate = usesJg82ClassTools && remaining.length !== assignments.length && !remaining.length;
             if (remaining.length > 0 || (!removedEntireDate && !dateMarkers.includes(date))) next[date] = remaining;
           }
           return next;
@@ -2782,7 +2806,7 @@ const App = () => {
     } finally {
       setLoading(false);
     }
-  }, [db, userId, isOffline, authMode, isPuzzleView]);
+  }, [db, userId, isOffline, authMode, usesJg82ClassTools]);
 
   const handleDeleteStudentGlobalData = useCallback(async (studentId, studentName) => { if (authMode !== 'ADMIN' && !isOffline) { setAlertMessage("權限不足。"); return; } if (isOffline) { setAllAssignmentsByDate(prev => { const newMap = { ...prev }; Object.keys(newMap).forEach(date => { newMap[date] = newMap[date].map(a => { const newStatus = { ...a.submissionStatus }; delete newStatus[studentId]; return { ...a, submissionStatus: newStatus }; }); }); return newMap; }); setAlertMessage(`[離線] 成功刪除 ${studentName} 的所有訂正紀錄。`); return; } if (!db || !userId) return; if (!window.confirm(`【極度危險】確定要永久刪除學生 ${studentName} (${studentId}) 在所有日期上的所有訂正紀錄嗎？此操作不可逆轉！`)) { return; } setLoading(true); try { const path = getAssignmentCollectionPath(); const assignmentCollection = collection(db, path); const snapshot = await getDocs(assignmentCollection); const batch = writeBatch(db); let updateCount = 0; snapshot.docs.forEach(doc => { const docRef = doc.ref; const data = doc.data(); const submissionStatus = data.submissionStatus || {}; if (submissionStatus.hasOwnProperty(studentId)) { const newSubmissionStatus = { ...submissionStatus }; delete newSubmissionStatus[studentId]; batch.set(docRef, { submissionStatus: newSubmissionStatus }, { merge: true }); updateCount++; } }); await batch.commit(); setAlertMessage(`成功刪除 ${studentName} 的所有訂正紀錄 (${updateCount} 筆作業文件受到影響)。`); } catch (e) { console.error("Error deleting student data:", e); setAlertMessage("刪除學生數據失敗，請檢查權限或連線。"); } finally { setLoading(false); } }, [db, userId, setAlertMessage, isOffline, authMode]);
   const showConfirmation = useCallback((type, dates, label) => {
@@ -2790,6 +2814,7 @@ const App = () => {
       setAlertMessage('權限不足。');
       return;
     }
+    if (isCandyView) dates = dates.filter(date => !dailySettlements[date]?.isSettled);
     const assignmentIds = dates.flatMap(date => (allAssignmentsByDate[date] || []).map(item => item.id).filter(Boolean));
     const dateMarkers = hasDateMarkers ? dates.filter(date => assignmentDates.includes(date)) : [];
     if (assignmentIds.length === 0 && dateMarkers.length === 0) {
@@ -2810,7 +2835,7 @@ const App = () => {
       action: type,
       data: { assignmentIds, dateMarkers, label },
     });
-  }, [authMode, isOffline, allAssignmentsByDate, assignmentDates, hasDateMarkers]);
+  }, [authMode, isOffline, allAssignmentsByDate, assignmentDates, hasDateMarkers, isCandyView, dailySettlements]);
 
   const handleDeleteDateAssignments = () => showConfirmation('DAILY', [selectedDisplayDate], selectedDisplayDate);
 
@@ -2936,7 +2961,7 @@ const App = () => {
                         {settlementsError ? '無法讀取結算狀態，請重新整理。' : '正在同步結算狀態…'}
                     </span>
                 )}
-                {dailySettlements[selectedDisplayDate]?.isSettled && <span className="px-3 py-1 bg-indigo-100 text-indigo-700 text-lg rounded-full font-bold border border-indigo-200 flex items-center"><Lock className="w-4 h-4 mr-1"/>已發布</span>}
+                {!isCandyView && dailySettlements[selectedDisplayDate]?.isSettled && <span className="px-3 py-1 bg-indigo-100 text-indigo-700 text-lg rounded-full font-bold border border-indigo-200 flex items-center"><Lock className="w-4 h-4 mr-1"/>已發布</span>}
                 {authMode === 'ADMIN' && (
                      <button onClick={() => handleEditCurrentDate(selectedDisplayDate)} className="p-2 bg-gray-200 hover:bg-gray-300 rounded-full text-gray-600 hover:text-gray-800 transition shadow-sm" title="修改此日期" disabled={isGlobalLoading}> <Edit className="w-6 h-6" /> </button>
                 )}
@@ -2947,23 +2972,39 @@ const App = () => {
 
   return (
    <DndProvider backend={HTML5Backend}>
-   <div className="min-h-screen flex flex-col bg-gray-100 overflow-x-hidden">
+   <div className={`min-h-screen flex flex-col overflow-x-hidden ${isCandyView ? 'jg82-candy-page' : 'bg-gray-100'}`}>
      {rewardState && ( <RewardOverlay type={rewardState.type} onClose={() => setRewardState(null)} /> )}
      
-     {isPuzzleView && authMode === 'ADMIN' && showExamSettings && (
+     {authMode === 'ADMIN' && ((isPuzzleView && showExamSettings) || (isCandyView && candySettingsSection !== null)) && (
        <Jg82TeacherManagement
-         close={() => setShowExamSettings(false)}
+         key={isCandyView ? 'candy' : 'puzzle'}
+         close={() => {
+           setShowExamSettings(false);
+           setCandySettingsSection(null);
+         }}
          report={<AllMissingAssignmentsModal students={students} allAssignmentsByDate={allAssignmentsByDate}
                                              selectedAcademicYear={selectedAcademicYear} embedded />}
          tags={puzzlePreferences.tags ?? categories.map(category => category.name)}
          onSaveTags={puzzlePreferences.saveTags} exportData={handleExportData}
          importData={handleImportData} sync={handleVoyageImport}
+         initialSection={isCandyView ? candySettingsSection : 0}
+         title={isCandyView ? '系統設定' : undefined}
+         dateManagement={isCandyView && <section className="jg82-candy-date-settings">
+           <h3>日期管理</h3>
+           <p>選定日期：{selectedDisplayDate || '尚未選擇'}。已發布日期不可刪除。</p>
+           <div>
+             <button type="button" disabled={isGlobalLoading || isDaySettled || !availableDates.includes(selectedDisplayDate)}
+                     onClick={handleDeleteDateAssignments}>刪除日期</button>
+             <button type="button" disabled={isGlobalLoading} onClick={handleDeleteMonthAssignments}>刪除月份</button>
+             <button type="button" disabled={isGlobalLoading} onClick={handleDeleteSemesterAssignments}>刪除學期</button>
+           </div>
+         </section>}
          examSettings={{ ...examSettings, start:termStart, end:termEnd }} />
      )}
 
-     {showBankModal && ( <StudentBankModal bankData={bankData} onClose={() => setShowBankModal(false)} onUpdateBalance={updateBankBalance} setBankBalancedDirectly={setBankBalancedDirectly} authMode={authMode} students={students} selectedSemester={selectedSemester} toggleClaimedSemester={toggleClaimedSemester} puzzleView={isPuzzleView} auth={auth} isOffline={isOffline} selectedAcademicYear={selectedAcademicYear} /> )}
+     {showBankModal && ( <StudentBankModal bankData={bankData} onClose={() => setShowBankModal(false)} onUpdateBalance={updateBankBalance} setBankBalancedDirectly={setBankBalancedDirectly} authMode={authMode} students={students} selectedSemester={selectedSemester} toggleClaimedSemester={toggleClaimedSemester} puzzleView={usesJg82ClassTools} auth={auth} isOffline={isOffline} selectedAcademicYear={selectedAcademicYear} /> )}
      {dashboardStudent && ( <StudentHistoryModal student={dashboardStudent} allAssignmentsByDate={allAssignmentsByDate} bankBalance={bankData[dashboardStudent.id]} semesterId={selectedSemester} puzzleView={isPuzzleView} onClose={() => setDashboardStudent(null)} /> )}
-     {confirmationModal && ( <ConfirmationModal title={confirmationModal.title} message={confirmationModal.message} onConfirm={executeDelete} onCancel={() => setConfirmationModal(null)} confirmTitle={confirmationModal.confirmTitle} confirmColor={confirmationModal.confirmColor} puzzleView={isPuzzleView} /> )}
+     {confirmationModal && ( <ConfirmationModal title={confirmationModal.title} message={confirmationModal.message} onConfirm={executeDelete} onCancel={() => setConfirmationModal(null)} confirmTitle={confirmationModal.confirmTitle} confirmColor={confirmationModal.confirmColor} puzzleView={usesJg82ClassTools} /> )}
      
      {missingStudent && missingStudent.missingCount > 0 && ( <MissingDetailsModal onJump={jumpToMissing} student={students.find(s => s.id === missingStudent.id)} missingStats={studentMissingStats} onClose={() => setMissingStudent(null)} handleDeleteStudentGlobalData={handleDeleteStudentGlobalData} auth={auth} db={db} userId={userId} allAssignmentsByDate={allAssignmentsByDate} setAlertMessage={setAlertMessage} isOffline={isOffline} authMode={authMode} updateBankBalance={updateBankBalance} setRewardState={setRewardState} puzzleView={isPuzzleView} /> )}
     {syncData && (
@@ -2992,7 +3033,7 @@ const App = () => {
         /> 
       )}
  
-     <div className={`bg-white shadow-xl w-full flex flex-col h-full print:hidden ${isPuzzleView ? 'v16-app jg82-live-puzzle' : ''}`}>
+     <div className={`shadow-xl w-full flex flex-col h-full print:hidden ${isCandyView ? '' : 'bg-white'} ${isPuzzleView ? 'v16-app jg82-live-puzzle' : ''}`}>
        {isPuzzleView ? (
          <header className="jg82-puzzle-header">
            <div className="jg82-puzzle-heading">
@@ -3029,6 +3070,21 @@ const App = () => {
              <Jg82Toolbar.Clock />
            </div>
          </header>
+       ) : isCandyView ? (
+         <Jg82Candy.Header teacher={authMode === 'ADMIN'} className={currentYearConfig.className}
+           appearance={puzzlePreferences.appearance} setAppearance={puzzlePreferences.setAppearance}
+           switchDisabled={puzzlePreferences.displayStatus !== 'ready' || puzzlePreferences.savingAppearance}
+           accountAction={authMode === 'ADMIN' ? handleLogout : () => {
+             setLoginError(''); setLoadingLogin(false); setShowLoginScreen(true);
+           }}
+           period={<>
+             <select aria-label="學年度" value={selectedAcademicYear} onChange={handleAcademicYearChange} disabled={isGlobalLoading}>
+               {Object.entries(ACADEMIC_YEARS).map(([year, config]) => <option key={year} value={year}>{config.label}</option>)}
+             </select>
+             <select aria-label="學期" value={selectedSemester} onChange={event => setSelectedSemester(event.target.value)} disabled={isGlobalLoading}>
+               {semesters.map(term => <option key={term.id} value={term.id}>{term.id === 'S1' ? '上學期' : '下學期'}</option>)}
+             </select>
+           </>} />
        ) : <header className="p-4 sm:p-6 text-center border-b border-gray-200 bg-white relative overflow-hidden shrink-0">
          {isOffline && ( <div className="absolute top-0 left-0 w-full bg-gray-800 text-white text-center py-2 text-xl font-bold tracking-wider z-10"> ⚠️ 目前為離線演示模式 (Guest Mode) </div> )}
           {isJg83 ? authMode === 'ADMIN' ? (
@@ -3060,9 +3116,9 @@ const App = () => {
          <p className={`text-xl text-gray-500 font-bold ${isJg83 ? `absolute right-4 z-30 transition-all ${authMode === 'ADMIN' ? 'top-20' : 'top-4'}` : ''}`}> 版本: {VERSION}</p>
        </header>}
        {rosterMissing && <p role="status" className="p-4 text-center text-2xl font-bold text-amber-800">83 屆學生名單尚未載入。請確認新班 Firebase 的名單與讀取權限。</p>}
-       {alertMessage && ( <CustomAlert message={alertMessage} onClose={() => setAlertMessage(null)} puzzleView={isPuzzleView} /> )}
+       {alertMessage && ( <CustomAlert message={alertMessage} onClose={() => setAlertMessage(null)} puzzleView={usesJg82ClassTools} /> )}
        
-       <div className="flex-1 overflow-x-hidden bg-gray-50 p-4 relative flex flex-col">
+       <div className={`flex-1 overflow-x-hidden relative flex flex-col ${isCandyView ? 'jg82-candy-main' : 'bg-gray-50 p-4'}`}>
            {isPuzzleView ? (
              <Jg82Toolbar.Controls
                months={filteredMonths} month={selectedMonth} setMonth={setSelectedMonth} dates={displayedDates}
@@ -3078,6 +3134,25 @@ const App = () => {
                addDate={() => handleAddNewDate(selectedDisplayDate)} deleteDate={handleDeleteDateAssignments}
                broadcast={() => setShowBroadcastEditor(true)} manage={() => setShowExamSettings(true)}
              />
+           ) : isCandyView ? (
+             <>
+               <Jg82Candy.Actions title={confirmationTitle} teacher={authMode === 'ADMIN'} busy={isGlobalLoading}
+                 hasAssignments={assignmentsForSelectedDate.length > 0} settled={isDaySettled} pendingCount={pendingSettlementCount}
+                 ready={!jg82BankEnabled || isOffline || settlementsReady}
+                 openBank={() => setShowBankModal(true)} publish={handleBatchSettlement}
+                 openBroadcast={() => setShowBroadcastEditor(true)} openSettings={setCandySettingsSection} />
+               <Jg82Candy.Dates months={filteredMonths} month={selectedMonth} setMonth={setSelectedMonth}
+                 dates={displayedDates} completedDates={candyCompletedDates} day={selectedDisplayDate}
+                 start={academicStart} end={academicEnd} teacher={authMode === 'ADMIN'} busy={isGlobalLoading}
+                 selectDay={setSelectedDisplayDate} addDate={handleAddNewDate} />
+               <Jg82Candy.Tags teacher={authMode === 'ADMIN'} tags={puzzlePreferences.tags ?? categories.map(category => category.name)}
+                 addTag={name => handleAddNewAssignment({name})} hasAssignment={name => Boolean(assignmentMap[name])}
+                 hasDate={availableDates.includes(selectedDisplayDate)} selectedDay={selectedDisplayDate}
+                 busy={isGlobalLoading} canSetAll={!isGlobalLoading && !isDaySettled && assignmentsForSelectedDate.length > 0 && students.length > 0}
+                 setAll={handleSetAllSubmissions} addAssignment={() => handleAddNewAssignment()}
+                 focused={Boolean(focusedStudentId)} clearFocus={() => setFocusedStudentId(null)}
+                 openTagSettings={() => setCandySettingsSection(1)} />
+             </>
            ) : <>
            <div className="flex items-center gap-4 mb-4 w-full flex-nowrap overflow-x-auto py-1">
           <div className="flex items-center gap-3 flex-nowrap shrink-0">
@@ -3216,7 +3291,7 @@ const App = () => {
                 )}
           </div>
           </>}
-            <div className={`flex flex-wrap justify-between items-center gap-4 mb-6 shrink-0 ${isPuzzleView ? 'jg82-work-heading' : ''}`}>
+            {!isCandyView && <div className={`flex flex-wrap justify-between items-center gap-4 mb-6 shrink-0 ${isPuzzleView ? 'jg82-work-heading' : ''}`}>
                 {isPuzzleView ? (
                     <div className="jg82-work-context">
                         {confirmationTitle}
@@ -3235,12 +3310,7 @@ const App = () => {
                        <Jg82Toolbar.WorkActions
                            teacher={authMode === 'ADMIN'} busy={isGlobalLoading} settled={isDaySettled}
                            hasAssignments={assignmentsForSelectedDate.length > 0}
-                           pendingCount={isDaySettled && assignmentsForSelectedDate.length ? students.filter(student =>
-                               !dailySettlements[selectedDisplayDate]?.silverRewardClaimed?.[student.id]
-                               && assignmentsForSelectedDate.every(assignment =>
-                                   assignment.submissionStatus[student.id] === true
-                                   || (assignment.submissionStatus[student.id] === 'late'
-                                       && assignment.lateCompletedDate?.[student.id] === selectedDisplayDate))).length : 0}
+                           pendingCount={pendingSettlementCount}
                            openBank={() => setShowBankModal(true)} publish={handleBatchSettlement}
                        />
                    )}
@@ -3265,7 +3335,7 @@ const App = () => {
                        <button onClick={() => handleAddNewAssignment()} className={`px-5 py-3 text-3xl font-medium rounded-lg text-white transition duration-150 shadow-md flex items-center ${isGlobalLoading ? 'bg-blue-300 cursor-not-allowed' : 'bg-blue-400 hover:bg-blue-500'}`} disabled={isGlobalLoading || !selectedDisplayDate}><svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" /></svg>新增作業</button>
                    )}
                </div>
-            </div>
+            </div>}
  
             {isJg83 && manualAssignmentTags && (authMode === 'ADMIN' || isOffline) && availableDates.includes(selectedDisplayDate) && categories.length > 0 && (
                 <div className="flex flex-wrap items-center gap-3 mb-4" aria-label="作業標籤" role="group">
@@ -3291,7 +3361,7 @@ const App = () => {
                   header={{isGlobalLoading,handleDeleteAssignment,handleEditSave:handleEditAssignmentName,handleMoveAssignment,
                     setEditingAssignmentId,setEditingAssignmentName,editingAssignmentId,editingAssignmentName,authMode}} />
               </div>
-            ) : <div className={`w-full max-w-[100vw] relative border border-gray-300 rounded-lg shadow-xl overflow-auto h-[90vh] min-h-[500px] mb-8 bg-white`}>
+            ) : (!isCandyView || assignmentsForSelectedDate.length > 0) && <div className={isCandyView ? 'jg82-candy-table' : 'w-full max-w-[100vw] relative border border-gray-300 rounded-lg shadow-xl overflow-auto h-[90vh] min-h-[500px] mb-8 bg-white'}>
                 <div className="min-w-full">
                     {assignmentsForSelectedDate.length > 0 && selectedDisplayDate !== '' && (
                          <table className="divide-y divide-gray-300 min-w-full w-max">
@@ -3344,7 +3414,7 @@ const App = () => {
                 </div>
             </div>}
             
-            <div className={isPuzzleView ? 'jg82-home-panel jg82-home-overview' : 'mt-12 p-6 bg-gray-50 rounded-xl shadow-inner border border-gray-200 shrink-0'}>
+            <div className={isPuzzleView ? 'jg82-home-panel jg82-home-overview' : `mt-12 p-6 bg-gray-50 rounded-xl shadow-inner border border-gray-200 shrink-0 ${isCandyView ? 'jg82-candy-overview' : ''}`}>
                 <h2 className="text-4xl font-extrabold text-gray-800 mb-6 flex items-center">
                     {isPuzzleView ? <PuzzleSectionIcon section="overview" /> : <span className="text-5xl mr-3">⚠️</span>}
                     <span className="text-4xl">{isPuzzleView ? '訂正任務總覽' : '全班未訂正統計'}</span>
@@ -3468,7 +3538,7 @@ const App = () => {
           );
       })()}
 
-        {showBroadcastEditor && authMode === 'ADMIN' && isPuzzleView && (
+        {showBroadcastEditor && authMode === 'ADMIN' && usesJg82ClassTools && (
           <Jg82BroadcastEditor
             draft={puzzleBroadcastDraft}
             onDraft={setPuzzleBroadcastDraft}
@@ -3484,7 +3554,7 @@ const App = () => {
           />
         )}
 
-        {showBroadcastEditor && authMode === 'ADMIN' && !isPuzzleView && (
+        {showBroadcastEditor && authMode === 'ADMIN' && !usesJg82ClassTools && (
           <div className="fixed inset-0 bg-sky-900/90 backdrop-blur-md z-[100000] flex items-center justify-center p-4 animate-in fade-in print:hidden">
             <div className="bg-white rounded-[3rem] shadow-2xl p-8 md:p-10 w-full max-w-5xl border-8 border-sky-200 flex flex-col max-h-[95vh] relative">
               

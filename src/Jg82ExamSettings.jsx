@@ -79,7 +79,7 @@ export function Jg82ExamSettings({ cutoff, status, save, start, end }) {
     setFeedback('');
     try {
       await save(date);
-      setFeedback('已儲存。雙熊版和拼圖版使用同一個分界日。');
+      setFeedback('已儲存。三種介面使用同一個分界日。');
     } catch {
       setFeedback('儲存失敗，請確認連線或教師權限後再試。');
     } finally {

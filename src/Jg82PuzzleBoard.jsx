@@ -36,7 +36,8 @@ const JgPuzzle = (() => {
     const [preferences, setPreferences] = z.useState({});
     const [displayStatus, setDisplayStatus] = z.useState("loading");
     const [savingAppearance, setSavingAppearance] = z.useState(false);
-    const appearance = preferences.appearance === "puzzle" ? "puzzle" : "bears";
+    const appearance = preferences.appearance === "candy" || preferences.appearance === "puzzle"
+      ? preferences.appearance : "bears";
     const trialKey = modeKey + "-settings";
     z.useEffect(() => {
       if (ref) {
@@ -81,7 +82,7 @@ const JgPuzzle = (() => {
       savingAppearance,
       async setAppearance(value) {
         if (!teacher || displayStatus !== "ready" || savingAppearance || value === appearance) return;
-        if (value !== "bears" && value !== "puzzle") return;
+        if (value !== "bears" && value !== "puzzle" && value !== "candy") return;
         setSavingAppearance(true);
         try { await save({ appearance:value }); }
         catch { notify("班級版面未儲存，請確認連線或教師權限後再試。"); }
@@ -349,10 +350,12 @@ const JgPuzzle = (() => {
   }
   function AppearanceSwitch({appearance,select,disabled}) {
     return h("div",{className:"jg82-appearance-switch",role:"group","aria-label":"網站樣式"},
-      h("button",{type:"button",disabled,title:"雙熊版","aria-label":"雙熊版","aria-pressed":appearance==="bears",onClick:()=>select("bears")},
+      h("button",{type:"button",disabled,"data-layout":"bears",title:"雙熊版","aria-label":"雙熊版","aria-pressed":appearance==="bears",onClick:()=>select("bears")},
         h("span",{"aria-hidden":true},"🐼🐻‍❄️")),
-      h("button",{type:"button",disabled,title:"拼圖版","aria-label":"拼圖版","aria-pressed":appearance==="puzzle",onClick:()=>select("puzzle")},
-        h(PuzzleMark)));
+      h("button",{type:"button",disabled,"data-layout":"puzzle",title:"拼圖版","aria-label":"拼圖版","aria-pressed":appearance==="puzzle",onClick:()=>select("puzzle")},
+        h(PuzzleMark)),
+      h("button",{type:"button",disabled,"data-layout":"candy",title:"糖果版","aria-label":"糖果版","aria-pressed":appearance==="candy",onClick:()=>select("candy")},
+        h("span",{"aria-hidden":true},"🍬")));
   }
   return {Board,Switch,useDisplaySettings,AppearanceSwitch};
 })();

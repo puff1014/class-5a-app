@@ -4,11 +4,14 @@ import { BookOpen, CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Clipbo
 const classroomDay = new Intl.DateTimeFormat('zh-TW', {
   timeZone:'Asia/Taipei', month:'long', day:'numeric', weekday:'long',
 });
+const classroomFullDay = new Intl.DateTimeFormat('zh-TW', {
+  timeZone:'Asia/Taipei', year:'numeric', month:'long', day:'numeric', weekday:'long',
+});
 const classroomTime = new Intl.DateTimeFormat('zh-TW', {
   timeZone:'Asia/Taipei', hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23',
 });
 
-function Clock() {
+function Clock({ fullDate = false }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 1000);
@@ -16,7 +19,7 @@ function Clock() {
   }, []);
   return (
     <div className="jg82-class-clock">
-      <span>{classroomDay.format(now)}</span>
+      <span>{(fullDate ? classroomFullDay : classroomDay).format(now)}</span>
       <time>{classroomTime.format(now)}</time>
     </div>
   );

@@ -64,19 +64,22 @@ function TagsEditor({ tags, save, close }) {
   );
 }
 
-export default function Jg82TeacherManagement({ close, report, tags, onSaveTags, exportData, importData, sync, examSettings }) {
-  const [section, setSection] = useState(0);
+export default function Jg82TeacherManagement({
+  close, report, tags, onSaveTags, exportData, importData, sync, examSettings,
+  initialSection = 0, title = '教師管理', dateManagement,
+}) {
+  const [section, setSection] = useState(initialSection);
   return (
     <div className="jg82-dialog-backdrop">
       <section className="jg82-exam-dialog" role="dialog" aria-modal="true" data-report={section === 0}
                aria-labelledby="jg82-management-title" onKeyDown={event => { if (event.key === 'Escape') close(); }}>
-        <header><h2 id="jg82-management-title">教師管理</h2><button type="button" onClick={close} autoFocus>關閉</button></header>
-        <nav className="jg82-management-tabs" aria-label="教師管理功能">
+        <header><h2 id="jg82-management-title">{title}</h2><button type="button" onClick={close} autoFocus>關閉</button></header>
+        <nav className="jg82-management-tabs" aria-label={`${title}功能`}>
           {tabs.map((label, index) => <button key={label} type="button" aria-pressed={section === index}
                                               onClick={() => setSection(index)}>{label}</button>)}
         </nav>
         <div className="jg82-management-body">
-          <div hidden={section !== 0}><h3>未完成作業總表</h3>{report}</div>
+          <div hidden={section !== 0}><h3>未完成作業總表</h3>{report}{dateManagement}</div>
           {section === 1 && <TagsEditor tags={tags} save={onSaveTags} close={close} />}
           {section === 2 && <><h3>匯出資料</h3><button type="button" className="jg82-management-primary" onClick={exportData}>下載資料 JSON</button></>}
           {section === 3 && <><h3>匯入資料</h3><label>選擇 JSON 檔案 <input type="file" accept="application/json,.json" onChange={importData} /></label></>}
