@@ -1389,12 +1389,14 @@ const MonthlyStudentStats = ({ monthlyStats, months, puzzleView }) => {
     const studentIds = useMemo(() => Object.keys(monthlyStats).sort((a, b) => parseInt(a, 10) - parseInt(b, 10)), [monthlyStats]); 
     if (studentIds.length === 0) return null; 
     const colWidth = 100 / (months.length + 1);
-    const Panel = puzzleView ? 'details' : 'div';
+    const Panel = isJg83 ? 'div' : 'details';
 
     return (
         <Panel className={puzzleView ? 'jg82-home-panel jg82-home-fold jg82-home-month' : 'mt-12 p-4 sm:p-6 bg-white rounded-xl shadow-xl border border-gray-200 max-w-full'}>
             {puzzleView ? (
                 <summary><PuzzleSectionIcon section="month" />每月繳交狀況</summary>
+            ) : !isJg83 ? (
+                <summary className="cursor-pointer text-3xl font-bold text-gray-800 open:mb-4">📊 每月繳交狀況統計</summary>
             ) : (
                 <h2 className="text-4xl font-extrabold text-gray-800 mb-6 flex items-center"><span className="text-5xl mr-3">📊</span><span className="text-4xl">每月繳交狀況統計</span></h2>
             )}
@@ -3493,7 +3495,7 @@ const App = () => {
                 </div>
             </div>
             <MissingColorExplanation puzzleView={isPuzzleView} />
-            <MonthlyStudentStats monthlyStats={monthlyStudentStats} months={filteredMonths} puzzleView={isPuzzleView} />
+            <MonthlyStudentStats key={puzzlePreferences.appearance} monthlyStats={monthlyStudentStats} months={filteredMonths} puzzleView={isPuzzleView} />
         </div>
         
       {(() => {

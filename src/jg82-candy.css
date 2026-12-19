@@ -65,12 +65,12 @@
 .jg82-candy-account {
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 44px;
+  width: var(--jg82-header-size);
+  height: var(--jg82-header-size);
   padding: 5px;
   border-color: #cbd2d8;
 }
-.jg82-candy-account svg { width: 32px; height: 32px; }
+.jg82-candy-account svg { width: 85%; height: 85%; }
 .jg82-candy-header .jg82-class-clock { display: contents; }
 .jg82-candy-header .jg82-class-clock span {
   grid-area: 2 / 2;
@@ -286,7 +286,7 @@
   .jg82-candy-table th > div > div > button { opacity: 0; pointer-events: none; }
   .jg82-candy-table th:is(:hover, :focus-within) > div > div > button { opacity: 1; pointer-events: auto; }
 }
-.jg82-candy-table td { height: 58px; padding: 4px 10px; background: var(--candy-paper); font-size: 25px; white-space: nowrap; }
+.jg82-candy-table td { height: 70px; padding: 4px 10px; background: var(--candy-paper); font-size: 25px; white-space: nowrap; }
 .jg82-candy-table tbody tr:nth-child(odd) td { background: #fff6f7; }
 .jg82-candy-table td:nth-child(-n+2) { color: #243244; font-size: 27px; font-weight: 700; }
 .jg82-candy-table td:nth-child(-n+2) > div { font-weight: inherit; }
