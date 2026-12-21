@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Jg82ExamSettings } from './Jg82ExamSettings';
 
-const tabs = ['未完成總表', '作業標籤', '匯出資料', '匯入資料', '打卡匯入', '段考統計', '作業截止時間'];
+const tabs = ['未完成總表', '作業標籤', '匯出資料', '匯入資料', '打卡匯入', '段考統計'];
 
 function TagsEditor({ tags, save, close }) {
   const [draft, setDraft] = useState(() => tags.map((name, id) => ({name, id})));
@@ -66,7 +66,7 @@ function TagsEditor({ tags, save, close }) {
 
 export default function Jg82TeacherManagement({
   close, report, tags, onSaveTags, exportData, importData, sync, examSettings,
-  deadline, initialSection = 0, title = '教師管理', dateManagement,
+  initialSection = 0, title = '教師管理', dateManagement,
 }) {
   const [section, setSection] = useState(initialSection);
   return (
@@ -75,7 +75,7 @@ export default function Jg82TeacherManagement({
                aria-labelledby="jg82-management-title" onKeyDown={event => { if (event.key === 'Escape') close(); }}>
         <header><h2 id="jg82-management-title">{title}</h2><button type="button" onClick={close} autoFocus>關閉</button></header>
         <nav className="jg82-management-tabs" aria-label={`${title}功能`}>
-          {tabs.slice(0, deadline ? 7 : 6).map((label, index) => <button key={label} type="button" aria-pressed={section === index}
+          {tabs.map((label, index) => <button key={label} type="button" aria-pressed={section === index}
                                               onClick={() => setSection(index)}>{label}</button>)}
         </nav>
         <div className="jg82-management-body">
@@ -84,7 +84,6 @@ export default function Jg82TeacherManagement({
           {section === 2 && <><h3>匯出資料</h3><button type="button" className="jg82-management-primary" onClick={exportData}>下載資料 JSON</button></>}
           {section === 3 && <><h3>匯入資料</h3><label>選擇 JSON 檔案 <input type="file" accept="application/json,.json" onChange={importData} /></label></>}
           {section === 4 && <><h3>從打卡系統匯入作業</h3><button type="button" className="jg82-management-primary" onClick={sync}>查詢可匯入作業</button></>}
-          {section === 6 && deadline}
           {section === 5 && <Jg82ExamSettings {...examSettings} />}
         </div>
       </section>

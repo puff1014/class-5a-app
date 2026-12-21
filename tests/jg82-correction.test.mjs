@@ -155,11 +155,9 @@ test('teacher settlement grants once and a legit correction revokes just its awa
     updateJg82Correction(db,request,teacher,fields),
   ]);
   assert.deepEqual(results.map(row=>row.status),[200,409]);
-  assert.equal(db.lookup(wallet).years['115'].silver,6);
-  assert.equal(db.lookup(wallet).years['115'].bronze,62);
+  assert.equal(db.lookup(wallet).years['115'].silver,7);
   await updateJg82Correction(db,toggle(true),student,fields);
   assert.equal(db.lookup(wallet).years['115'].silver,5);
-  assert.equal(db.lookup(wallet).years['115'].bronze,12);
   assert.equal(db.lookup(settlement).silverRewardClaimed['1'],undefined);
 });
 
@@ -207,135 +205,4 @@ test('a reversal with insufficient coins leaves assignment, claim, and wallet in
   assert.equal(db.lookup(task).submissionStatus['1'],true);
   assert.equal(db.lookup(wallet).years['115'].silver,1);
   assert.equal(db.lookup(settlement).silverRewardClaimed['1'],true);
-});
-
-const timedSettings = 'settings/jg82-homework-deadline';
-const timedDb = (settled = false) => fakeStore({
-  [timedSettings]:{starts:{1:date},time:'08:00',ids:['1']},
-  [task]:{assignmentDate:date,submissionStatus:{1:false,2:false}},
-  [settlement]:{isSettled:settled},
-  [wallet]:{years:{115:{gold:4,silver:2,bronze:5}}},
-  'students/1':{},'students/2':{},
-});
-const at = time => ({...fields, now:()=>new Date(date+'T'+time+'+08:00')});
-for (const settled of [true,false]) {
-  for (const actor of [teacher,student]) {
-    test('deadline '+actor.role+' settled='+settled+' includes full minute and excludes other seats', async ()=>{
-      const db = timedDb(settled);
-      const request = {...toggle(false),expectedSettled:settled};
-      const result = await updateJg82Correction(db,request,actor,at('08:00:59'));
-      assert.equal(result.nextStatus,true);
-      assert.equal(db.lookup(wallet).years[115].bronze,5);
-      const award = await updateJg82Correction(db,{action:'settle',date,issueRewards:true,expectedWinners:['1']},teacher,fields);
-      assert.deepEqual(award.awardedStudentIds,['1']);
-      const regular = await updateJg82Correction(db,{...toggle(false),studentId:'2'},other,at('07:59:00'));
-      assert.equal(regular.nextStatus,true);
-      assert.equal(db.lookup(task).deadlineMissed?.[2],undefined);
-    });
-    test('same-day completion after the target stays green for '+actor.role+' settled='+settled,async ()=>{
-      const db = timedDb(settled);
-      const submit = status => updateJg82Correction(db,{...toggle(status),expectedSettled:settled},actor,at('08:01:00'));
-      const responses = await Promise.all([submit(false),submit(false)]);
-      assert.deepEqual(responses.map(r=>r.status),[200,409]);
-      assert.equal(responses[0].nextStatus,true);
-      assert.equal(db.lookup(task).deadlineMissed[1],true);
-      assert.equal(db.lookup(wallet).years[115].bronze,5);
-      assert.equal((await submit(true)).nextStatus,false);
-      assert.equal(db.lookup(task).deadlineMissed[1],undefined);
-      await submit(false);
-      const settle = {action:'settle',date,issueRewards:true,expectedWinners:['1']};
-      assert.deepEqual((await updateJg82Correction(db,settle,teacher,fields)).awardedStudentIds,['1']);
-    });
-  }
-}
-
-test('teacher batch uses green and circled green today, and yellow after Taipei midnight', async ()=>{
-  for (const [now, expected, marked, bronze] of [
-    [at('07:59:59'),true,false,0],
-    [at('08:01:00'),true,true,0],
-    [fields,'late',false,20],
-  ]) {
-    const db = fakeStore({
-      [timedSettings]:{starts:{1:date},time:'08:00',ids:['1']},
-      [task]:{assignmentDate:date,submissionStatus:{1:false}},
-      'assignments/b':{assignmentDate:date,submissionStatus:{1:false}},
-      'students/1':{},
-    });
-    const input={action:'teacherBatch',studentId:'1',assignmentIds:['a','b']};
-    assert.equal((await updateJg82Correction(db,input,teacher,now)).grantedBronze,bronze);
-    assert.equal(db.lookup(task).submissionStatus[1],expected);
-    assert.equal(db.lookup(task).deadlineMissed?.[1] === true,marked);
-    assert.equal((await updateJg82Correction(db,input,teacher,now)).status,409);
-    assert.equal(db.lookup(wallet)?.years[115].bronze??0,bronze);
-  }
-});
-
-test('Taipei midnight changes the color for a new completion only', async ()=>{
-  const {completion} = await import('../lib/jg82-deadline.js');
-  const rule = {ids:['1'],starts:{1:date},time:'08:00'};
-  const nextDay = new Date('2026-12-15T00:00:00+08:00');
-  assert.equal(completion(rule,date,'1',nextDay),'late');
-  assert.equal(completion(rule,'2026-12-15','1',nextDay),true);
-  assert.equal(completion(rule,'2026-12-16','1',nextDay),false);
-  assert.equal(completion(rule,date,'1',new Date('2026-12-14T23:59:59+08:00')),'overTarget');
-  const db = timedDb();
-  await updateJg82Correction(db,{...toggle(false),expectedSettled:false},student,at('23:59:59'));
-  const tomorrow = {...fields,now:()=>nextDay};
-  const otherCompletes = await updateJg82Correction(db,{...toggle(false),studentId:'2',expectedSettled:false},other,tomorrow);
-  assert.equal(otherCompletes.nextStatus,'late');
-  assert.equal(db.lookup(task).submissionStatus[1],true);
-  assert.equal(db.lookup(task).deadlineMissed[1],true);
-});
-
-test('clearing deadline settings retains the recorded circled green', async ()=>{
-  const db = fakeStore({
-    [task]:{assignmentDate:date,submissionStatus:{1:true},deadlineMissed:{1:true}},
-    'students/1':{},
-  });
-  const settle = {action:'settle',date,issueRewards:true,expectedWinners:['1']};
-  assert.deepEqual((await updateJg82Correction(db,settle,teacher,fields)).awardedStudentIds,['1']);
-  assert.equal(db.lookup(task).deadlineMissed[1],true);
-});
-
-test('one circled green reduces only the daily bronze bonus; yellow or red prevents this reward', async () => {
-  const db = fakeStore({
-    [task]:{assignmentDate:date,submissionStatus:{1:true,2:true,3:true,4:true}},
-    'assignments/b':{assignmentDate:date,submissionStatus:{1:true,2:true,3:'late',4:false},deadlineMissed:{2:true}},
-    'students/1':{},'students/2':{},'students/3':{},'students/4':{},
-  });
-  const request = {action:'settle',date,issueRewards:true,expectedWinners:['1','2']};
-  const ordinary = {silver:1,bronze:50};
-  const circled = {silver:1,bronze:0};
-  assert.deepEqual(await updateJg82Correction(db,{...request,expectedRewards:{1:ordinary,2:ordinary}},teacher,fields),
-    {status:409,conflicts:['rewardAmounts']});
-  assert.deepEqual((await updateJg82Correction(db,{...request,expectedRewards:{1:ordinary,2:circled}},teacher,fields)).awardedRewards,
-    {1:ordinary,2:circled});
-  assert.equal(db.lookup('student_bank/2').years[115].silver,1);
-  assert.equal(db.lookup('student_bank/2').years[115].bronze,undefined);
-  assert.equal(db.lookup('student_bank/3'),undefined);
-  assert.equal(db.lookup('student_bank/4'),undefined);
-});
-
-test('old claims without recorded reward amounts still reverse the original two silver', async () => {
-  const db = fakeStore({
-    [task]:{assignmentDate:date,submissionStatus:{1:true}},
-    [settlement]:{isSettled:true,silverRewardClaimed:{1:true}},
-    [wallet]:{years:{115:{silver:3,bronze:60}}},
-  });
-  assert.equal((await updateJg82Correction(db,toggle(true),teacher,fields)).status,200);
-  assert.equal(db.lookup(wallet).years[115].silver,1);
-  assert.equal(db.lookup(wallet).years[115].bronze,60);
-});
-
-test('a reversal never partially withdraws an issued daily reward', async () => {
-  const db = fakeStore({
-    [task]:{assignmentDate:date,submissionStatus:{1:true}},
-    [settlement]:{isSettled:true,silverRewardClaimed:{1:true},homeworkRewards:{1:{silver:1,bronze:50}}},
-    [wallet]:{years:{115:{silver:1,bronze:49}}},
-  });
-  assert.deepEqual(await updateJg82Correction(db,toggle(true),teacher,fields),
-    {status:409,conflicts:['insufficientCoins']});
-  assert.equal(db.lookup(task).submissionStatus[1],true);
-  assert.equal(db.lookup(wallet).years[115].silver,1);
-  assert.equal(db.lookup(wallet).years[115].bronze,49);
 });

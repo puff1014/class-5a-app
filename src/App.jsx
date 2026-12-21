@@ -1,6 +1,3 @@
-import { dailyHomeworkReward, paidHomeworkReward } from '../lib/jg82-homework-reward';
-import DeadlineEditor, {useDeadline} from './Jg82Deadline';
-import {applies,completion,homeworkDate} from '../lib/jg82-deadline';
 import { jg82DefaultStudents } from '../lib/jg82-default-students.js';
 import { academicYears as ACADEMIC_YEARS, getAnnouncementsCollection, getInitialAcademicYear, isJg82Emulator, isJg83, jg82PreviewFirebaseConfig, isJg83Preview, isTeacher, jg83FirebaseConfig } from './siteConfig';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
@@ -1498,7 +1495,7 @@ const MissingDetailsModal = ({ onJump, student, missingStats, onClose, handleDel
                     action: 'teacherBatch', studentId: student.id, assignmentIds: selectedItemIds,
                 }, auth.currentUser);
                 if (grantedBronze) setRewardState({ type: 'BRONZE' });
-                setAlertMessage(`已完成 ${marked} 項作業，獲得 ${grantedBronze} 銅幣。`);
+                setAlertMessage(`成功將 ${marked} 項作業標記為「已補交」，獲得 ${grantedBronze} 銅幣。`);
                 setSelectedItemIds([]);
                 onClose();
             } catch (error) {
@@ -1712,16 +1709,6 @@ const App = () => {
   const { settlements: dailySettlements, settlementsReady, settlementsError } = useDailySettlements(db, isAuthReady, isOffline);
   const { categories, loadingCategories, addCategory, deleteCategory, editCategory, moveCategory, getInitialSubmissionStatus } = useCategories(db, userId, isAuthReady, setAlertMessage, isOffline, students);
 
-  const deadline = useDeadline(db, !isJg83 && isAuthReady && jg82BankEnabled, isOffline && !isJg83, authMode === 'ADMIN');
-  const rule = deadline.rule;
-  const deadlineAvailable = !isJg83 && (isOffline || jg82BankEnabled);
-  const waitingForDeadline = deadlineAvailable && !deadline.ready;
-  const initialFor = useCallback(date => {
-    if (!rule?.ids?.length) return getInitialSubmissionStatus;
-    return Object.fromEntries(Object.entries(getInitialSubmissionStatus).map(([id,status]) =>
-      [id, applies(rule,date,id) ? false : status]));
-  }, [rule,getInitialSubmissionStatus]);
-
   useEffect(() => {
     if (!hasDateMarkers || isOffline || !db || !isAuthReady) return;
     return onSnapshot(collection(db, getAssignmentDatesPath()), snapshot => {
@@ -1771,7 +1758,6 @@ const App = () => {
   }, [db, isOffline, selectedAcademicYear, manualAssignmentTags]);
 
   const executeCreateAssignments = useCallback(async (date, assignmentNames) => {
-    if (waitingForDeadline) return setAlertMessage("請等截止時間設定同步後再新增。");
     setLoading(true);
     const dObj = new Date(date);
     const mStr = String(dObj.getMonth() + 1).padStart(2, '0');
@@ -1782,7 +1768,7 @@ const App = () => {
       assignmentName: name,
       order: idx,
       assignmentDate: date,
-      submissionStatus: initialFor(date),
+      submissionStatus: getInitialSubmissionStatus, 
       makeupClaimed: {}, 
       createdAt: serverTimestamp()
     }));
@@ -1800,7 +1786,7 @@ const App = () => {
     }
     setSelectedDisplayDate(date);
     setLoading(false);
-  }, [db, isOffline, initialFor, waitingForDeadline]);
+  }, [db, isOffline, getInitialSubmissionStatus]);
 
   const createEmptyAssignmentDate = useCallback(async date => {
     if (authMode !== 'ADMIN' && !isOffline) return;
@@ -2036,7 +2022,6 @@ const App = () => {
             submissionStatus: data.submissionStatus || {}, 
             completedAt: data.completedAt || {}, 
             makeupClaimed: data.makeupClaimed || {}, 
-            deadlineMissed: data.deadlineMissed || {},
             lateCompletedDate: data.lateCompletedDate || {},
             createdAt: data.createdAt?.toDate().toISOString() 
           }); 
@@ -2058,7 +2043,7 @@ const App = () => {
   }, [isAuthReady, db, userId, loadingCategories, isOffline, selectedSemester, selectedAcademicYear]);
 
   const assignmentsForSelectedDate = useMemo(() => { const assignments = allAssignmentsByDate[selectedDisplayDate] || []; return assignments.sort((a, b) => a.order - b.order); }, [allAssignmentsByDate, selectedDisplayDate]);
-  const assignmentMap = useMemo(() => { return assignmentsForSelectedDate.reduce((acc, assignment) => { acc[assignment.assignmentName] = { id: assignment.id, submissionStatus: assignment.submissionStatus, makeupClaimed: assignment.makeupClaimed, lateCompletedDate: assignment.lateCompletedDate, deadlineMissed: assignment.deadlineMissed }; return acc; }, {}); }, [assignmentsForSelectedDate]);
+  const assignmentMap = useMemo(() => { return assignmentsForSelectedDate.reduce((acc, assignment) => { acc[assignment.assignmentName] = { id: assignment.id, submissionStatus: assignment.submissionStatus, makeupClaimed: assignment.makeupClaimed, lateCompletedDate: assignment.lateCompletedDate }; return acc; }, {}); }, [assignmentsForSelectedDate]);
   const filteredMonths = useMemo(() => { const currentSemesterData = semesters.find(s => s.id === selectedSemester); if (!currentSemesterData) return months; return months.filter(m => m.semester === selectedSemester); }, [months, selectedSemester, semesters]);
   useEffect(() => { if (filteredMonths.length > 0) { const currentMonthExists = filteredMonths.some(m => m.id === selectedMonth); if (!currentMonthExists) { setSelectedMonth(filteredMonths[0].id); } } }, [selectedSemester, filteredMonths, selectedMonth]);
   
@@ -2185,7 +2170,6 @@ const App = () => {
   }, [newAssignmentDate, availableDates, syncFromVoyageLog, categories, executeCreateAssignments, academicStart, academicEnd, manualAssignmentTags, authMode, isOffline, createEmptyAssignmentDate, usesJg82ClassTools]);
 
   const handleAddNewAssignment = useCallback(async (category = null) => {
-      if (waitingForDeadline) return setAlertMessage("請等截止時間設定同步後再新增。");
       if (!isJg83 && authMode !== 'ADMIN') return;
       if (!selectedDisplayDate) { alert("請先選擇或新增一個日期。"); return; }
       
@@ -2198,7 +2182,7 @@ const App = () => {
 
       if (isOffline) { 
           const newId = `offline-assign-${Date.now()}`; 
-          const newAssign = { id: newId, assignmentName: name, assignmentDate: selectedDisplayDate, order: newOrder, submissionStatus: initialFor(selectedDisplayDate), makeupClaimed: {}, createdAt: new Date().toISOString() };
+          const newAssign = { id: newId, assignmentName: name, assignmentDate: selectedDisplayDate, order: newOrder, submissionStatus: getInitialSubmissionStatus, makeupClaimed: {}, createdAt: new Date().toISOString() }; 
           setAllAssignmentsByDate(prev => { 
               const current = prev[selectedDisplayDate] || []; 
               return { ...prev, [selectedDisplayDate]: [...current, newAssign] }; 
@@ -2214,7 +2198,7 @@ const App = () => {
               assignmentName: name,
               assignmentDate: selectedDisplayDate,
               order: newOrder,
-              submissionStatus: initialFor(selectedDisplayDate),
+              submissionStatus: getInitialSubmissionStatus,
               makeupClaimed: {},
               createdAt: serverTimestamp(),
           };
@@ -2245,7 +2229,7 @@ const App = () => {
       } finally { 
           setLoading(false); 
       }
-  }, [selectedDisplayDate, isOffline, assignmentsForSelectedDate, initialFor, waitingForDeadline, db, userId, authMode]);
+  }, [selectedDisplayDate, isOffline, assignmentsForSelectedDate, getInitialSubmissionStatus, db, userId, authMode]);
 
   const handleDeleteAssignment = useCallback(async (id, name, force) => {
       if (authMode !== 'ADMIN' && !isOffline) return; if (!force && !window.confirm(`確定要刪除作業「${name}」嗎？`)) return;
@@ -2294,7 +2278,10 @@ const App = () => {
   const pendingSettlementCount = usesJg82ClassTools && isDaySettled && assignmentsForSelectedDate.length
     ? students.filter(student =>
       !dailySettlements[selectedDisplayDate]?.silverRewardClaimed?.[student.id]
-      && dailyHomeworkReward(assignmentsForSelectedDate, student.id)).length
+      && assignmentsForSelectedDate.every(assignment =>
+        assignment.submissionStatus?.[student.id] === true
+        || (assignment.submissionStatus?.[student.id] === 'late'
+          && assignment.lateCompletedDate?.[student.id] === selectedDisplayDate))).length
     : 0;
   
   const handleBatchSettlement = useCallback(async () => {
@@ -2307,16 +2294,15 @@ const App = () => {
     const isPastDate = selectedDisplayDate < todayStr;
     let shouldIssueReward = true; 
 
-    const rewardLabel = isJg83 ? "銀幣" : "獎勵";
     if (isPastDate) {
-        if (!window.confirm(`⚠️ 偵測到這是過去的日期 (${selectedDisplayDate})！\n\n請問您要【補發${rewardLabel}】給全對的學生嗎？\n\n● 按【確定】= 補發${rewardLabel} + 鎖定日期\n● 按【取消】= 不發${rewardLabel} + 僅鎖定日期 (用於封存舊資料)`)) {
+        if (!window.confirm(`⚠️ 偵測到這是過去的日期 (${selectedDisplayDate})！\n\n請問您要【補發銀幣】給全對的學生嗎？\n\n● 按【確定】= 補發銀幣 + 鎖定日期\n● 按【取消】= 不發銀幣 + 僅鎖定日期 (用於封存舊資料)`)) {
             shouldIssueReward = false;
         }
     }
 
     const greenStudentIds = [];
     students.forEach(s => {
-        const isEligible = !isJg83 ? dailyHomeworkReward(assignments,s.id) : assignments.every(a => {
+        const isEligible = assignments.every(a => {
             const status = a.submissionStatus?.[s.id];
             if (status === true) return true;
             if (status === 'late') {
@@ -2340,18 +2326,15 @@ const App = () => {
         return;
     }
 
-    const expectedRewards = isJg83 ? {} : Object.fromEntries(newWinners.map(id => [id,dailyHomeworkReward(assignments,id)]));
-    const describeReward = ({silver,bronze}) => `${silver} 銀幣${bronze ? `＋${bronze} 銅幣` : ''}`;
     const newWinnerNames = newWinners.map(id => {
         const s = students.find(stud => stud.id === id);
-        const name = s ? `${s.id}.${s.name[0]}O${s.name.slice(2)}` : id;
-        return expectedRewards[id] ? `${name}　${describeReward(expectedRewards[id])}` : name;
+        return s ? `${s.id}.${s.name[0]}O${s.name.slice(2)}` : id; 
     });
     
     if (shouldIssueReward && newWinners.length) {
-        if (!window.confirm(`【確認發放】\n\n將發放${rewardLabel}給以下 ${newWinners.length} 位學生：\n${newWinnerNames.join('、')}`)) return;
+        if (!window.confirm(`【確認發放】\n\n將發放銀幣給以下 ${newWinners.length} 位學生：\n${newWinnerNames.join('、')}`)) return;
     } else if (!shouldIssueReward && newWinners.length) {
-        alert(`【封存模式】\n\n將標記此日期為「已結算」，但 **不會** 發放${rewardLabel}給這 ${newWinners.length} 位學生。`);
+        alert(`【封存模式】\n\n將標記此日期為「已結算」，但 **不會** 發放銀幣給這 ${newWinners.length} 位學生。`);
     }
 
     setLoading(true);
@@ -2361,10 +2344,10 @@ const App = () => {
             if (!auth?.currentUser) throw new Error('教師登入狀態已失效。');
             const { awardedStudentIds } = await requestJg82Correction({
                 action: 'settle', date: selectedDisplayDate, issueRewards: shouldIssueReward,
-                expectedWinners: newWinners, expectedRewards,
+                expectedWinners: newWinners,
             }, auth.currentUser);
             if (awardedStudentIds.length) {
-                setAlertMessage(`✅ 結算完成！\n\n${newWinnerNames.join('\n')}`);
+                setAlertMessage(`✅ 結算完成！\n\n恭喜以下 ${awardedStudentIds.length} 位同學獲得 +2 銀幣：\n${newWinnerNames.join('、')}`);
             } else {
                 setAlertMessage(shouldIssueReward ? '結算完成，沒有新增獲獎者。' : '🔒 封存完成！日期已鎖定，未發放任何獎勵。');
             }
@@ -2377,21 +2360,15 @@ const App = () => {
 
         batch.set(settlementRef, { 
             isSettled: true, 
-            silverRewardClaimed: newClaims,
-            ...(!isJg83 && (shouldIssueReward ? {homeworkRewards:expectedRewards} : {silverRewardUnissued:newClaims})),
+            silverRewardClaimed: newClaims, 
             settledAt: serverTimestamp() 
         }, { merge: true });
 
         await batch.commit();
         
         if (shouldIssueReward) {
-            if (isJg83) newWinners.forEach(sid => { updateBankBalance(sid,0,2,0); });
-            else await Promise.all(newWinners.map(sid => {
-                const {silver,bronze} = expectedRewards[sid];
-                return updateBankBalance(sid,0,silver,bronze);
-            }));
-            setAlertMessage(isJg83 ? `✅ 結算完成！\n\n恭喜以下 ${newWinners.length} 位同學獲得 +2 銀幣：\n${newWinnerNames.join('、')}`
-                : `✅ 結算完成！\n\n${newWinnerNames.join('\n')}`);
+            newWinners.forEach(sid => { updateBankBalance(sid, 0, 2, 0); });
+            setAlertMessage(`✅ 結算完成！\n\n恭喜以下 ${newWinners.length} 位同學獲得 +2 銀幣：\n${newWinnerNames.join('、')}`);
         } else {
             setAlertMessage(`🔒 封存完成！\n日期已鎖定，未發放任何獎勵。`);
         }
@@ -2550,51 +2527,6 @@ const App = () => {
           return;
       }
 
-      if (!isJg83 && !isStrictMode) {
-          const completed = currentStatus === false ? completion(rule, selectedDisplayDate, studentId, new Date()) : false;
-          if (currentStatus === false && completed === false) {
-              setAlertMessage('作業日期還沒到，當天起可登記完成。');
-              return;
-          }
-          const status = completed === 'overTarget' ? true : completed;
-          const marked = completed === 'overTarget';
-          if (isOffline) {
-              setAllAssignmentsByDate(prev => ({
-                  ...prev,
-                  [selectedDisplayDate]: prev[selectedDisplayDate].map(a => a.id !== assignmentData.id ? a : {
-                      ...a, submissionStatus:{...a.submissionStatus,[studentId]:status},
-                      deadlineMissed:{...a.deadlineMissed,[studentId]:marked},
-                  }),
-              }));
-          } else {
-              await updateDoc(doc(db,getAssignmentCollectionPath(),assignmentData.id),
-                  new FieldPath('submissionStatus',studentId),status,
-                  new FieldPath('deadlineMissed',studentId),marked);
-          }
-          return;
-      }
-      if (!isJg83 && currentStatus === false && selectedDisplayDate >= homeworkDate(new Date())) {
-          if (selectedDisplayDate > homeworkDate(new Date())) {
-              setAlertMessage('作業日期還沒到，當天起可登記完成。');
-              return;
-          }
-          const marked = completion(rule,selectedDisplayDate,studentId,new Date()) === 'overTarget';
-          if (isOffline) {
-              setAllAssignmentsByDate(prev => ({
-                  ...prev,
-                  [selectedDisplayDate]: prev[selectedDisplayDate].map(a => a.id !== assignmentData.id ? a : {
-                      ...a, submissionStatus:{...a.submissionStatus,[studentId]:true},
-                      deadlineMissed:{...a.deadlineMissed,[studentId]:marked},
-                  }),
-              }));
-          } else {
-              await updateDoc(doc(db,getAssignmentCollectionPath(),assignmentData.id),
-                  new FieldPath('submissionStatus',studentId),true,
-                  new FieldPath('deadlineMissed',studentId),marked);
-          }
-          return;
-      }
-
       // --- 非嚴格模式（未結算的一般日常登記）---
       if (!isStrictMode) {
           const newStatus = currentStatus === false ? 'late' : !(currentStatus === true || currentStatus === undefined);
@@ -2628,14 +2560,8 @@ const App = () => {
       if (currentStatus === true || currentStatus === undefined) {
           newStatus = false;
           if (settledData?.silverRewardClaimed?.[studentId]) {
-              const paid = isJg83 ? {silver:2,bronze:0} : paidHomeworkReward(settledData,studentId);
-              silverChange = -paid.silver;
-              bronzeChange = -paid.bronze;
-              settlementUpdate = { [`silverRewardClaimed.${studentId}`]: deleteField(),
-                  ...(!isJg83 && { [`homeworkRewards.${studentId}`]: deleteField(), [`silverRewardUnissued.${studentId}`]: deleteField() }) };
-              if (!isJg83 && assignmentData.deadlineMissed?.[studentId]) {
-                  makeupUpdate[`deadlineMissed.${studentId}`] = deleteField();
-              }
+              silverChange = -2;
+              settlementUpdate = { [`silverRewardClaimed.${studentId}`]: deleteField() }; 
           }
       } else if (currentStatus === false) {
           newStatus = 'late';
@@ -2737,7 +2663,7 @@ const App = () => {
               alert("更新狀態至資料庫失敗，請確認網路連線。");
           }
       }
-  }, [auth, authMode, db, assignmentMap, rule, unlockClicks, isOffline, allAssignmentsByDate, updateBankBalance, selectedDisplayDate, dailySettlements, settlementsReady, bankData, selectedSemester]);
+  }, [auth, authMode, db, assignmentMap, unlockClicks, isOffline, allAssignmentsByDate, updateBankBalance, selectedDisplayDate, dailySettlements, settlementsReady, bankData, selectedSemester]);
 
   // 批次登記僅限未發布日期，保留既有結算與錢幣流程。
   const handleSetAllSubmissions = useCallback(async (newStatus) => {
@@ -2745,15 +2671,7 @@ const App = () => {
       if (!selectedDisplayDate || !assignmentsForSelectedDate.length || !students.length) return;
       if (dailySettlements[selectedDisplayDate]?.isSettled) return;
       if (!isOffline && (!db || !userId)) return;
-      if (waitingForDeadline) return setAlertMessage('請等截止時間同步後再操作。');
-      if (!isJg83 && newStatus && selectedDisplayDate !== homeworkDate(new Date())) {
-          setAlertMessage('全勾僅適用於當天。過去日期請逐項登記補交。');
-          return;
-      }
-      const targets = students.filter(s => !applies(rule,selectedDisplayDate,s.id) &&
-        !assignmentsForSelectedDate.some(a => a.deadlineMissed?.[s.id]));
-      if (!targets.length) return setAlertMessage('指定截止時間的學生請逐項登記。');
-      const submissionStatus = Object.fromEntries(targets.map(student => [student.id, newStatus]));
+      const submissionStatus = Object.fromEntries(students.map(student => [student.id, newStatus]));
       setLoading(true);
       try {
           if (isOffline) {
@@ -2772,7 +2690,7 @@ const App = () => {
               const batch = writeBatch(db);
               assignmentsForSelectedDate.forEach(assignment => {
                   const updates = {};
-                  targets.forEach(student => { updates[`submissionStatus.${student.id}`] = newStatus; });
+                  students.forEach(student => { updates[`submissionStatus.${student.id}`] = newStatus; });
                   batch.update(doc(db, getAssignmentCollectionPath(), assignment.id), updates);
               });
               await batch.commit();
@@ -2780,7 +2698,7 @@ const App = () => {
           setUnlockClicks(prev => {
               const next = { ...prev };
               assignmentsForSelectedDate.forEach(assignment => {
-                  targets.forEach(student => { delete next[`${student.id}-${assignment.id}`]; });
+                  students.forEach(student => { delete next[`${student.id}-${assignment.id}`]; });
               });
               return next;
           });
@@ -2790,7 +2708,7 @@ const App = () => {
       } finally {
           setLoading(false);
       }
-  }, [authMode, isOffline, loading, loadingCategories, loadingStudents, selectedDisplayDate, assignmentsForSelectedDate, students, dailySettlements, db, userId, rule, waitingForDeadline]);
+  }, [authMode, isOffline, loading, loadingCategories, loadingStudents, selectedDisplayDate, assignmentsForSelectedDate, students, dailySettlements, db, userId]);
 
   const handleEditCurrentDate = useCallback(async (targetOldDate) => {
     const oldDate = typeof targetOldDate === 'string' ? targetOldDate : selectedDisplayDate;
@@ -3059,7 +2977,7 @@ const App = () => {
    <div className={`min-h-screen flex flex-col overflow-x-hidden ${isCandyView ? 'jg82-candy-page' : 'bg-gray-100'}`}>
      {rewardState && ( <RewardOverlay type={rewardState.type} onClose={() => setRewardState(null)} /> )}
      
-     {authMode === 'ADMIN' && ((!isJg83 && showExamSettings) || (isCandyView && candySettingsSection !== null)) && (
+     {authMode === 'ADMIN' && ((isPuzzleView && showExamSettings) || (isCandyView && candySettingsSection !== null)) && (
        <Jg82TeacherManagement
          key={isCandyView ? 'candy' : 'puzzle'}
          close={() => {
@@ -3071,9 +2989,7 @@ const App = () => {
          tags={puzzlePreferences.tags ?? categories.map(category => category.name)}
          onSaveTags={puzzlePreferences.saveTags} exportData={handleExportData}
          importData={handleImportData} sync={handleVoyageImport}
-         deadline={deadlineAvailable && <DeadlineEditor key={JSON.stringify(rule)} settings={deadline}
-           students={students} close={() => { setShowExamSettings(false); setCandySettingsSection(null); }} />}
-         initialSection={isCandyView ? candySettingsSection : isPuzzleView ? 0 : 6}
+         initialSection={isCandyView ? candySettingsSection : 0}
          title={isCandyView ? '系統設定' : undefined}
          dateManagement={isCandyView && <section className="jg82-candy-date-settings">
            <h3>日期管理</h3>
@@ -3288,8 +3204,6 @@ const App = () => {
             </button>
             {authMode === 'ADMIN' && (
               <>
-                {deadlineAvailable && !usesJg82ClassTools && <button type="button" onClick={() => setShowExamSettings(true)}
-                  className="px-4 py-3 text-2xl font-bold text-white bg-teal-700 rounded-xl">作業截止時間</button>}
                 <button
                   onClick={handleBatchSettlement}
                   className={`px-5 py-3 text-3xl font-bold rounded-xl text-white transition duration-150 shadow-md flex items-center justify-center whitespace-nowrap ${dailySettlements[selectedDisplayDate]?.isSettled ? 'bg-gray-500 hover:bg-gray-600' : 'bg-indigo-600 hover:bg-indigo-700'}`}
@@ -3479,8 +3393,6 @@ const App = () => {
                                                 const saving = Boolean(pending);
                                                 const status = pending?.nextStatus ?? assignmentData?.submissionStatus[student.id] ?? true;
                                                 const showSpinner = saving && pending.nextStatus === undefined;
-                                                const overTarget = !isJg83 && status === true
-                                                    && assignmentData?.deadlineMissed?.[student.id] === true;
                                                 const cursorClass = saving && !showSpinner
                                                     ? 'cursor-default disabled:cursor-default'
                                                     : 'disabled:cursor-not-allowed';
@@ -3492,7 +3404,7 @@ const App = () => {
                                                 return (
                                                     <td key={`${student.id}-${assignment.id}`} className="px-1 py-4 whitespace-nowrap text-center" style={{ minWidth: '150px' }}>
                                                         <div className="relative inline-block">
-                                                            <button onClick={() => handleToggleSubmission(assignment, student.id, status)} disabled={isGlobalLoading || saving || ((isJg83 || jg82BankEnabled) && !isOffline && !settlementsReady)} aria-busy={saving || undefined} data-over-target={overTarget || undefined} title={overTarget ? "超過指定時間完成，仍算準時" : undefined} className={`p-2 rounded-lg transition duration-150 shadow-md relative ${cursorClass} ${statusClass}`} aria-label={showSpinner ? '儲存中' : status === true ? '已完成' : (status === 'late' ? '遲繳' : '待完成')}> {showSpinner ? <RefreshCw className="h-10 w-10 animate-spin" aria-hidden="true" /> : status === false ? ( <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg> ) : ( <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" transform={overTarget ? "translate(3.4 3.4) scale(.66)" : undefined} />{overTarget && <circle cx="10" cy="10" r="9.3" fill="none" stroke="currentColor" strokeWidth="1" />}</svg> )} </button>
+                                                            <button onClick={() => handleToggleSubmission(assignment, student.id, status)} disabled={isGlobalLoading || saving || ((isJg83 || jg82BankEnabled) && !isOffline && !settlementsReady)} aria-busy={saving || undefined} className={`p-2 rounded-lg transition duration-150 shadow-md relative ${cursorClass} ${statusClass}`} aria-label={showSpinner ? '儲存中' : status === true ? '已完成' : (status === 'late' ? '遲繳' : '待完成')}> {showSpinner ? <RefreshCw className="h-10 w-10 animate-spin" aria-hidden="true" /> : status === false ? ( <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg> ) : ( <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg> )} </button>
                                                         </div>
                                                     </td>
                                                 );
