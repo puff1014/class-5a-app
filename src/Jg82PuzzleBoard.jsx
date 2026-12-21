@@ -207,12 +207,13 @@ const JgPuzzle = (() => {
     return h("g",{"aria-hidden":true},...panels);
   }
   const StaticTray=z.memo(Tray);
-  const Icon=z.memo(function Icon({cx,cy,state,busy}) {
+  const Icon=z.memo(function Icon({cx,cy,state,busy,overTarget}) {
     const path=state===0?"M-11,-11 l22,22 M11,-11 l-22,22":state===1?"M0,-9 V0 h8":"M-15,0 l10,10 l21,-23";
     return h("g",{transform:"translate("+cx+" "+cy+")",pointerEvents:"none","aria-hidden":true},
+      overTarget&&!busy&&h("circle",{r:19,fill:"none",stroke:"#08783e",strokeWidth:3.2}),
       busy?h("circle",{className:"jg-busy",r:13,fill:"none",stroke:"#685392",strokeWidth:4,strokeDasharray:"53 29"}):
       ["#fff",["#df263b","#D99A00","#08783e"][state]].map((stroke,i)=>
-        h("g",{key:stroke,fill:"none",stroke,strokeWidth:i?5:9,strokeLinecap:"round",strokeLinejoin:"round"},
+        h("g",{key:stroke,transform:overTarget?"scale(.66)":undefined,fill:"none",stroke,strokeWidth:i?5:9,strokeLinecap:"round",strokeLinejoin:"round"},
           state===1&&h("circle",{r:15}),h("path",{d:path}))));
   });
   function Board({day,students,tasks,focus,setFocus,history,byName,pending,disabled,toggle,mono,header}) {
@@ -325,16 +326,17 @@ const JgPuzzle = (() => {
       const saving=pending[key];
       const status=saving?.nextStatus??byName[task.assignmentName]?.submissionStatus[student.id]??true;
       const state=status===true?2:status==="late"?1:0;
+      const overTarget=status===true&&byName[task.assignmentName]?.deadlineMissed?.[student.id]===true;
       const k=mono?1:grid[index][j];
       const d=paths[row][j];
       (state?raised:empty).push(h("path",{key,d,fill:state?"url(#matte"+k+")":"url(#matteEmpty)",
         stroke:state?outlines[k]:"#dce1e6",strokeOpacity:state?.86:.72,strokeWidth:state?1.35:.9,strokeLinejoin:"round",
         filter:state?"url(#raised)":"url(#puzzleSoftInset)"}));
-      icons.push(h(Icon,{key,cx:(xs[j+1]+xs[j+2])/2,cy:(row+1.5)*H,state,busy:Boolean(saving&&saving.nextStatus===undefined)}));
+      icons.push(h(Icon,{key,cx:(xs[j+1]+xs[j+2])/2,cy:(row+1.5)*H,state,overTarget,busy:Boolean(saving&&saving.nextStatus===undefined)}));
       const locked=disabled||Boolean(saving);
       const activate=()=>{if(!locked)toggle(task,student.id,status)};
       targets.push(h("path",{key,d,role:"button",tabIndex:locked?-1:0,className:"jg-piece",fill:"transparent",
-        "aria-label":student.id+" 號 "+task.assignmentName+" "+["未完成","遲交","準時完成"][state],
+        "aria-label":student.id+" 號 "+task.assignmentName+" "+(overTarget?"超過指定時間完成，仍算準時":["未完成","遲交","準時完成"][state]),
         "aria-disabled":locked,"aria-busy":Boolean(saving),
         onPointerDown:event=>{event.preventDefault();event.currentTarget.blur()},onClick:activate,onKeyDown:event=>{
           if(event.key==="Enter"||event.key===" "){event.preventDefault();if(!event.repeat)activate()}
