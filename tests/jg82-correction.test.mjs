@@ -339,3 +339,41 @@ test('a reversal never partially withdraws an issued daily reward', async () => 
   assert.equal(db.lookup(wallet).years[115].silver,1);
   assert.equal(db.lookup(wallet).years[115].bronze,49);
 });
+
+test('today override replaces roster and cutoff for only the selected tasks, then expires', async () => {
+  const {completion} = await import('../lib/jg82-deadline.js');
+  const base={ids:['1'],time:'14:00',starts:{1:date},temporary:{date,ids:['2'],time:'13:00',scope:'selected',assignmentIds:['a']}};
+  const time=new Date(date+'T05:30:00Z');
+  assert.equal(completion(base,date,'1',time,'a'),true);
+  assert.equal(completion(base,date,'2',time,'a'),'overTarget');
+  assert.equal(completion(base,date,'2',time,'b'),true);
+  assert.equal(completion(base,date,'1',new Date(date+'T06:01:00Z'),'b'),'overTarget');
+  assert.equal(completion(base,'2026-12-15','1',new Date('2026-12-15T06:01:00Z'),'a'),'overTarget');
+  assert.equal(completion(base,'2026-12-15','2',new Date('2026-12-15T06:01:00Z'),'a'),true);
+  assert.equal(completion(base,date,'2',new Date(date+'T05:00:59Z'),'a'),true);
+  assert.equal(completion({...base,temporary:{...base.temporary,ids:[],scope:'all'}},date,'1',new Date(date+'T07:00:00Z'),'new'),true);
+});
+test('teacher bulk includes chosen seats, preserves existing green, and waiver only changes the circle', async () => {
+  const db=fakeStore({
+    [task]:{assignmentDate:date,submissionStatus:{1:false,2:true},deadlineMissed:{}},
+    'assignments/b':{assignmentDate:date,submissionStatus:{1:true,2:false}},
+    'students/1':{},'students/2':{},
+    'settings/jg82-homework-deadline':{ids:['1','2'],starts:{1:date,2:date},time:'14:00'},
+  });
+  const at={...fields,now:()=>new Date(date+'T06:01:00Z')};
+  const bulk={action:'setAll',date,target:true,assignmentIds:['a','b'],studentIds:['1','2']};
+  assert.equal((await updateJg82Correction(db,bulk,student,at)).status,403);
+  assert.equal((await updateJg82Correction(db,bulk,teacher,at)).status,200);
+  assert.equal(db.lookup(task).deadlineMissed['1'],true);
+  assert.equal(db.lookup(task).deadlineMissed['2'],undefined);
+  assert.equal(db.lookup('assignments/b').deadlineMissed['2'],true);
+  const waive={action:'excuseOverTarget',date,assignmentId:'a',studentId:'1'};
+  assert.equal((await updateJg82Correction(db,waive,student,at)).status,403);
+  assert.equal((await updateJg82Correction(db,waive,teacher,fields)).status,409);
+  assert.equal((await updateJg82Correction(db,waive,teacher,at)).status,200);
+  assert.equal(db.lookup(task).submissionStatus['1'],true);
+  assert.equal(db.lookup(task).deadlineMissed['1'],undefined);
+  assert.equal((await updateJg82Correction(db,{...bulk,target:false},teacher,at)).status,200);
+  assert.deepEqual(db.lookup(task).submissionStatus,{1:false,2:false});
+  assert.equal(db.lookup('assignments/b').deadlineMissed['2'],undefined);
+});

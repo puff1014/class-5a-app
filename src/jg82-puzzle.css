@@ -803,3 +803,30 @@
   .jg82-home-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .jg82-home-legend > .grid p { font-size: 14px; }
 }
+
+/* Shared deadline editor — only this settings section. */
+.jg82-exam-dialog[data-deadline="true"]{width:min(1320px,calc(100vw - 36px));max-width:none}
+.jg82-deadline-editor{color:#26384a;font-size:clamp(14px,1.1vw,19px)}
+.jg82-deadline-editor fieldset{border:0;padding:0;margin:0;min-width:0}
+.jg82-deadline-columns{display:grid;grid-template-columns:2fr 3fr;gap:14px}
+.jg82-deadline-columns section{padding:14px;border:1px solid #cfd9e3;border-radius:12px;display:grid;gap:10px;align-content:start;min-width:0}
+.jg82-deadline-routine{background:#f1f6fc}
+.jg82-deadline-today{background:#f3faf4}
+.jg82-deadline-columns h3{font-size:1.2em;margin:0;color:#255965}
+.jg82-deadline-columns p,.jg82-deadline-footer p{margin:0;font-size:.9em;color:#435568;line-height:1.4}
+.jg82-deadline-line{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.jg82-deadline-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:6px}
+.jg82-deadline-grid label,.jg82-deadline-tasks label{display:flex;gap:5px;align-items:center;justify-content:center;cursor:pointer;white-space:nowrap;border:1px solid #c6d2df;border-radius:7px;padding:6px 4px;background:white}
+.jg82-deadline-grid label[data-checked=true],.jg82-deadline-tasks label[data-checked=true]{background:#dff4E8;border-color:#41977c;color:#185840}
+.jg82-deadline-editor input[type=checkbox]{width:17px;height:17px;min-height:0;accent-color:#26785e}
+.jg82-deadline-editor input[type=time]{color:#213547;background:white;min-height:34px;padding:4px 8px}
+.jg82-deadline-editor button{font-size:inherit!important;min-height:34px!important;padding:5px 10px!important;white-space:nowrap}
+.jg82-deadline-actions,.jg82-deadline-switch{display:flex;align-items:center;gap:6px}
+.jg82-deadline-switch button[aria-pressed=true]{background:#21636b;color:white;border-color:#21636b}
+.jg82-deadline-custom fieldset{display:grid;gap:10px}
+.jg82-deadline-custom[aria-disabled=true]{opacity:.55}
+.jg82-deadline-tasks{display:flex;align-items:center;gap:6px;min-height:42px;overflow-x:auto;white-space:nowrap;padding-bottom:4px}
+.jg82-deadline-tasks label{flex:none}
+.jg82-deadline-footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:14px}
+@media(max-width:760px){.jg82-deadline-columns{grid-template-columns:1fr}.jg82-deadline-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.jg82-deadline-editor>fieldset{width:100%}

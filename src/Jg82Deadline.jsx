@@ -1,6 +1,6 @@
 import {useEffect, useMemo, useState} from 'react';
 import {doc, onSnapshot, setDoc} from 'firebase/firestore';
-import {deadlineKey} from '../lib/jg82-deadline';
+import {deadlineKey,homeworkDate} from '../lib/jg82-deadline';
 
 export function useDeadline(db, enabled, offline, teacher) {
   const ref = useMemo(() => enabled && db && !offline
@@ -25,20 +25,51 @@ export function useDeadline(db, enabled, offline, teacher) {
   };
 }
 
-export default function DeadlineEditor({settings,students,close}) {
+function SeatPicker({students,ids,setIds,label}) {
+  return <div className="jg82-deadline-seats">
+    <div className="jg82-deadline-line"><strong>{label}（{ids.length}/{students.length}）</strong>
+      <div className="jg82-deadline-actions">
+        <button type="button" onClick={()=>setIds(students.map(s=>String(s.id)))}>全選</button>
+        <button type="button" onClick={()=>setIds([])}>清除</button>
+      </div>
+    </div>
+    <div className="jg82-deadline-grid">
+      {students.map(s=>{
+        const id=String(s.id), checked=ids.includes(id);
+        return <label key={id} data-checked={checked} title={s.name}>
+          <input type="checkbox" checked={checked} onChange={()=>setIds(checked?ids.filter(i=>i!==id):[...ids,id])}/>
+          <span>{id}號</span>
+        </label>;
+      })}
+    </div>
+  </div>;
+}
+
+export default function DeadlineEditor({settings,students,assignments=[],close}) {
   const {rule,ready,save} = settings;
+  const [today] = useState(()=>homeworkDate(new Date()));
+  const existing = rule?.temporary?.date === today ? rule.temporary : null;
   const [ids,setIds] = useState(rule?.ids ?? []);
   const [time,setTime] = useState(rule?.time ?? '');
+  const [custom,setCustom] = useState(Boolean(existing));
+  const [todayIds,setTodayIds] = useState(existing?.ids ?? rule?.ids ?? []);
+  const [todayTime,setTodayTime] = useState(existing?.time ?? rule?.time ?? '');
+  const [scope,setScope] = useState(existing?.scope ?? 'all');
+  const [taskIds,setTaskIds] = useState(existing?.assignmentIds ?? []);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
-  const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei'}).format(new Date());
+  const validTaskIds = taskIds.filter(id=>assignments.some(a=>a.id===id));
 
   async function submit(event) {
     event.preventDefault();
+    if (homeworkDate(new Date()) !== today) {setError('日期已變更，請重新開啟設定。');return;}
+    if (custom && scope==='selected' && !validTaskIds.length) {setError('請選擇至少一項今日作業。');return;}
     setBusy(true);
     try {
       const starts = Object.fromEntries(ids.map(id => [id,rule?.starts?.[id] ?? today]));
-      await save({ids,time,starts});
+      const temporary = custom ? {date:today,ids:todayIds,time:todayTime,scope,
+        assignmentIds:scope==='selected'?validTaskIds:[]} : null;
+      await save({ids,time,starts,temporary});
       close();
     } catch {
       setError('未儲存，請確認教師登入及網路連線後再試。');
@@ -46,29 +77,47 @@ export default function DeadlineEditor({settings,students,close}) {
     }
   }
   if (!ready) return <p>尚未取得截止時間設定，請確認網路連線。</p>;
-  return <form onSubmit={submit}>
-    <h3>作業截止時間</h3>
-    <fieldset disabled={busy} className="grid gap-4 w-full">
-      <div className="flex flex-wrap gap-4 items-center">
-        <span>每天沿用，直到修改或取消</span>
-        <label>截止時間　<input type="time" required={!!ids.length} value={time} onChange={e=>setTime(e.target.value)}/></label>
+  return <form className="jg82-deadline-editor" onSubmit={submit}>
+    <fieldset disabled={busy}>
+      <div className="jg82-deadline-columns">
+        <section className="jg82-deadline-routine">
+          <h3>常態設定</h3>
+          <p>每天沿用，直到老師修改或取消</p>
+          <label className="jg82-deadline-line"><strong>截止時間</strong><input type="time" required={!!ids.length} value={time} onChange={e=>setTime(e.target.value)}/></label>
+          <SeatPicker students={students} ids={ids} setIds={setIds} label="指定學生"/>
+          <p>未選任何學生，即停用常態截止時間。</p>
+        </section>
+        <section className="jg82-deadline-today">
+          <div className="jg82-deadline-line"><h3>今日臨時調整</h3><span>{today}</span></div>
+          <div className="jg82-deadline-switch">
+            <button type="button" aria-pressed={!custom} onClick={()=>setCustom(false)}>沿用常態</button>
+            <button type="button" aria-pressed={custom} onClick={()=>setCustom(true)}>今日自訂</button>
+          </div>
+          <div className="jg82-deadline-custom" aria-disabled={!custom}>
+            <fieldset disabled={!custom}>
+              <label className="jg82-deadline-line"><strong>今日截止時間</strong><input type="time" required={custom&&!!todayIds.length} value={todayTime} onChange={e=>setTodayTime(e.target.value)}/></label>
+              <SeatPicker students={students} ids={todayIds} setIds={setTodayIds} label="今日指定學生"/>
+              <div className="jg82-deadline-line">
+                <strong>適用作業</strong>
+                <div className="jg82-deadline-switch">
+                  <button type="button" aria-pressed={scope==='all'} onClick={()=>setScope('all')}>今日全部</button>
+                  <button type="button" aria-pressed={scope==='selected'} onClick={()=>setScope('selected')}>指定作業</button>
+                </div>
+              </div>
+              <div className="jg82-deadline-tasks" aria-label="今日作業清單">
+                {scope==='all' ? <span>包含今日後續新增的作業</span> : assignments.length ? assignments.map(a=><label key={a.id} data-checked={taskIds.includes(a.id)}>
+                  <input type="checkbox" checked={taskIds.includes(a.id)} onChange={()=>setTaskIds(taskIds.includes(a.id)?taskIds.filter(id=>id!==a.id):[...taskIds,a.id])}/>{a.assignmentName}
+                </label>) : <span>今天尚無作業，新增後會自動帶入。</span>}
+              </div>
+            </fieldset>
+          </div>
+          <p>今日自訂僅覆蓋選定作業；其餘沿用常態。明日自動恢復。</p>
+        </section>
       </div>
-      <div>適用學生（已選 {ids.length} 人）　<button type="button" onClick={()=>setIds([])}>取消全選</button></div>
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
-        {students.map(s=>{
-          const id=String(s.id), checked=ids.includes(id);
-          return <label key={id} className={'flex gap-2 items-center rounded-lg border p-2 cursor-pointer '+(checked?'bg-teal-50 border-teal-600':'border-slate-200')}>
-            <input type="checkbox" style={{minHeight:0,width:22,height:22,accentColor:'#176a63'}}
-              checked={checked} onChange={()=>setIds(checked?ids.filter(i=>i!==id):[...ids,id])}/>
-            {id} {s.name?.[0]}○{s.name?.slice(2)}
-          </label>;
-        })}
+      <div className="jg82-deadline-footer"><p>新作業一律紅叉；超過指定時間完成為圓圈綠勾，仍算準時。既有勾選不會自動改色。</p>
+        {error && <p role="alert">{error}</p>}
+        <div className="jg82-deadline-actions"><button type="submit" className="jg82-management-primary">儲存設定</button><button type="button" onClick={close}>取消</button></div>
       </div>
-      <p className="text-xl">{ids.length ? '以臺灣時間為準，截止當分鐘內完成為綠勾，超過為圓圈綠勾。' : '未選學生，儲存後停用截止時間。'}既有勾選不會自動改色。</p>
-      <p className="text-xl">指定學生的新作業從紅叉開始，請逐項登記。全勾、全叉會略過這些學生。圓圈綠勾仍算準時完成。隔天起補交顯示黃勾。</p>
-      {error && <p role="alert">{error}</p>}
-      <div className="flex gap-3"><button type="submit">儲存設定</button>
-        <button type="button" onClick={close}>取消</button></div>
     </fieldset>
   </form>;
 }

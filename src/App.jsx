@@ -1,6 +1,6 @@
 import { dailyHomeworkReward, paidHomeworkReward } from '../lib/jg82-homework-reward';
 import DeadlineEditor, {useDeadline} from './Jg82Deadline';
-import {applies,completion,homeworkDate} from '../lib/jg82-deadline';
+import {bulkCell,completion,homeworkDate} from '../lib/jg82-deadline';
 import { jg82DefaultStudents } from '../lib/jg82-default-students.js';
 import { academicYears as ACADEMIC_YEARS, getAnnouncementsCollection, getInitialAcademicYear, isJg82Emulator, isJg83, jg82PreviewFirebaseConfig, isJg83Preview, isTeacher, jg83FirebaseConfig } from './siteConfig';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
@@ -1718,11 +1718,9 @@ const App = () => {
   const rule = deadline.rule;
   const deadlineAvailable = !isJg83;
   const waitingForDeadline = deadlineAvailable && !deadline.ready;
-  const initialFor = useCallback(date => {
-    if (!rule?.ids?.length) return getInitialSubmissionStatus;
-    return Object.fromEntries(Object.entries(getInitialSubmissionStatus).map(([id,status]) =>
-      [id, applies(rule,date,id) ? false : status]));
-  }, [rule,getInitialSubmissionStatus]);
+  const initialFor = useCallback(() => isJg83 ? getInitialSubmissionStatus :
+    Object.fromEntries(Object.keys(getInitialSubmissionStatus).map(id=>[id,false])),
+    [getInitialSubmissionStatus]);
 
   useEffect(() => {
     if (!hasDateMarkers || isOffline || !db || !isAuthReady) return;
@@ -2408,13 +2406,38 @@ const App = () => {
   }, [auth, selectedDisplayDate, dailySettlements, assignmentsForSelectedDate, students, db, isOffline, updateBankBalance, isDaySettled]);
 
   // 🌟【關鍵修復】防止銅幣重複發放、防止狀態儲存失敗回滾
-  const handleToggleSubmission = useCallback(async (assignment, studentId, currentStatus) => {
-      const assignmentData = !isOffline ? assignment : assignmentMap[assignment.assignmentName];
+  const [deadlineChoice,setDeadlineChoice] = useState(null);
+  const excuseDeadline = useCallback(async ({assignment,studentId,date}) => {
+    if (isJg83 || authMode !== 'ADMIN' || date !== homeworkDate(new Date()) ||
+        dailySettlements[date]?.isSettled) return;
+    try {
+      if (isOffline) {
+        setAllAssignmentsByDate(prev=>({...prev,[date]:prev[date].map(a=>a.id!==assignment.id ||
+          a.submissionStatus?.[studentId]!==true ? a : {...a,deadlineMissed:{...a.deadlineMissed,[studentId]:false}})}));
+      } else {
+        if (!settlementsReady || !auth?.currentUser) throw new Error('請確認教師登入及資料同步。');
+        const input={action:'excuseOverTarget',date,assignmentId:assignment.id,studentId};
+        if (jg82BankEnabled) await requestJg82Correction(input,auth.currentUser);
+        else await requestJg82FirestoreCorrection(db,input,{role:'teacher'});
+      }
+      setDeadlineChoice(null);
+    } catch(error) {setAlertMessage(error.message);}
+  },[authMode,auth,db,isOffline,settlementsReady,dailySettlements]);
+
+  const handleToggleSubmission = useCallback(async (assignment, studentId, currentStatus, skipChoice=false) => {
+      const assignmentData = !isOffline ? assignment : (assignmentMap[assignment.assignmentName] ?? Object.values(assignmentMap).find(a=>a.id===assignment.id));
       if (!assignmentData) return; 
       
       const settledData = dailySettlements[selectedDisplayDate];
       const isSettled = settledData?.isSettled || false;
       const isStrictMode = isSettled === true;
+      if (!skipChoice && !isJg83 && authMode==='ADMIN' && !isStrictMode &&
+          selectedDisplayDate===homeworkDate(new Date()) && currentStatus===true &&
+          assignmentData.deadlineMissed?.[studentId]===true) {
+          setDeadlineChoice({assignment:assignmentData,studentId,date:selectedDisplayDate});
+          return;
+      }
+
 
       if (isJg83 && !isOffline) {
           const cellKey = `${studentId}-${assignmentData.id}`;
@@ -2555,7 +2578,7 @@ const App = () => {
       }
 
       if (!isJg83 && !isStrictMode) {
-          const completed = currentStatus === false ? completion(rule, selectedDisplayDate, studentId, new Date()) : false;
+          const completed = currentStatus === false ? completion(rule, selectedDisplayDate, studentId, new Date(), assignmentData.id) : false;
           if (currentStatus === false && completed === false) {
               setAlertMessage('作業日期還沒到，當天起可登記完成。');
               return;
@@ -2582,7 +2605,7 @@ const App = () => {
               setAlertMessage('作業日期還沒到，當天起可登記完成。');
               return;
           }
-          const marked = completion(rule,selectedDisplayDate,studentId,new Date()) === 'overTarget';
+          const marked = completion(rule,selectedDisplayDate,studentId,new Date(),assignmentData.id) === 'overTarget';
           if (isOffline) {
               setAllAssignmentsByDate(prev => ({
                   ...prev,
@@ -2754,13 +2777,29 @@ const App = () => {
           setAlertMessage('全勾僅適用於當天。過去日期請逐項登記補交。');
           return;
       }
-      const targets = students.filter(s => !applies(rule,selectedDisplayDate,s.id) &&
-        !assignmentsForSelectedDate.some(a => a.deadlineMissed?.[s.id]));
-      if (!targets.length) return setAlertMessage('指定截止時間的學生請逐項登記。');
+      const targets = students;
       const submissionStatus = Object.fromEntries(targets.map(student => [student.id, newStatus]));
       setLoading(true);
       try {
-          if (isOffline) {
+          if (!isJg83) {
+              if (isOffline) {
+                  const now=new Date();
+                  setAllAssignmentsByDate(prev=>({...prev,[selectedDisplayDate]:(prev[selectedDisplayDate]||[]).map(a=>{
+                    const submissionStatus={...a.submissionStatus},deadlineMissed={...a.deadlineMissed};
+                    for (const student of targets) {
+                      const cell=bulkCell(rule,selectedDisplayDate,student.id,now,a,newStatus);
+                      if (cell) {submissionStatus[student.id]=cell.status;deadlineMissed[student.id]=cell.missed;}
+                    }
+                    return {...a,submissionStatus,deadlineMissed};
+                  })}));
+              } else {
+                  if (!settlementsReady || !auth?.currentUser) throw new Error('請確認教師登入及資料同步。');
+                  const input={action:'setAll',date:selectedDisplayDate,target:newStatus,
+                    assignmentIds:assignmentsForSelectedDate.map(a=>a.id),studentIds:targets.map(s=>String(s.id))};
+                  if (jg82BankEnabled) await requestJg82Correction(input,auth.currentUser);
+                  else await requestJg82FirestoreCorrection(db,input,{role:'teacher'});
+              }
+          } else if (isOffline) {
               setAllAssignmentsByDate(prev => ({
                   ...prev,
                   [selectedDisplayDate]: (prev[selectedDisplayDate] || []).map(assignment => ({
@@ -2790,11 +2829,11 @@ const App = () => {
           });
       } catch (error) {
           console.error('批次更新狀態失敗:', error);
-          setAlertMessage('批次更新失敗，請確認網路連線或權限後再試。');
+          setAlertMessage(error.message || '批次更新失敗，請確認網路連線或權限後再試。');
       } finally {
           setLoading(false);
       }
-  }, [authMode, isOffline, loading, loadingCategories, loadingStudents, selectedDisplayDate, assignmentsForSelectedDate, students, dailySettlements, db, userId, rule, waitingForDeadline]);
+  }, [authMode, isOffline, loading, loadingCategories, loadingStudents, selectedDisplayDate, assignmentsForSelectedDate, students, dailySettlements, db, userId, rule, waitingForDeadline, auth, settlementsReady]);
 
   const handleEditCurrentDate = useCallback(async (targetOldDate) => {
     const oldDate = typeof targetOldDate === 'string' ? targetOldDate : selectedDisplayDate;
@@ -3062,6 +3101,19 @@ const App = () => {
    <DndProvider backend={HTML5Backend}>
    <div className={`min-h-screen flex flex-col overflow-x-hidden ${isCandyView ? 'jg82-candy-page' : 'bg-gray-100'}`}>
      {rewardState && ( <RewardOverlay type={rewardState.type} onClose={() => setRewardState(null)} /> )}
+     {authMode==='ADMIN' && deadlineChoice && <div className="jg82-dialog-backdrop">
+       <section className="jg82-exam-dialog" style={{width:'min(560px,94vw)'}} role="dialog" aria-modal="true" aria-label="調整圓圈綠勾">
+         <header><h2>調整圓圈綠勾</h2><button onClick={()=>setDeadlineChoice(null)}>關閉</button></header>
+         <p>{deadlineChoice.studentId}號 · {assignmentsForSelectedDate.find(a=>a.id===deadlineChoice.assignment.id)?.assignmentName ?? '作業'}</p>
+         <p>轉為普通綠勾只調整當日錢幣判定，不影響完成統計。</p>
+         <div className="jg82-deadline-actions" style={{flexWrap:'wrap'}}>
+           <button className="jg82-management-primary" onClick={()=>excuseDeadline(deadlineChoice)}>轉為普通綠勾</button>
+           <button onClick={()=>{const choice=deadlineChoice;setDeadlineChoice(null);if(choice.date===selectedDisplayDate)handleToggleSubmission(choice.assignment,choice.studentId,true,true);}}>改為未完成</button>
+           <button onClick={()=>setDeadlineChoice(null)}>取消</button>
+         </div>
+       </section>
+     </div>}
+
      
      {authMode === 'ADMIN' && ((!isJg83 && showExamSettings) || (isCandyView && candySettingsSection !== null)) && (
        <Jg82TeacherManagement
@@ -3076,7 +3128,7 @@ const App = () => {
          onSaveTags={puzzlePreferences.saveTags} exportData={handleExportData}
          importData={handleImportData} sync={handleVoyageImport}
          deadline={deadlineAvailable && <DeadlineEditor key={JSON.stringify(rule)} settings={deadline}
-           students={students} close={() => { setShowExamSettings(false); setCandySettingsSection(null); }} />}
+           students={students} assignments={allAssignmentsByDate[homeworkDate(new Date())] || []} close={() => { setShowExamSettings(false); setCandySettingsSection(null); }} />}
          initialSection={isCandyView ? candySettingsSection : isPuzzleView ? 0 : 6}
          title={isCandyView ? '系統設定' : undefined}
          dateManagement={isCandyView && <section className="jg82-candy-date-settings">
