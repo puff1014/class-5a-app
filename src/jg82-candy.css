@@ -288,6 +288,15 @@
 }
 .jg82-candy-table td { height: 70px; padding: 4px 10px; background: var(--candy-paper); font-size: 25px; white-space: nowrap; }
 .jg82-candy-table tbody tr:nth-child(odd) td { background: #fff6f7; }
+@media (any-hover: hover) {
+  tbody[data-jg82-work] > tr > td:nth-child(-n+2) { transition: none; }
+  tbody[data-jg82-work="bears"] > tr:hover > td:nth-child(n+3) { background-color: #eff6ff; }
+  .jg82-candy-table tbody[data-jg82-work] > tr:hover > td { background-color: #c5e4ff; }
+  .jg82-candy-table tbody[data-jg82-work] > tr:hover > td:nth-child(-n+2) {
+    background-color: #96c8f5;
+    color: #174a91;
+  }
+}
 .jg82-candy-table td:nth-child(-n+2) { color: #243244; font-size: 27px; font-weight: 700; }
 .jg82-candy-table td:nth-child(-n+2) > div { font-weight: inherit; }
 .jg82-candy-table td button {
