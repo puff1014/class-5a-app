@@ -1815,6 +1815,7 @@ const App = () => {
   const [editingAssignmentId, setEditingAssignmentId] = useState(null);
   const [editingAssignmentName, setEditingAssignmentName] = useState('');
   const [missingStudent, setMissingStudent] = useState(null);
+  const [revealedMissingStats, setRevealedMissingStats] = useState(() => new Set());
   const [newAssignmentDate, setNewAssignmentDate] = useState(getTodayDate());
   const [authTimeout, setAuthTimeout] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -3696,34 +3697,51 @@ const App = () => {
     // 3. 外框樣式設定：
     // - 全清空 (0/0)：中立淡灰框 (border-slate-300)
     // - 有欠繳：依照最大欠繳色階上色，並搭配 ring-2 ring-white (白色雙層隔離環，絕不融色)
-    const cardBorderStyle = maxCount > 0 
+    const publicStats = !isJg83 && authMode === 'GUEST';
+    const covered = publicStats && !revealedMissingStats.has(stat.id);
+    const keyboardCard = isPuzzleView || publicStats;
+    const canOpenCard = covered || stat.missingCount > 0;
+    const displayName = stat.name[0] + 'O' + stat.name.slice(2);
+    const openCard = () => {
+        if (covered) {
+            setRevealedMissingStats(previous => new Set(previous).add(stat.id));
+        } else if (stat.missingCount > 0) {
+            setMissingStudent(stat);
+        }
+    };
+    const cardBorderStyle = covered
+        ? 'border-4 border-slate-300 ring-2 ring-white shadow-lg'
+        : maxCount > 0
         ? `${dominantColors.border} border-4 ring-2 ring-white shadow-lg` 
-        : 'border-2 border-slate-300 shadow-sm';
+        : publicStats ? 'border-4 border-slate-300 shadow-sm' : 'border-2 border-slate-300 shadow-sm';
 
     return (
         <div 
             key={stat.id} 
-            role={isPuzzleView ? 'button' : undefined}
-            tabIndex={isPuzzleView && stat.missingCount > 0 ? 0 : undefined}
-            aria-disabled={isPuzzleView ? stat.missingCount === 0 : undefined}
-            onKeyDown={isPuzzleView && stat.missingCount > 0 ? event => {
+            role={keyboardCard ? 'button' : undefined}
+            tabIndex={keyboardCard && canOpenCard ? 0 : undefined}
+            aria-disabled={keyboardCard ? !canOpenCard : undefined}
+            aria-label={covered ? displayName + ' 查看資料' : undefined}
+            onKeyDown={keyboardCard && canOpenCard ? event => {
                 if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault();
-                    setMissingStudent(stat);
+                    if (!event.repeat) openCard();
                 }
             } : undefined}
-            onClick={() => { if (stat.missingCount > 0) setMissingStudent(stat); }} 
-            className={`relative rounded-3xl cursor-pointer transition-all duration-200 overflow-hidden ${cardBorderStyle} hover:shadow-2xl hover:-translate-y-1.5 active:translate-y-0.5 flex flex-col bg-white`}
+            onClick={openCard}
+            className={`relative rounded-3xl cursor-pointer transition-all duration-200 overflow-hidden ${cardBorderStyle} ${publicStats ? 'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-slate-600' : 'hover:shadow-2xl hover:-translate-y-1.5 active:translate-y-0.5'} flex flex-col bg-white`}
+            style={covered && isCandyView ? { backgroundColor: 'var(--candy-paper)' } : undefined}
         >
             {/* 頂部：姓名欄（白底，不搶內部色調） */}
-            <div className="py-2 px-3 text-center border-b-2 border-slate-200 bg-white">
+            <div className={`py-2 px-3 text-center border-b-2 border-slate-200 bg-white ${covered ? 'relative' : ''}`}>
                 <p className="text-4xl font-black text-slate-800 tracking-wider">
-                    {stat.name[0] + 'O' + stat.name.slice(2)}
+                    {displayName}
                 </p>
+                {covered && <span aria-hidden="true" className="absolute inset-x-0 top-full mt-3 text-lg font-bold text-slate-600">查看資料</span>}
             </div>
 
             {/* 🌟 上半部：微凸立體面（0 時為白底，有欠繳時套用本次色階） */}
-            <div className={`flex-1 py-4 flex items-center justify-center shadow-[inset_0_2px_4px_rgba(255,255,255,0.8)] ${
+            <div className={`${covered ? 'invisible' : ''} flex-1 py-4 flex items-center justify-center shadow-[inset_0_2px_4px_rgba(255,255,255,0.8)] ${
                 stat.currentMissingCount === 0 
                     ? 'bg-white text-slate-800' 
                     : `${currentColors.bg} ${currentColors.countText}`
@@ -3734,10 +3752,10 @@ const App = () => {
             </div>
 
             {/* 🌟 中間物理切槽分割線：灰色雙向邊界 */}
-            <div className="w-full border-t-2 border-b border-t-slate-300 border-b-slate-100"></div>
+            <div className={`${covered ? 'invisible' : ''} w-full border-t-2 border-b border-t-slate-300 border-b-slate-100`}></div>
 
             {/* 🌟 下半部：內凹儀表槽（0 時為白底，有欠繳時套用前次色階 + 內陰影） */}
-            <div className={`flex-1 py-3 flex flex-col items-center justify-center shadow-inner ${
+            <div className={`${covered ? 'invisible' : ''} flex-1 py-3 flex flex-col items-center justify-center shadow-inner ${
                 stat.legacyMissingCount === 0 
                     ? 'bg-white text-slate-800' 
                     : `${legacyColors.bg} ${legacyColors.countText}`
