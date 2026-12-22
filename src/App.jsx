@@ -1816,6 +1816,14 @@ const App = () => {
   const [editingAssignmentName, setEditingAssignmentName] = useState('');
   const [missingStudent, setMissingStudent] = useState(null);
   const [revealedMissingStats, setRevealedMissingStats] = useState(() => new Set());
+  const missingStatsTimers = useRef(new Map());
+  useEffect(() => {
+    const timers = missingStatsTimers.current;
+    return () => {
+      timers.forEach(clearTimeout);
+      timers.clear();
+    };
+  }, []);
   const [newAssignmentDate, setNewAssignmentDate] = useState(getTodayDate());
   const [authTimeout, setAuthTimeout] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -2009,6 +2017,36 @@ const App = () => {
   const [unlockClicks, setUnlockClicks] = useState({});
   const confirmationHeading = useRef(null);
   const [jumpTarget, setJumpTarget] = useState(null);
+  const stopMissingStatsTimer = (studentId) => {
+    const timer = missingStatsTimers.current.get(studentId);
+    if (timer === undefined) return;
+    clearTimeout(timer);
+    missingStatsTimers.current.delete(studentId);
+  };
+
+  const hideMissingStats = (studentId) => {
+    stopMissingStatsTimer(studentId);
+    setRevealedMissingStats(previous => {
+      if (!previous.has(studentId)) return previous;
+      const next = new Set(previous);
+      next.delete(studentId);
+      return next;
+    });
+  };
+
+  const revealMissingStats = (studentId) => {
+    stopMissingStatsTimer(studentId);
+    setRevealedMissingStats(previous => new Set(previous).add(studentId));
+    missingStatsTimers.current.set(studentId, setTimeout(() => hideMissingStats(studentId), 3000));
+  };
+
+  const closeMissingDetails = () => {
+    if (!isJg83 && authMode === 'GUEST' && missingStudent) {
+      hideMissingStats(missingStudent.id);
+    }
+    setMissingStudent(null);
+  };
+
   const jumpToMissing = ({ date, assignmentId }) => {
     if (!allAssignmentsByDate[date]?.some(a => a.id === assignmentId)) return;
     const month = date.slice(5, 7);
@@ -2016,7 +2054,7 @@ const App = () => {
     setSelectedMonth(month);
     setSelectedDisplayDate(date);
     setFocusedStudentId(null);
-    setMissingStudent(null);
+    closeMissingDetails();
     setJumpTarget(date);
   };
   useEffect(() => {
@@ -3266,7 +3304,7 @@ const App = () => {
      {dashboardStudent && ( <StudentHistoryModal student={dashboardStudent} allAssignmentsByDate={allAssignmentsByDate} bankBalance={bankData[dashboardStudent.id]} semesterId={selectedSemester} puzzleView={isPuzzleView} onClose={() => setDashboardStudent(null)} /> )}
      {confirmationModal && ( <ConfirmationModal title={confirmationModal.title} message={confirmationModal.message} onConfirm={executeDelete} onCancel={() => setConfirmationModal(null)} confirmTitle={confirmationModal.confirmTitle} confirmColor={confirmationModal.confirmColor} puzzleView={usesJg82ClassTools} /> )}
      
-     {missingStudent && missingStudent.missingCount > 0 && ( <MissingDetailsModal onJump={jumpToMissing} student={students.find(s => s.id === missingStudent.id)} missingStats={studentMissingStats} onClose={() => setMissingStudent(null)} handleDeleteStudentGlobalData={handleDeleteStudentGlobalData} auth={auth} db={db} userId={userId} allAssignmentsByDate={allAssignmentsByDate} setAlertMessage={setAlertMessage} isOffline={isOffline} authMode={authMode} updateBankBalance={updateBankBalance} setRewardState={setRewardState} puzzleView={isPuzzleView} /> )}
+     {missingStudent && missingStudent.missingCount > 0 && ( <MissingDetailsModal onJump={jumpToMissing} student={students.find(s => s.id === missingStudent.id)} missingStats={studentMissingStats} onClose={closeMissingDetails} handleDeleteStudentGlobalData={handleDeleteStudentGlobalData} auth={auth} db={db} userId={userId} allAssignmentsByDate={allAssignmentsByDate} setAlertMessage={setAlertMessage} isOffline={isOffline} authMode={authMode} updateBankBalance={updateBankBalance} setRewardState={setRewardState} puzzleView={isPuzzleView} /> )}
     {syncData && (
       <SyncTasksModal 
         candidates={syncData.candidates} 
@@ -3704,8 +3742,9 @@ const App = () => {
     const displayName = stat.name[0] + 'O' + stat.name.slice(2);
     const openCard = () => {
         if (covered) {
-            setRevealedMissingStats(previous => new Set(previous).add(stat.id));
+            revealMissingStats(stat.id);
         } else if (stat.missingCount > 0) {
+            if (publicStats) stopMissingStatsTimer(stat.id);
             setMissingStudent(stat);
         }
     };
