@@ -1593,10 +1593,10 @@ const MissingDetailsModal = ({ onJump, student, missingStats, onClose, handleDel
         });
         const compareName = (a, b) => a.assignmentName.localeCompare(b.assignmentName, 'zh-TW');
         const compareDate = (a, b) => a.date.localeCompare(b.date);
-        return items.sort(puzzleView && sortBy === 'date'
+        return items.sort(!isJg83 && sortBy === 'date'
             ? (a, b) => compareDate(a, b) || compareName(a, b)
             : (a, b) => compareName(a, b) || compareDate(a, b));
-    }, [allAssignmentsByDate, student.id, puzzleView, sortBy]);
+    }, [allAssignmentsByDate, student.id, sortBy]);
     const numColumns = 4; 
     const columns = useMemo(() => { 
         if (detailedMissingItems.length === 0) return []; 
@@ -1726,7 +1726,13 @@ const MissingDetailsModal = ({ onJump, student, missingStats, onClose, handleDel
                     <button onClick={onClose} className="absolute -top-2 -right-2 text-gray-500 hover:text-gray-800 text-4xl p-2 rounded-full"> <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg> </button> 
                 </div> 
                 <div className={`p-4 rounded-xl mb-4 shadow-md border-l-8 ${colorClasses.bg} ${colorClasses.border} text-center`}> <div className={`text-4xl font-semibold ${colorClasses.text}`}>累積總計：<span className={`ml-2 font-black ${colorClasses.countText} text-5xl`}>{missingCount}</span> 次</div> </div> 
-                <div className="flex justify-between items-center mb-2 border-b pb-2"> <h4 className="text-3xl font-bold text-gray-800">詳細未訂正項目 ({detailedMissingItems.length} 筆紀錄):</h4> {authMode === 'ADMIN' && <button onClick={handleToggleSelectAll} className="text-2xl font-medium text-blue-600 hover:text-blue-800 transition">{selectedItemIds.length === detailedMissingItems.length ? '取消全選' : '全選'}</button>} </div> 
+                <div className="flex justify-between items-center mb-2 border-b pb-2"> <h4 className="text-3xl font-bold text-gray-800">詳細未訂正項目 ({detailedMissingItems.length} 筆紀錄):</h4> {!isJg83 ? <div className="flex flex-wrap items-center justify-end gap-3">
+                    <label className="flex items-center gap-2 text-2xl font-medium text-gray-700">排序 <select value={sortBy} onChange={event => setSortBy(event.target.value)} className="rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-2xl text-gray-800">
+                        <option value="date">日期</option>
+                        <option value="name">作業名稱</option>
+                    </select></label>
+                    {authMode === 'ADMIN' && <button onClick={handleToggleSelectAll} className="text-2xl font-medium text-blue-600 hover:text-blue-800 transition">{selectedItemIds.length === detailedMissingItems.length ? '取消全選' : '全選'}</button>}
+                </div> : authMode === 'ADMIN' && <button onClick={handleToggleSelectAll} className="text-2xl font-medium text-blue-600 hover:text-blue-800 transition">{selectedItemIds.length === detailedMissingItems.length ? '取消全選' : '全選'}</button>} </div>
                 <div className="flex-1 overflow-y-auto"> 
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-x-4"> 
                         {columns.map((columnItems, colIndex) => ( <ul key={colIndex} className={`divide-y divide-gray-200 rounded-lg ${colIndex % 2 === 0 ? 'bg-white' : 'bg-gray-100'}`}> {columnItems.map((item) => { const isSelected = selectedItemIds.includes(item.assignmentId); return ( <li key={item.assignmentId} className={`p-3 flex items-center gap-3 text-3xl text-gray-700 cursor-pointer transition duration-100 ${isSelected ? 'bg-blue-200' : 'hover:bg-blue-50'}`}>
@@ -3277,7 +3283,7 @@ const App = () => {
            <div className="jg82-puzzle-heading">
              <div className="jg82-brandmark">
                <PuzzleMark />
-               <time dateTime="2026-12-22" aria-label="版本 12.22.26" title="12.22.26｜教師管理大字版・圓圈綠勾直接切換">12.22.26</time>
+               <time dateTime="2026-12-22" aria-label="版本 12.22.26" title="12.22.26｜教師管理大字版・圓圈綠勾直接切換・未訂正排序">12.22.26</time>
              </div>
              <div>
                <h1>學習拼圖 <small>JG82 六甲</small></h1>
