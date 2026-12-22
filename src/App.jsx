@@ -478,6 +478,7 @@ const RewardOverlay = ({ type, onClose }) => {
 
 const useStudentBank = (db, isAuthReady, isOffline, students, selectedAcademicYear = '115') => {
   const [bankData, setBankData] = useState({});
+  const bankRosterDependency = isJg83 || isOffline ? students : null;
 
   useEffect(() => {
     if (isOffline) {
@@ -508,7 +509,7 @@ const useStudentBank = (db, isAuthReady, isOffline, students, selectedAcademicYe
     });
 
     return () => unsubscribe();
-  }, [isAuthReady, db, isOffline, students, selectedAcademicYear]);
+  }, [isAuthReady, db, isOffline, bankRosterDependency, selectedAcademicYear]);
 
   const updateBankBalance = useCallback(async (studentId, goldChange, silverChange, bronzeChange, markGoldClaimedSemester = null) => {
     if (isOffline) {
@@ -1784,7 +1785,18 @@ const useCategories = (db, userId, isAuthReady, setAlertMessage, isOffline, stud
    const [loadingCategories, setLoadingCategories] = useState(true); 
    const getInitialSubmissionStatus = useMemo(() => students.reduce((status, student) => { status[student.id] = true; return status; }, {}), [students]); 
    const initializeCategories = useCallback(async (db, userId) => { if (!db || !userId) return; setLoadingCategories(true); const path = getCategoryCollectionPath(); const categoriesCollection = collection(db, path); try { const snapshot = await getDocs(categoriesCollection); if (snapshot.empty) { const batchPromises = INITIAL_CATEGORIES.map(cat => { const newDocRef = doc(categoriesCollection); return setDoc(newDocRef, { ...cat, createdAt: Timestamp.now() }); }); await Promise.all(batchPromises); } } catch (e) { console.error("Error initializing categories:", e); } setLoadingCategories(false); }, []); 
-   useEffect(() => { if (isOffline) { setCategories(INITIAL_CATEGORIES.map((cat, i) => ({ ...cat, id: `offline-cat-${i}` }))); setLoadingCategories(false); return; } if (isAuthReady && db && userId) { initializeCategories(db, userId); const path = getCategoryCollectionPath(); const unsubscribe = onSnapshot(collection(db, path), (snapshot) => { const loadedCategories = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })); loadedCategories.sort((a, b) => (a.order || 0) - (b.order || 0)); setCategories(loadedCategories); setLoadingCategories(false); }, (e) => { console.error("Error fetching categories:", e); if (e.code !== 'permission-denied') { setAlertMessage("讀取作業項目清單時發生錯誤。"); } setLoadingCategories(false); }); return () => unsubscribe(); } }, [isAuthReady, db, userId, setAlertMessage, initializeCategories, isOffline]);
+   useEffect(() => { if (isOffline) { setCategories(INITIAL_CATEGORIES.map((cat, i) => ({ ...cat, id: `offline-cat-${i}` }))); setLoadingCategories(false); return; } if (isAuthReady && db && userId) { if (isJg83) initializeCategories(db, userId);
+     const path = getCategoryCollectionPath();
+     let checkedInitialCategories = false;
+     const unsubscribe = onSnapshot(collection(db, path), {includeMetadataChanges: !isJg83}, (snapshot) => {
+       if (!isJg83) {
+         if (snapshot.metadata.fromCache) return;
+         if (!checkedInitialCategories) {
+           checkedInitialCategories = true;
+           if (snapshot.empty) { void initializeCategories(db, userId); return; }
+         }
+       }
+       const loadedCategories = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })); loadedCategories.sort((a, b) => (a.order || 0) - (b.order || 0)); setCategories(loadedCategories); setLoadingCategories(false); }, (e) => { console.error("Error fetching categories:", e); if (e.code !== 'permission-denied') { setAlertMessage("讀取作業項目清單時發生錯誤。"); } setLoadingCategories(false); }); return () => unsubscribe(); } }, [isAuthReady, db, userId, setAlertMessage, initializeCategories, isOffline]);
    const addCategory = useCallback(async (name) => { const trimmedName = name.trim(); if (!trimmedName) return false; if (categories.some(c => c.name === trimmedName)) { setAlertMessage(`科目模板「${trimmedName}」已經存在。`); return false; } if (isOffline) { const newOrder = categories.length > 0 ? categories[categories.length - 1].order + 1 : 0; setCategories(prev => [...prev, { id: `offline-cat-${Date.now()}`, name: trimmedName, order: newOrder }]); return true; } if (!db || !userId) return false; const newDocRef = doc(collection(db, getCategoryCollectionPath())); const newOrder = categories.length > 0 ? categories[categories.length - 1].order + 1 : 0; try { await setDoc(newDocRef, { name: trimmedName, order: newOrder, createdAt: Timestamp.now() }); return true; } catch (e) { console.error("Error adding category:", e); setAlertMessage("新增科目模板失敗。"); return false; } }, [db, userId, categories, setAlertMessage, isOffline]); const deleteCategory = useCallback(async (categoryId, categoryName) => { if (!window.confirm(`確定要刪除科目模板「${categoryName}」嗎？此操作只會將該科目從「自動新增」清單中移除。`)) return; if (isOffline) { setCategories(prev => prev.filter(c => c.id !== categoryId)); setAlertMessage(`科目模板「${categoryName}」已刪除 (離線)。`); return; } if (!db || !userId) return; try { await deleteDoc(doc(db, getCategoryCollectionPath(), categoryId)); setAlertMessage(`科目模板「${categoryName}」已刪除。`); } catch (e) { console.error("Error deleting category:", e); setAlertMessage("刪除科目模板失敗。"); } }, [db, userId, setAlertMessage, isOffline]); const editCategory = useCallback(async (categoryId, currentName, newName) => { const trimmedName = newName.trim(); if (!trimmedName || trimmedName === currentName) return; if (categories.some(c => c.name === trimmedName && c.id !== categoryId)) { setAlertMessage(`科目模板「${trimmedName}」已經存在。`); return; } if (isOffline) { setCategories(prev => prev.map(c => c.id === categoryId ? { ...c, name: trimmedName } : c)); return; } if (!db || !userId) return; try { await setDoc(doc(db, getCategoryCollectionPath(), categoryId), { name: trimmedName }, { merge: true }); setAlertMessage(`科目模板名稱已從「${currentName}」更新為「${trimmedName}」。`); } catch (e) { console.error("Error editing category:", e); setAlertMessage("編輯科目模板失敗。"); } }, [db, userId, categories, setAlertMessage, isOffline]); const moveCategory = useCallback(async (dragId, hoverId) => { const dragIndex = categories.findIndex(c => c.id === dragId); const hoverIndex = categories.findIndex(c => c.id === hoverId); if (dragIndex === -1 || hoverIndex === -1) return; const dragCategory = categories[dragIndex]; const hoverCategory = categories[hoverIndex]; if (isOffline) { const newCategories = [...categories]; newCategories[dragIndex] = { ...dragCategory, order: hoverCategory.order }; newCategories[hoverIndex] = { ...hoverCategory, order: dragCategory.order }; newCategories.sort((a, b) => a.order - b.order); setCategories(newCategories); return; } if (!db || !userId) return; const batch = writeBatch(db); const path = getCategoryCollectionPath(); batch.set(doc(db, path, dragCategory.id), { order: hoverCategory.order }, { merge: true }); batch.set(doc(db, path, hoverCategory.id), { order: dragCategory.order }, { merge: true }); try { await batch.commit(); } catch (e) { console.error("Error moving category:", e); setAlertMessage("調整項目順序失敗。"); } }, [db, userId, categories, setAlertMessage, isOffline]); return { categories, loadingCategories, addCategory, deleteCategory, editCategory, moveCategory, getInitialSubmissionStatus }; };
 
 // --- [主程式] App ---
@@ -2135,6 +2147,9 @@ const App = () => {
     return () => unsubscribeBroadcast();
   }, [db]);
 
+  // JG82 history and live board reuse the same semester snapshot. Category loading
+  // must not stop/restart this large listener; the global loading gate checks it separately.
+  const assignmentCategoryDependency = isJg83 ? loadingCategories : false;
   useEffect(() => { 
     if (isOffline) { setLoading(false); return; } 
     if (!isAuthReady || !db || !userId) return; 
@@ -2171,7 +2186,7 @@ const App = () => {
         } 
       }); 
       setAllAssignmentsByDate(groupedData); 
-      if (!loadingCategories) { setLoading(false); } 
+      if (!assignmentCategoryDependency) { setLoading(false); } 
     }, (e) => { 
       console.error("Error fetching assignments:", e); 
       if (e.code === 'permission-denied') { 
@@ -2183,7 +2198,7 @@ const App = () => {
       setLoading(false); 
     }); 
     return () => unsubscribe(); 
-  }, [isAuthReady, db, userId, loadingCategories, isOffline, selectedSemester, selectedAcademicYear]);
+  }, [isAuthReady, db, userId, assignmentCategoryDependency, isOffline, selectedSemester, selectedAcademicYear]);
 
   const assignmentsForSelectedDate = useMemo(() => { const assignments = allAssignmentsByDate[selectedDisplayDate] || []; return assignments.sort((a, b) => a.order - b.order); }, [allAssignmentsByDate, selectedDisplayDate]);
   const assignmentMap = useMemo(() => { return assignmentsForSelectedDate.reduce((acc, assignment) => { acc[assignment.assignmentName] = { id: assignment.id, submissionStatus: assignment.submissionStatus, makeupClaimed: assignment.makeupClaimed, lateCompletedDate: assignment.lateCompletedDate, deadlineMissed: assignment.deadlineMissed }; return acc; }, {}); }, [assignmentsForSelectedDate]);
@@ -3283,7 +3298,7 @@ const App = () => {
            <div className="jg82-puzzle-heading">
              <div className="jg82-brandmark">
                <PuzzleMark />
-               <time dateTime="2026-12-22" aria-label="版本 12.22.26" title="12.22.26｜教師管理大字版・圓圈綠勾直接切換・未訂正排序">12.22.26</time>
+               <time dateTime="2026-12-22" aria-label="版本 12.22.26" title="12.22.26｜六甲同步讀取最佳化・教師管理大字版・未訂正排序">12.22.26</time>
              </div>
              <div>
                <h1>學習拼圖 <small>JG82 六甲</small></h1>
