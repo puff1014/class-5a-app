@@ -3303,7 +3303,7 @@ const App = () => {
            <div className="jg82-puzzle-heading">
              <div className="jg82-brandmark">
                <PuzzleMark />
-               <time dateTime="2026-12-22" aria-label="版本 12.22.26">12.22.26</time>
+               <time dateTime="2026-12-22" aria-label="版本 12.22.26" title="12.22.26｜教師管理大字版">12.22.26</time>
              </div>
              <div>
                <h1>學習拼圖 <small>JG82 六甲</small></h1>

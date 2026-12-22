@@ -71,7 +71,7 @@ export default function Jg82TeacherManagement({
   const [section, setSection] = useState(initialSection);
   return (
     <div className="jg82-dialog-backdrop">
-      <section className="jg82-exam-dialog" role="dialog" aria-modal="true" data-report={section === 0} data-deadline={section === 6}
+      <section className="jg82-exam-dialog jg82-management-dialog" role="dialog" aria-modal="true" data-report={section === 0} data-deadline={section === 6}
                aria-labelledby="jg82-management-title" onKeyDown={event => { if (event.key === 'Escape') close(); }}>
         <header><h2 id="jg82-management-title">{title}</h2><button type="button" onClick={close} autoFocus>關閉</button></header>
         <nav className="jg82-management-tabs" aria-label={`${title}功能`}>

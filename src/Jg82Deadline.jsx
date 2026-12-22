@@ -1,5 +1,4 @@
 import {useEffect, useMemo, useState, useRef} from 'react';
-import {createPortal} from 'react-dom';
 import {doc, onSnapshot, setDoc} from 'firebase/firestore';
 import {deadlineKey,homeworkDate,parseDeadlineInput,deadlineOverride,matrixTemporary,changeDeadlineMatrix,unlimitedDeadline} from '../lib/jg82-deadline';
 
@@ -58,39 +57,64 @@ function TimeInput({value,onCommit,label,allowUnlimited=true,onMove,onAdvance,re
     }} />;
 }
 
-function BatchMenu({label,menuLabel,onApply,batch,all=false}) {
-  const [position,setPosition]=useState(null);
-  const anchor=useRef(null);
-  const popup=useRef(null);
-  useEffect(()=>{
-    if(!position)return;
-    const close=event=>{
-      if(event.type==='keydown'&&event.key!=='Escape')return;
-      if(event.type==='pointerdown'&&(anchor.current?.contains(event.target)||popup.current?.contains(event.target)))return;
-      setPosition(null);
-    };
-    document.addEventListener('pointerdown',close);
-    document.addEventListener('keydown',close);
-    window.addEventListener('resize',close);
-    document.addEventListener('wheel',close,true);
-    return ()=>{
-      document.removeEventListener('pointerdown',close);
-      document.removeEventListener('keydown',close);
-      window.removeEventListener('resize',close);
-      document.removeEventListener('wheel',close,true);
-    };
-  },[position]);
-  return <div className="jg82-deadline-menu">
-    <button className="jg82-deadline-menu-trigger" type="button" ref={anchor} title={menuLabel} aria-label={menuLabel} aria-expanded={!!position} onClick={()=>{
-      if(position){setPosition(null);return;}
-      const rect=anchor.current.getBoundingClientRect();
-      setPosition({left:Math.max(8,Math.min(rect.left,window.innerWidth-166)),top:Math.max(8,rect.bottom+124<=window.innerHeight?rect.bottom:rect.top-116)});
-    }}>{label}<span aria-hidden="true"> ▾</span></button>
-    {position&&createPortal(<div ref={popup} className="jg82-deadline-menu-options" style={position}>
-      {[['套用 '+(batch===unlimitedDeadline?'不限':batch),batch],['不限',unlimitedDeadline],['恢復常態','']].map(([name,value],i)=>
-        <button type="button" key={i} disabled={i===0&&!batch} onClick={()=>{onApply(value);setPosition(null);}}>{all&&i===0?'全部 '+name:name}</button>)}
-    </div>,document.body)}
-  </div>;
+// The single-click action waits briefly so a double-click can enter editing
+// without first changing the saved status. All edits remain local until Save.
+function MatrixCell({value,kind,label,onCommit,onCycle,onMove,onAdvance,register,onInvalid,onPending}) {
+  const [draft,setDraft]=useState(null);
+  const [editing,setEditing]=useState(false);
+  const timer=useRef(null);
+  const input=useRef(null);
+  const pendingCallback=useRef(onPending);
+  pendingCallback.current=onPending;
+  function cancelClick() {
+    if(timer.current!==null){clearTimeout(timer.current);timer.current=null;pendingCallback.current(false);}
+  }
+  useEffect(()=>()=>cancelClick(),[]);
+  const display=draft??(value===unlimitedDeadline?'不限':value??'');
+  const parsed=draft===null?value:parseDeadlineInput(draft);
+  const invalid=parsed===undefined;
+  function beginEdit(first) {
+    cancelClick();setEditing(true);
+    if(first!==undefined){setDraft(first);onInvalid(parseDeadlineInput(first)===undefined);}
+    else requestAnimationFrame(()=>input.current?.select());
+  }
+  function commit() {
+    if(invalid)return false;
+    if(draft!==null)onCommit(parsed);
+    setDraft(null);setEditing(false);onInvalid(false);return true;
+  }
+  return <input type="text" inputMode="numeric" className="jg82-time-input jg82-matrix-input" ref={el=>{input.current=el;register(el);}}
+    aria-label={label} aria-invalid={invalid||undefined} data-editing={editing} readOnly={!editing} value={display} placeholder="—"
+    title={label+'：'+(kind==='routine'?'常態':kind==='custom'?'今日自訂':kind==='unlimited'?'今日不限':'沒有常態限制')+'；單擊切換、雙擊修改'}
+    onClick={e=>{
+      if(editing)return;
+      if(e.detail>1){cancelClick();return;}
+      cancelClick();onPending(true);
+      timer.current=setTimeout(()=>{timer.current=null;pendingCallback.current(false);onCycle();},350);
+    }}
+    onDoubleClick={e=>{e.preventDefault();beginEdit();}}
+    onChange={e=>{setDraft(e.target.value);onInvalid(parseDeadlineInput(e.target.value)===undefined);}}
+    onBlur={()=>{if(editing)commit();}}
+    onKeyDown={e=>{
+      if(e.key==='Escape'&&(editing||timer.current!==null)){e.stopPropagation();cancelClick();setDraft(null);setEditing(false);onInvalid(false);return;}
+      if(e.key==='Delete'&&(!editing||e.currentTarget.selectionStart===0&&e.currentTarget.selectionEnd===display.length)){
+        e.preventDefault();cancelClick();setEditing(false);setDraft(null);onInvalid(false);onCommit('');return;
+      }
+      if(!editing){
+        if(e.key==='Enter'||e.key==='F2'){e.preventDefault();beginEdit();}
+        else if(e.key===' '){e.preventDefault();cancelClick();onCycle();}
+        else if(/^[0-9０-９]$/.test(e.key)&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();beginEdit(e.key);}
+        return;
+      }
+      if(e.key==='Enter'){e.preventDefault();if(commit())onMove?.();}
+      if(e.key==='Tab'){if(!commit()||onAdvance?.(e.shiftKey))e.preventDefault();}
+    }}/>;
+}
+
+function nextMatrixStatus(kinds,batch) {
+  if(kinds.length&&kinds.every(k=>k==='unlimited'))return '';
+  if(kinds.length&&kinds.every(k=>k==='custom'))return unlimitedDeadline;
+  return batch||unlimitedDeadline;
 }
 
 export default function DeadlineEditor({settings,students,assignments=[],close}) {
@@ -106,6 +130,7 @@ export default function DeadlineEditor({settings,students,assignments=[],close})
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [invalid,setInvalid]=useState({});
+  const [pending,setPending]=useState({});
   const [revisions,setRevisions]=useState({});
   const inputs=useRef({});
 
@@ -122,9 +147,18 @@ export default function DeadlineEditor({settings,students,assignments=[],close})
   }
   const starts=Object.fromEntries(ids.map(id=>[id,rule?.starts?.[id]??today]));
   const draftRule={ids,time,starts,temporary:matrix};
+  function cellKind(id,assignmentId){
+    const override=deadlineOverride(draftRule,today,id,assignmentId);
+    return override===unlimitedDeadline?'unlimited':override!==undefined?'custom':ids.includes(id)&&time?'routine':'none';
+  }
+  function cycle(targetIds,targetTasks,allTasks=false){
+    const kinds=targetIds.flatMap(id=>targetTasks.map(task=>cellKind(id,task)));
+    apply(targetIds,targetTasks,nextMatrixStatus(kinds,invalid.batch?'':batch),allTasks);
+  }
   async function submit(event) {
     event.preventDefault();
     if(homeworkDate(new Date())!==today){setError('日期已變更，請重新開啟設定。');return;}
+    if(Object.values(pending).some(Boolean))return;
     if(Object.values(invalid).some(Boolean)||ids.length&&!parseDeadlineInput(time,false)){setError('請先修正時間格式。');return;}
     setBusy(true);setError('');
     try{
@@ -154,24 +188,23 @@ export default function DeadlineEditor({settings,students,assignments=[],close})
         </section>
         <section className="jg82-deadline-today">
           <div className="jg82-deadline-line"><h3>今日全班作業截止時間表</h3><span>{today}</span></div>
-          <p>直接輸入 830 或 1230；0＝不限。Delete 恢復常態。座號及作業名稱可批次調整。</p>
+          <p>單擊切換狀態｜雙擊修改時間（830、1230；0＝不限）｜Delete 恢復常態｜點座號、作業名稱可批次調整</p>
           <div className="jg82-deadline-matrix-scroll">
-            <table className="jg82-deadline-matrix" style={{width:114+assignments.length*110}}><thead><tr><th>座號／姓名</th>
-              {assignments.map(a=><th key={a.id}><BatchMenu label={a.assignmentName} menuLabel={'全班：'+a.assignmentName} batch={invalid.batch?'':batch} onApply={v=>apply(studentIds,[a.id],v)}/></th>)}
+            <table className="jg82-deadline-matrix" style={{width:145+assignments.length*120}}><colgroup><col style={{width:145}}/>{assignments.map(a=><col key={a.id}/>)}</colgroup><thead><tr><th>座號／姓名</th>
+              {assignments.map(a=><th key={a.id}><button type="button" className="jg82-matrix-heading" aria-label={'全班：'+a.assignmentName} title={a.assignmentName+'（點擊批次切換）'} onClick={()=>cycle(studentIds,[a.id])}>{a.assignmentName}</button></th>)}
             </tr></thead><tbody>
               {roster.map((s,row)=>{
                 const id=String(s.id);
-                return <tr key={id}><th><BatchMenu label={<>{id}號 <small>{s.name}</small></>} menuLabel={id+'號全部作業'} batch={invalid.batch?'':batch} all onApply={v=>apply([id],assignmentIds,v,true)}/></th>
+                return <tr key={id}><th><button type="button" className="jg82-matrix-heading" aria-label={id+'號全部作業'} title={id+'號 '+s.name+'（點擊批次切換）'} onClick={()=>cycle([id],assignmentIds,true)}>{id}號 <small>{s.name}</small></button></th>
                   {assignments.map((a,col)=>{
                     const override=deadlineOverride(draftRule,today,id,a.id);
                     const base=ids.includes(id)?time:'';
                     const value=override??base;
-                    const kind=override===unlimitedDeadline?'unlimited':override!==undefined?'custom':base?'routine':'none';
+                    const kind=cellKind(id,a.id);
                     const key=JSON.stringify([id,a.id]);
                     return <td key={a.id}><div className="jg82-deadline-cell" data-kind={kind}>
-                      <TimeInput key={revisions[key]??0} value={value} label={id+'號 '+a.assignmentName+' 截止時間'} onCommit={v=>setMatrix(prev=>changeDeadlineMatrix(prev,[id],[a.id],v))} onInvalid={v=>invalidChange(key,v)}
+                      <MatrixCell key={revisions[key]??0} value={value} kind={kind} label={id+'號 '+a.assignmentName+' 截止時間'} onCommit={v=>setMatrix(prev=>changeDeadlineMatrix(prev,[id],[a.id],v))} onCycle={()=>setMatrix(prev=>changeDeadlineMatrix(prev,[id],[a.id],nextMatrixStatus([cellKind(id,a.id)],invalid.batch?'':batch)))} onInvalid={v=>invalidChange(key,v)} onPending={v=>setPending(prev=>({...prev,[key]:v}))}
                         register={el=>{inputs.current[key]=el;}} onMove={()=>{if(roster[row+1])inputs.current[JSON.stringify([String(roster[row+1].id),a.id])]?.focus();}} onAdvance={back=>{const position=row*assignments.length+col+(back?-1:1);const nextStudent=roster[Math.floor(position/assignments.length)];const nextTask=assignments[position%assignments.length];const target=nextStudent&&nextTask&&inputs.current[JSON.stringify([String(nextStudent.id),nextTask.id])];if(target){target.focus();return true;}return false;}}/>
-                      <BatchMenu label="⋯" menuLabel={id+'號 '+a.assignmentName+' 選項'} batch={invalid.batch?'':batch} onApply={v=>apply([id],[a.id],v)}/>
                     </div></td>;
                   })}
                 </tr>;
@@ -184,7 +217,7 @@ export default function DeadlineEditor({settings,students,assignments=[],close})
       </div>
       <div className="jg82-deadline-footer"><p>今日設定隔日自動失效。圓圈綠勾仍算準時；既有勾選不會自動改色。</p>
         {error&&<p role="alert">{error}</p>}
-        <div className="jg82-deadline-actions"><button type="submit" className="jg82-management-primary" disabled={Object.values(invalid).some(Boolean)}>儲存設定</button><button type="button" onClick={close}>取消</button></div>
+        <div className="jg82-deadline-actions"><button type="submit" className="jg82-management-primary" disabled={Object.values(invalid).some(Boolean)||Object.values(pending).some(Boolean)}>儲存設定</button><button type="button" onClick={close}>取消</button></div>
       </div>
     </fieldset>
   </form>;
