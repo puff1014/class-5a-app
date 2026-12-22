@@ -2528,38 +2528,24 @@ const App = () => {
   }, [auth, selectedDisplayDate, dailySettlements, assignmentsForSelectedDate, students, db, isOffline, updateBankBalance, isDaySettled]);
 
   // 🌟【關鍵修復】防止銅幣重複發放、防止狀態儲存失敗回滾
-  const [deadlineChoice,setDeadlineChoice] = useState(null);
-  const excuseDeadline = useCallback(async ({assignment,studentId,date}) => {
-    if (isJg83 || authMode !== 'ADMIN' || date !== homeworkDate(new Date()) ||
-        dailySettlements[date]?.isSettled) return;
-    try {
-      if (isOffline) {
-        setAllAssignmentsByDate(prev=>({...prev,[date]:prev[date].map(a=>a.id!==assignment.id ||
-          a.submissionStatus?.[studentId]!==true ? a : {...a,deadlineMissed:{...a.deadlineMissed,[studentId]:false}})}));
-      } else {
-        if (!settlementsReady || !auth?.currentUser) throw new Error('請確認教師登入及資料同步。');
-        const input={action:'excuseOverTarget',date,assignmentId:assignment.id,studentId};
-        if (jg82BankEnabled) await requestJg82Correction(input,auth.currentUser);
-        else await requestJg82FirestoreCorrection(db,input,{role:'teacher'});
-      }
-      setDeadlineChoice(null);
-    } catch(error) {setAlertMessage(error.message);}
-  },[authMode,auth,db,isOffline,settlementsReady,dailySettlements]);
-
-  const handleToggleSubmission = useCallback(async (assignment, studentId, currentStatus, skipChoice=false) => {
+  const handleToggleSubmission = useCallback(async (assignment, studentId, currentStatus) => {
       const assignmentData = !isOffline ? assignment : (assignmentMap[assignment.assignmentName] ?? Object.values(assignmentMap).find(a=>a.id===assignment.id));
       if (!assignmentData) return; 
       
       const settledData = dailySettlements[selectedDisplayDate];
       const isSettled = settledData?.isSettled || false;
       const isStrictMode = isSettled === true;
-      if (!skipChoice && !isJg83 && authMode==='ADMIN' && !isStrictMode &&
+      // Teachers can remove today's target-time marker directly, without
+      // reopening the completion or changing settlement/account history.
+      const clearTargetMarker = !isJg83 && authMode==='ADMIN' && !isStrictMode &&
           selectedDisplayDate===homeworkDate(new Date()) && currentStatus===true &&
-          assignmentData.deadlineMissed?.[studentId]===true) {
-          setDeadlineChoice({assignment:assignmentData,studentId,date:selectedDisplayDate});
+          assignmentData.deadlineMissed?.[studentId]===true;
+      if (clearTargetMarker && isOffline) {
+          setAllAssignmentsByDate(prev=>({...prev,[selectedDisplayDate]:(prev[selectedDisplayDate]||[]).map(a=>
+              a.id!==assignmentData.id || a.submissionStatus?.[studentId]!==true
+              ? a : {...a,deadlineMissed:{...a.deadlineMissed,[studentId]:false}})}));
           return;
       }
-
 
       if (isJg83 && !isOffline) {
           const cellKey = `${studentId}-${assignmentData.id}`;
@@ -2680,8 +2666,10 @@ const App = () => {
               const teacherUser = teacher ? auth?.currentUser : null;
               if (teacher && !teacherUser) throw new Error('教師登入狀態已失效。');
               if (jg82BankEnabled && !teacher && !await ensureJg82Session(studentId)) return;
-              const input = {action:'toggle', assignmentId:assignmentData.id, studentId, date:selectedDisplayDate,
-                  expectedStatus:currentStatus ?? true, expectedSettled:isStrictMode};
+              const input = clearTargetMarker
+                  ? {action:'excuseOverTarget',assignmentId:assignmentData.id,studentId,date:selectedDisplayDate}
+                  : {action:'toggle', assignmentId:assignmentData.id, studentId, date:selectedDisplayDate,
+                      expectedStatus:currentStatus ?? true, expectedSettled:isStrictMode};
               const {reward} = jg82BankEnabled
                   ? await requestJg82Correction(input,teacherUser)
                   : await requestJg82FirestoreCorrection(db,input,teacher ? {role:'teacher'} : {role:'student',studentId});
@@ -3223,20 +3211,6 @@ const App = () => {
    <DndProvider backend={HTML5Backend}>
    <div className={`min-h-screen flex flex-col overflow-x-hidden ${isCandyView ? 'jg82-candy-page' : 'bg-gray-100'}`}>
      {rewardState && ( <RewardOverlay type={rewardState.type} onClose={() => setRewardState(null)} /> )}
-     {authMode==='ADMIN' && deadlineChoice && <div className="jg82-dialog-backdrop">
-       <section className="jg82-exam-dialog" style={{width:'min(560px,94vw)'}} role="dialog" aria-modal="true" aria-label="調整圓圈綠勾">
-         <header><h2>調整圓圈綠勾</h2><button onClick={()=>setDeadlineChoice(null)}>關閉</button></header>
-         <p>{deadlineChoice.studentId}號 · {assignmentsForSelectedDate.find(a=>a.id===deadlineChoice.assignment.id)?.assignmentName ?? '作業'}</p>
-         <p>轉為普通綠勾只調整當日錢幣判定，不影響完成統計。</p>
-         <div className="jg82-deadline-actions" style={{flexWrap:'wrap'}}>
-           <button className="jg82-management-primary" onClick={()=>excuseDeadline(deadlineChoice)}>轉為普通綠勾</button>
-           <button onClick={()=>{const choice=deadlineChoice;setDeadlineChoice(null);if(choice.date===selectedDisplayDate)handleToggleSubmission(choice.assignment,choice.studentId,true,true);}}>改為未完成</button>
-           <button onClick={()=>setDeadlineChoice(null)}>取消</button>
-         </div>
-       </section>
-     </div>}
-
-     
      {authMode === 'ADMIN' && ((!isJg83 && showExamSettings) || (isCandyView && candySettingsSection !== null)) && (
        <Jg82TeacherManagement
          key={isCandyView ? 'candy' : 'puzzle'}
@@ -3303,7 +3277,7 @@ const App = () => {
            <div className="jg82-puzzle-heading">
              <div className="jg82-brandmark">
                <PuzzleMark />
-               <time dateTime="2026-12-22" aria-label="版本 12.22.26" title="12.22.26｜教師管理大字版">12.22.26</time>
+               <time dateTime="2026-12-22" aria-label="版本 12.22.26" title="12.22.26｜教師管理大字版・圓圈綠勾直接切換">12.22.26</time>
              </div>
              <div>
                <h1>學習拼圖 <small>JG82 六甲</small></h1>
