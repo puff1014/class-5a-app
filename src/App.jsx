@@ -14,6 +14,7 @@ import Jg82Toolbar from './Jg82Toolbar';
 import { Jg82BroadcastEditor, Jg82BroadcastNotice, legacyBroadcastSettings } from './Jg82Broadcast';
 import { jgFeedback, jgReportIcon, jgSmall } from './Jg82HistoryArt';
 import './jg82-puzzle.css';
+import './jg82-missing-report.css';
 import { ensureJg82Session, clearJg82Session, jg82BankEnabled, jg82BankRequest } from './jg82BankSession';
 import Jg82BankEntry from './Jg82BankEntry';
 import Jg82HeaderLinks, { PuzzleMark } from './Jg82HeaderLinks';
@@ -925,8 +926,23 @@ const AllMissingAssignmentsModal = ({ students, allAssignmentsByDate, onClose, s
     const firstDay = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
     const [startDate, setStartDate] = useState(firstDay);
     const [endDate, setEndDate] = useState(getTodayDate());
-    const [selectedItemKeys, setSelectedItemKeys] = useState(new Set());
-    const [selectedStudentIds, setSelectedStudentIds] = useState(new Set());
+    const [legacyItemKeys, setSelectedItemKeys] = useState(new Set());
+    const [legacyStudentIds, setSelectedStudentIds] = useState(new Set());
+    const [onlyMissing, setOnlyMissing] = useState(false);
+    const [excludedItems, setExcludedItems] = useState(new Set());
+    const [excludedStudents, setExcludedStudents] = useState(new Set());
+    const detailKey = (studentId, detail) => isJg83
+        ? `${studentId}-${detail.date}-${detail.assignment}`
+        : JSON.stringify([String(studentId), detail.date, detail.id ?? detail.assignment]);
+    const byDate = (a,b) => a.date.localeCompare(b.date) || a.assignment.localeCompare(b.assignment, 'zh-TW');
+    const dateText = date => {
+        const parts = String(date).split('-');
+        return parts.length === 3 ? `${Number(parts[1])}/${Number(parts[2])}` : date;
+    };
+    const maskName = name => String(name ?? '').length > 1
+        ? String(name)[0] + 'O' + String(name).slice(2) : String(name ?? '');
+    const seatText = id => String(id).padStart(2,'0');
+
 
     const allMissingData = useMemo(() => {
         const stats = students.map(s => ({ id: s.id, name: s.name, missingCount: 0, missingDetails: [] }));
@@ -938,16 +954,25 @@ const AllMissingAssignmentsModal = ({ students, allAssignmentsByDate, onClose, s
               students.forEach((student, index) => {
                 if (assignment.submissionStatus[student.id] === false) {
                   stats[index].missingCount += 1;
-                  stats[index].missingDetails.push({ date: date, assignment: assignment.assignmentName });
+                  stats[index].missingDetails.push({ date, assignment: assignment.assignmentName, id:assignment.id });
                 }
               });
             }
           });
         });
-        return stats.filter(s => s.missingCount > 0).sort((a, b) => b.missingCount - a.missingCount);
+        if (isJg83) return stats.filter(s => s.missingCount > 0).sort((a, b) => b.missingCount - a.missingCount);
+        return stats.sort((a,b)=>Number(a.id)-Number(b.id)).map(student=>({
+            ...student, missingDetails:student.missingDetails.sort(byDate),
+        }));
     }, [allAssignmentsByDate, students, startDate, endDate]);
 
+    const visibleStudents = !isJg83 && onlyMissing ? allMissingData.filter(s=>s.missingCount>0) : allMissingData;
+    const selectedItemKeys = isJg83 ? legacyItemKeys : new Set(allMissingData.flatMap(s=>
+        s.missingDetails.map(d=>detailKey(s.id,d)).filter(key=>!excludedItems.has(key))));
+    const selectedStudentIds = isJg83 ? legacyStudentIds : new Set(allMissingData.map(s=>s.id).filter(id=>!excludedStudents.has(id)));
+
     useEffect(() => {
+        if (!isJg83) return;
         const newKeys = new Set();
         const newStudentIds = new Set();
         allMissingData.forEach(s => {
@@ -961,6 +986,10 @@ const AllMissingAssignmentsModal = ({ students, allAssignmentsByDate, onClose, s
     }, [allMissingData]);
 
     const toggleItem = (key) => {
+        if (!isJg83) {
+            setExcludedItems(prev=>{const next=new Set(prev);if(next.has(key))next.delete(key);else next.add(key);return next;});
+            return;
+        }
         const next = new Set(selectedItemKeys);
         if (next.has(key)) next.delete(key);
         else next.add(key);
@@ -968,6 +997,10 @@ const AllMissingAssignmentsModal = ({ students, allAssignmentsByDate, onClose, s
     };
 
     const toggleStudent = (studentId) => {
+        if (!isJg83) {
+            setExcludedStudents(prev=>{const next=new Set(prev);if(next.has(studentId))next.delete(studentId);else next.add(studentId);return next;});
+            return;
+        }
         const next = new Set(selectedStudentIds);
         if (next.has(studentId)) next.delete(studentId);
         else next.add(studentId);
@@ -984,15 +1017,15 @@ const AllMissingAssignmentsModal = ({ students, allAssignmentsByDate, onClose, s
 
     // 列印專用：使用獨立視窗，避免主畫面的 fixed / vh 造成空白頁或裁切。
     const handlePrint = () => {
-        const validStudents = allMissingData
+        const validStudents = visibleStudents
             .filter(student => selectedStudentIds.has(student.id))
             .map(student => ({
                 ...student,
                 itemsToPrint: student.missingDetails
-                    .filter(d => selectedItemKeys.has(`${student.id}-${d.date}-${d.assignment}`))
-                    .sort((a, b) => a.assignment.localeCompare(b.assignment, 'zh-TW') || a.date.localeCompare(b.date))
+                    .filter(d => selectedItemKeys.has(detailKey(student.id,d)))
+                    .sort(isJg83 ? (a,b)=>a.assignment.localeCompare(b.assignment,'zh-TW')||a.date.localeCompare(b.date) : byDate)
             }))
-            .filter(student => student.itemsToPrint.length > 0)
+            .filter(student => !isJg83 || student.itemsToPrint.length > 0)
             .sort((a, b) => Number(a.id) - Number(b.id));
 
         if (!validStudents.length) {
@@ -1007,17 +1040,16 @@ const AllMissingAssignmentsModal = ({ students, allAssignmentsByDate, onClose, s
         const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({
             '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
         }[c]));
-        const dateText = date => {
-            const parts = String(date).split('-');
-            return parts.length === 3 ? `${Number(parts[1])}/${Number(parts[2])}` : date;
-        };
         const dateRange = `${startDate ? startDate.replace(/-/g, '/') : ''} - ${endDate ? endDate.replace(/-/g, '/') : ''}`;
         const studentHtml = validStudents.map(student => {
-            const maskedName = student.name[0] + 'O' + student.name.slice(2);
-            return `<section class="student-source" data-name="${escapeHtml(maskedName)}" data-count="${student.itemsToPrint.length}">
-                <div class="item-source">${student.itemsToPrint.map(detail =>
-                    `<div class="item"><span class="check"></span><span class="item-text"><strong>${escapeHtml(detail.assignment)}</strong> <small>(${escapeHtml(dateText(detail.date))})</small></span></div>`
-                ).join('')}</div></section>`;
+            const maskedName = maskName(student.name);
+            const heading = isJg83 ? maskedName : `${student.id}號 ${maskedName}`;
+            const itemsHtml = student.itemsToPrint.map(detail => isJg83
+                ? `<div class="item"><span class="check"></span><span class="item-text"><strong>${escapeHtml(detail.assignment)}</strong> <small>(${escapeHtml(dateText(detail.date))})</small></span></div>`
+                : `<div class="item"><span class="check"></span><span class="item-text"><small>${escapeHtml(dateText(detail.date))}</small><strong>${escapeHtml(detail.assignment)}</strong></span></div>`).join('');
+            return `<section class="student-source" data-name="${escapeHtml(heading)}" data-count="${student.itemsToPrint.length}"
+                data-empty="${student.missingCount ? '本次無列印項目' : '本區間所有作業皆已完成'}">
+                <div class="item-source">${itemsHtml}</div></section>`;
         }).join('');
         // 使用實際列印寬度測量每列高度，長清單拆頁但不縮小原本字體或間距。
         const html = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8" />
@@ -1042,6 +1074,7 @@ const AllMissingAssignmentsModal = ({ students, allAssignmentsByDate, onClose, s
         .item-text { min-width:0; overflow-wrap:anywhere; }
         .item strong { font-size:16px; font-weight:700; }
         .item small { font-size:14px; color:#555; font-weight:600; white-space:normal; }
+        ${!isJg83 ? '.items{flex:none;column-gap:14px}.item-text{display:flex;align-items:baseline;gap:6px}.item small{white-space:nowrap;flex:none;color:#222}.item strong{min-width:0}.empty-items{grid-column:1/-1;font-size:18px;font-weight:600;padding:8px 0}' : ''}
         .signature { margin-top:auto; padding-top:8px; border-top:2px solid #e5e7eb; display:flex; justify-content:flex-end; }
         .signature span { font-size:24px; font-weight:700; border-bottom:2px solid #000; padding:0 16px 4px; min-width:220px; }
         .cut { height:5mm; display:flex; align-items:center; gap:10px; font-size:14px; color:#666; letter-spacing:2px; white-space:nowrap; }
@@ -1065,9 +1098,14 @@ const AllMissingAssignmentsModal = ({ students, allAssignmentsByDate, onClose, s
                 card.className = 'student-card ' + size;
                 const heading = document.createElement('div');
                 heading.className='heading';
-                heading.innerHTML='<div class="heading-line"><span class="heading-title">'+source.dataset.name+' 訂正作業清單'+(first?'':'（續）')+'</span><span class="heading-count">共 '+source.dataset.count+' 項</span></div><div class="date-range">(統計日期：'+dateRange+')</div>';
+                const line=document.createElement('div');line.className='heading-line';
+                const title=document.createElement('span');title.className='heading-title';title.textContent=source.dataset.name+' 訂正作業清單'+(first?'':'（續）');
+                const count=document.createElement('span');count.className='heading-count';count.textContent='共 '+source.dataset.count+' 項';
+                const range=document.createElement('div');range.className='date-range';range.textContent='(統計日期：'+dateRange+')';
+                line.append(title,count);heading.append(line,range);
                 const grid=document.createElement('div'); grid.className='items';
                 items.forEach(item=>grid.appendChild(item.cloneNode(true)));
+                if(items.length===0){const empty=document.createElement('span');empty.className='empty-items';empty.textContent=source.dataset.empty;grid.appendChild(empty);}
                 card.append(heading,grid);
                 if(last){const sig=document.createElement('div');sig.className='signature';sig.innerHTML='<span>家長簽章：</span>';card.appendChild(sig);}
                 return card;
@@ -1079,7 +1117,9 @@ const AllMissingAssignmentsModal = ({ students, allAssignmentsByDate, onClose, s
                 const grid=card.querySelector('.items');
                 const head=card.querySelector('.heading');
                 const sig=card.querySelector('.signature');
-                const available=(size==='half'?halfHeight:pageHeight)-28-4-head.getBoundingClientRect().height-(sig?sig.getBoundingClientRect().height:0)-8;
+                const available=${isJg83
+                    ? "(size==='half'?halfHeight:pageHeight)-28-4-head.getBoundingClientRect().height-(sig?sig.getBoundingClientRect().height:0)-8"
+                    : "card.getBoundingClientRect().bottom - grid.getBoundingClientRect().top - parseFloat(getComputedStyle(card).paddingBottom) - parseFloat(getComputedStyle(card).borderBottomWidth) - (sig?sig.getBoundingClientRect().height:0)"};
                 return grid.getBoundingClientRect().height <= available+1;
             };
             const segments=[];
@@ -1132,6 +1172,88 @@ const AllMissingAssignmentsModal = ({ students, allAssignmentsByDate, onClose, s
         printWindow.document.write(html);
         printWindow.document.close();
     };
+
+    if (!isJg83) {
+        const missingStudents = allMissingData.filter(s=>s.missingCount>0).length;
+        const missingItems = allMissingData.reduce((sum,s)=>sum+s.missingCount,0);
+        const printCount = visibleStudents.filter(s=>selectedStudentIds.has(s.id)).length;
+        const compactReport = (
+            <section className={`jg82-report${embedded?'':' jg82-report-standalone'}`}>
+                <header className="jg82-report-heading">
+                    <div>
+                        <h3>未完成作業總表</h3>
+                        <p>目前區間 {startDate || '不限'} 至 {endDate || '不限'}　｜　{missingStudents} 人未完成・共 {missingItems} 項</p>
+                    </div>
+                    <div className="jg82-report-tools">
+                        <button type="button" className="jg82-report-primary" onClick={handlePrint} disabled={!printCount}>
+                            <Printer size={18} aria-hidden="true"/> 列印所選名單（{printCount}人）
+                        </button>
+                        {!embedded && <button type="button" onClick={onClose}>關閉</button>}
+                    </div>
+                </header>
+                <div className="jg82-report-filters">
+                    <div className="jg82-report-tools">
+                        <label>從 <input aria-label="開始日期" type="date" value={startDate} max={endDate || undefined} onChange={e=>setStartDate(e.target.value)}/></label>
+                        <label>到 <input aria-label="結束日期" type="date" value={endDate} min={startDate || undefined} onChange={e=>setEndDate(e.target.value)}/></label>
+                        <button type="button" onClick={()=>{setStartDate('');setEndDate(getTodayDate());}}>重設區間</button>
+                    </div>
+                    <div className="jg82-report-tools" aria-label="學生顯示篩選">
+                        <button type="button" aria-pressed={!onlyMissing} onClick={()=>setOnlyMissing(false)}>全部學生</button>
+                        <button type="button" aria-pressed={onlyMissing} onClick={()=>setOnlyMissing(true)}>僅未完成學生</button>
+                    </div>
+                </div>
+                <div className="jg82-report-picker">
+                    <div>
+                        <strong>列印學生（{selectedStudentIds.size}/{allMissingData.length}）</strong>
+                        <div className="jg82-report-tools">
+                            <button type="button" onClick={()=>setExcludedStudents(new Set())}>全選</button>
+                            <button type="button" onClick={()=>setExcludedStudents(new Set(allMissingData.map(s=>s.id)))}>清除</button>
+                        </div>
+                    </div>
+                    <div className="jg82-report-seats">
+                        {allMissingData.map(student=><label key={student.id} data-selected={selectedStudentIds.has(student.id)}>
+                            <input type="checkbox" checked={selectedStudentIds.has(student.id)} onChange={()=>toggleStudent(student.id)}
+                                aria-label={`選取 ${student.id} 號學生`}/>
+                            <span>{seatText(student.id)} {maskName(student.name)}</span>
+                        </label>)}
+                    </div>
+                </div>
+                <div className="jg82-report-table-wrap">
+                    <table className="jg82-report-table">
+                        <colgroup><col className="jg82-report-print-col"/><col className="jg82-report-person-col"/><col className="jg82-report-count-col"/><col/></colgroup>
+                        <thead><tr><th scope="col">列印</th><th scope="col">座號／姓名</th><th scope="col">缺交數</th>
+                            <th scope="col">未完成作業明細 <small>依日期排列・可逐項取消列印</small></th></tr></thead>
+                        <tbody>
+                            {visibleStudents.map(student=><tr key={student.id} data-selected={selectedStudentIds.has(student.id)}>
+                                <td><input type="checkbox" aria-label={`列印 ${student.id} 號`} checked={selectedStudentIds.has(student.id)}
+                                    onChange={()=>toggleStudent(student.id)}/></td>
+                                <td className="jg82-report-person"><small>{seatText(student.id)}</small>{maskName(student.name)}</td>
+                                <td><span className="jg82-report-count" data-zero={!student.missingCount}>{student.missingCount}</span></td>
+                                <td><div className="jg82-report-details">
+                                    {student.missingDetails.length ? student.missingDetails.map(detail=>{
+                                        const key = detailKey(student.id,detail);
+                                        const checked = selectedItemKeys.has(key);
+                                        return <label key={key} data-selected={checked} className="jg82-report-detail">
+                                            <input type="checkbox" checked={checked} onChange={()=>toggleItem(key)}
+                                                aria-label={`${student.id} 號 ${dateText(detail.date)} ${detail.assignment}`}/>
+                                            <time dateTime={detail.date}>{dateText(detail.date)}</time>
+                                            <span>{detail.assignment}</span>
+                                        </label>;
+                                    }) : <span className="jg82-report-done">✓ 全部完成</span>}
+                                </div></td>
+                            </tr>)}
+                            {!visibleStudents.length && <tr><td colSpan={4} className="jg82-report-empty">此區間內全班皆已完成所有作業！</td></tr>}
+                        </tbody>
+                    </table>
+                </div>
+                <footer className="jg82-report-footer">
+                    <span>顯示 {visibleStudents.length} / {allMissingData.length} 人</span>
+                    <span>日期在前，作業名稱在後；取消勾選僅影響列印。</span>
+                </footer>
+            </section>
+        );
+        return embedded ? compactReport : <div className="jg82-report-backdrop">{compactReport}</div>;
+    }
 
     const report = (
             <div className={embedded ? "jg82-embedded-report" : "bg-white rounded-2xl shadow-2xl p-6 w-full max-w-6xl h-[90vh] flex flex-col border border-gray-200 print:hidden"}>
@@ -3181,7 +3303,7 @@ const App = () => {
            <div className="jg82-puzzle-heading">
              <div className="jg82-brandmark">
                <PuzzleMark />
-               <time dateTime="2026-12-21" aria-label="版本 12.21.26">12.21.26</time>
+               <time dateTime="2026-12-22" aria-label="版本 12.22.26">12.22.26</time>
              </div>
              <div>
                <h1>學習拼圖 <small>JG82 六甲</small></h1>

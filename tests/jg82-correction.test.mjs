@@ -377,3 +377,34 @@ test('teacher bulk includes chosen seats, preserves existing green, and waiver o
   assert.deepEqual(db.lookup(task).submissionStatus,{1:false,2:false});
   assert.equal(db.lookup('assignments/b').deadlineMissed['2'],undefined);
 });
+
+test('matrix numeric input, legacy conversion, individual restore, whole row and next-day expiry', async()=>{
+  const {parseDeadlineInput,matrixTemporary,changeDeadlineMatrix,effectiveDeadline,completion,unlimitedDeadline}=await import('../lib/jg82-deadline.js');
+  assert.equal(parseDeadlineInput('８３０'),'08:30');
+  assert.equal(parseDeadlineInput('12：30'),'12:30');
+  assert.equal(parseDeadlineInput('0'),unlimitedDeadline);
+  assert.equal(parseDeadlineInput('0',false),undefined);
+  assert.equal(parseDeadlineInput('2460'),undefined);
+  assert.equal(parseDeadlineInput('090'),undefined);
+  assert.equal(parseDeadlineInput(''),'');
+  const date='2026-12-22';
+  const old={ids:['1'],time:'11:21',starts:{1:date},temporary:{date,ids:['2'],time:'12:00',scope:'all',assignmentIds:[]}};
+  let matrix=matrixTemporary(old,date,['1','2','3']);
+  const rule=()=>({...old,temporary:matrix});
+  assert.equal(effectiveDeadline(rule(),date,'1','new'),null);
+  assert.equal(effectiveDeadline(rule(),date,'2','new'),'12:00');
+  matrix=changeDeadlineMatrix(matrix,['1'],['a'],'10:30');
+  assert.equal(effectiveDeadline(rule(),date,'1','a'),'10:30');
+  matrix=changeDeadlineMatrix(matrix,['1'],['a'],'');
+  assert.equal(effectiveDeadline(rule(),date,'1','a'),'11:21');
+  matrix=changeDeadlineMatrix(matrix,['1','2'],['b'],unlimitedDeadline);
+  assert.equal(effectiveDeadline(rule(),date,'2','b'),null);
+  matrix=changeDeadlineMatrix(matrix,['2'],[],'13:15',true);
+  assert.equal(effectiveDeadline(rule(),date,'2','b'),'13:15');
+  assert.equal(effectiveDeadline(rule(),date,'2','added-later'),'13:15');
+  matrix=changeDeadlineMatrix(matrix,['2'],[],'',true);
+  assert.equal(effectiveDeadline(rule(),date,'2','b'),null);
+  assert.equal(effectiveDeadline(rule(),'2026-12-23','1','b'),'11:21');
+  assert.equal(completion(rule(),date,'1',new Date('2026-12-22T04:00:00Z'),'a'),'overTarget');
+  assert.equal(completion(rule(),date,'1',new Date('2026-12-22T04:00:00Z'),'b'),true);
+});
