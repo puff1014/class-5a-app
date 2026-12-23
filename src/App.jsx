@@ -1,6 +1,6 @@
 import { dailyHomeworkReward, paidHomeworkReward } from '../lib/jg82-homework-reward';
 import DeadlineEditor, {useDeadline} from './Jg82Deadline';
-import {bulkCell,completion,homeworkDate,historicalTeacherCell} from '../lib/jg82-deadline';
+import {bulkCell,completion,homeworkDate,historicalTeacherCell,todayTeacherCell} from '../lib/jg82-deadline';
 import { jg82DefaultStudents } from '../lib/jg82-default-students.js';
 import { academicYears as ACADEMIC_YEARS, getAnnouncementsCollection, getInitialAcademicYear, isJg82Emulator, isJg83, jg82PreviewFirebaseConfig, isJg83Preview, isTeacher, jg83FirebaseConfig } from './siteConfig';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
@@ -2220,6 +2220,7 @@ const App = () => {
             makeupClaimed: data.makeupClaimed || {}, 
             deadlineMissed: data.deadlineMissed || {},
             historicalTargetEvidence: data.historicalTargetEvidence || {},
+            teacherTodayCycleFirst: data.teacherTodayCycleFirst || {},
             lateCompletedDate: data.lateCompletedDate || {},
             createdAt: data.createdAt?.toDate().toISOString() 
           }); 
@@ -2241,7 +2242,7 @@ const App = () => {
   }, [isAuthReady, db, userId, assignmentCategoryDependency, isOffline, selectedSemester, selectedAcademicYear]);
 
   const assignmentsForSelectedDate = useMemo(() => { const assignments = allAssignmentsByDate[selectedDisplayDate] || []; return assignments.sort((a, b) => a.order - b.order); }, [allAssignmentsByDate, selectedDisplayDate]);
-  const assignmentMap = useMemo(() => { return assignmentsForSelectedDate.reduce((acc, assignment) => { acc[assignment.assignmentName] = { id: assignment.id, submissionStatus: assignment.submissionStatus, makeupClaimed: assignment.makeupClaimed, lateCompletedDate: assignment.lateCompletedDate, deadlineMissed: assignment.deadlineMissed, completedAt: assignment.completedAt, historicalTargetEvidence: assignment.historicalTargetEvidence }; return acc; }, {}); }, [assignmentsForSelectedDate]);
+  const assignmentMap = useMemo(() => { return assignmentsForSelectedDate.reduce((acc, assignment) => { acc[assignment.assignmentName] = { id: assignment.id, submissionStatus: assignment.submissionStatus, makeupClaimed: assignment.makeupClaimed, lateCompletedDate: assignment.lateCompletedDate, deadlineMissed: assignment.deadlineMissed, completedAt: assignment.completedAt, historicalTargetEvidence: assignment.historicalTargetEvidence, teacherTodayCycleFirst: assignment.teacherTodayCycleFirst }; return acc; }, {}); }, [assignmentsForSelectedDate]);
   const filteredMonths = useMemo(() => { const currentSemesterData = semesters.find(s => s.id === selectedSemester); if (!currentSemesterData) return months; return months.filter(m => m.semester === selectedSemester); }, [months, selectedSemester, semesters]);
   useEffect(() => { if (filteredMonths.length > 0) { const currentMonthExists = filteredMonths.some(m => m.id === selectedMonth); if (!currentMonthExists) { setSelectedMonth(filteredMonths[0].id); } } }, [selectedSemester, filteredMonths, selectedMonth]);
   
@@ -2597,23 +2598,16 @@ const App = () => {
       const isSettled = settledData?.isSettled || false;
       const isStrictMode = isSettled === true;
       const teacherCyclePast = !isJg83 && authMode==='ADMIN' && selectedDisplayDate < homeworkDate(new Date());
-      if (teacherCyclePast && isOffline) {
-          const {status,missed,evidence}=historicalTeacherCell(rule,selectedDisplayDate,studentId,assignmentData,assignmentData.id);
+      const teacherCycleToday = !isJg83 && authMode==='ADMIN' && selectedDisplayDate === homeworkDate(new Date());
+      if ((teacherCyclePast || teacherCycleToday) && isOffline) {
+          const cell=teacherCycleToday?
+              todayTeacherCell(rule,selectedDisplayDate,studentId,assignmentData,new Date(),assignmentData.id):
+              historicalTeacherCell(rule,selectedDisplayDate,studentId,assignmentData,assignmentData.id);
           setAllAssignmentsByDate(prev=>({...prev,[selectedDisplayDate]:(prev[selectedDisplayDate]||[]).map(a=>
-              a.id!==assignmentData.id?a:{...a,submissionStatus:{...a.submissionStatus,[studentId]:status},
-                deadlineMissed:{...a.deadlineMissed,[studentId]:missed},
-                historicalTargetEvidence:{...a.historicalTargetEvidence,[studentId]:evidence}})}));
-          return;
-      }
-      // Teachers can remove today's target-time marker directly, without
-      // reopening the completion or changing settlement/account history.
-      const clearTargetMarker = !isJg83 && authMode==='ADMIN' && !isStrictMode &&
-          selectedDisplayDate===homeworkDate(new Date()) && currentStatus===true &&
-          assignmentData.deadlineMissed?.[studentId]===true;
-      if (clearTargetMarker && isOffline) {
-          setAllAssignmentsByDate(prev=>({...prev,[selectedDisplayDate]:(prev[selectedDisplayDate]||[]).map(a=>
-              a.id!==assignmentData.id || a.submissionStatus?.[studentId]!==true
-              ? a : {...a,deadlineMissed:{...a.deadlineMissed,[studentId]:false}})}));
+              a.id!==assignmentData.id?a:{...a,submissionStatus:{...a.submissionStatus,[studentId]:cell.status},
+                deadlineMissed:{...a.deadlineMissed,[studentId]:cell.missed},
+                ...(teacherCycleToday?{teacherTodayCycleFirst:{...a.teacherTodayCycleFirst,[studentId]:cell.first}}:
+                  {historicalTargetEvidence:{...a.historicalTargetEvidence,[studentId]:cell.evidence}})})}));
           return;
       }
 
@@ -2736,12 +2730,10 @@ const App = () => {
               const teacherUser = teacher ? auth?.currentUser : null;
               if (teacher && !teacherUser) throw new Error('教師登入狀態已失效。');
               if (jg82BankEnabled && !teacher && !await ensureJg82Session(studentId)) return;
-              const input = teacherCyclePast
-                  ? {action:'teacherCyclePast',assignmentId:assignmentData.id,studentId,date:selectedDisplayDate,
+              const input = teacherCyclePast || teacherCycleToday
+                  ? {action:teacherCyclePast?'teacherCyclePast':'teacherCycleToday',assignmentId:assignmentData.id,studentId,date:selectedDisplayDate,
                       expectedStatus:currentStatus??true,expectedSettled:isStrictMode,
                       expectedDeadlineMissed:assignmentData.deadlineMissed?.[studentId]===true}
-                  : clearTargetMarker
-                  ? {action:'excuseOverTarget',assignmentId:assignmentData.id,studentId,date:selectedDisplayDate}
                   : {action:'toggle', assignmentId:assignmentData.id, studentId, date:selectedDisplayDate,
                       expectedStatus:currentStatus ?? true, expectedSettled:isStrictMode};
               const {reward} = jg82BankEnabled
@@ -3351,7 +3343,7 @@ const App = () => {
            <div className="jg82-puzzle-heading">
              <div className="jg82-brandmark">
                <PuzzleMark />
-               <time dateTime="2026-12-23" aria-label="版本 12.23.26" title="12.23.26｜教師過去日期四種狀態與獎勵更正">12.23.26</time>
+               <time dateTime="2026-12-23" aria-label="版本 12.23.26" title="12.23.26｜教師當天及過去日期狀態與獎勵更正">12.23.26</time>
              </div>
              <div>
                <h1>學習拼圖 <small>JG82 六甲</small></h1>

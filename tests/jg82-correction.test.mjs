@@ -541,3 +541,64 @@ test('historical teacher cycle isolates academic year and gold award remains onc
  assert.equal(db.lookup(wallet).years['114'].bronze,10);
  assert.deepEqual(db.lookup(wallet).years['115'],{gold:3,silver:8,bronze:50});
 });
+
+const todayCycle=(expectedStatus,expectedDeadlineMissed=false,expectedSettled=true)=>({
+  action:'teacherCycleToday',assignmentId:'a',studentId:'1',date,expectedStatus,expectedDeadlineMissed,expectedSettled,
+});
+for(const settled of [true,false]) for(const [time,firstMissed] of [['07:59:00',false],['08:01:00',true]]){
+ test('teacher today three-state cycle settled='+settled+' time='+time,async()=>{
+  const db=timedDb(settled);
+  const run=(state,ring)=>updateJg82Correction(db,todayCycle(state,ring,settled),teacher,at(time));
+  assert.equal((await updateJg82Correction(db,todayCycle(false,false,settled),student,at(time))).status,403);
+  const first=await run(false,false);
+  assert.equal(first.nextStatus,true);assert.equal(first.deadlineMissed,firstMissed);
+  const second=await run(true,firstMissed);
+  assert.equal(second.nextStatus,true);assert.equal(second.deadlineMissed,!firstMissed);
+  assert.equal((await run(true,firstMissed)).status,409);
+  const third=await run(true,!firstMissed);
+  assert.equal(third.nextStatus,false);assert.equal(third.deadlineMissed,false);
+  assert.equal(db.lookup(task).teacherTodayCycleFirst['1'],undefined);
+  assert.equal(db.lookup(wallet).years['115'].bronze,5);
+  assert.equal(db.lookup(task).submissionStatus['2'],false);
+ });
+}
+test('already settled circled check with revoked legacy claim can be corrected directly to normal then published once',async()=>{
+  const db=fakeStore({[task]:{assignmentDate:date,submissionStatus:{1:true},deadlineMissed:{1:true}},
+    [settlement]:{isSettled:true},[wallet]:{years:{115:{silver:4,bronze:100}}},'students/1':{}});
+  const result=await updateJg82Correction(db,todayCycle(true,true),teacher,at('18:00:00'));
+  assert.equal(result.nextStatus,true);assert.equal(result.deadlineMissed,false);
+  assert.deepEqual(db.lookup(wallet).years['115'],{silver:4,bronze:100});
+  const request={action:'settle',date,issueRewards:true,expectedWinners:['1'],expectedRewards:{1:{silver:1,bronze:50}}};
+  assert.equal((await updateJg82Correction(db,request,teacher,at('18:00:00'))).status,200);
+  assert.equal(db.lookup(wallet).years['115'].silver,5);
+  assert.equal(db.lookup(wallet).years['115'].bronze,150);
+  assert.equal((await updateJg82Correction(db,request,teacher,at('18:00:00'))).status,409);
+});
+test('paid same-day teacher edits recalculate and restore only previously issued reward',async()=>{
+ const db=fakeStore({[task]:{assignmentDate:date,submissionStatus:{1:true}},[settlement]:{isSettled:true,
+    silverRewardClaimed:{1:true},homeworkRewards:{1:{silver:1,bronze:50}}},
+    [timedSettings]:{starts:{1:date},time:'08:00',ids:['1']},[wallet]:historicalWallet});
+ const run=(s,ring)=>updateJg82Correction(db,todayCycle(s,ring),teacher,at('18:00:00'));
+ await run(true,false);
+ assert.equal(db.lookup(wallet).years['115'].silver,5);assert.equal(db.lookup(wallet).years['115'].bronze,50);
+ await run(true,true);
+ assert.equal(db.lookup(wallet).years['115'].silver,4);
+ assert.equal(db.lookup(settlement).historicalRewardRecheck['1'],true);
+ await run(false,false); // now overdue, restore reduced reward
+ assert.equal(db.lookup(wallet).years['115'].silver,5);assert.equal(db.lookup(wallet).years['115'].bronze,50);
+ await run(true,true); // direct circle -> green
+ assert.equal(db.lookup(wallet).years['115'].silver,5);assert.equal(db.lookup(wallet).years['115'].bronze,100);
+ assert.deepEqual(db.lookup(settlement).homeworkRewards['1'],{silver:1,bronze:50});
+ assert.equal(db.lookup(settlement).historicalRewardRecheck['1'],undefined);
+});
+test('same-day teacher action cannot modify a past date, and student toggles retain original deadline-based behavior',async()=>{
+ const db=timedDb(true);
+ assert.equal((await updateJg82Correction(db,todayCycle(false),teacher,fields)).status,409);
+ await updateJg82Correction(db,todayCycle(false),teacher,at('07:59:00'));
+ assert.equal(db.lookup(task).teacherTodayCycleFirst['1'],'onTime');
+ await updateJg82Correction(db,toggle(true),student,at('08:01:00'));
+ assert.equal(db.lookup(task).submissionStatus['1'],false);
+ assert.equal(db.lookup(task).teacherTodayCycleFirst['1'],undefined);
+ await updateJg82Correction(db,toggle(false),student,at('08:01:00'));
+ assert.equal(db.lookup(task).deadlineMissed['1'],true);
+});
