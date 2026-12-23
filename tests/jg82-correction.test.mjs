@@ -408,3 +408,136 @@ test('matrix numeric input, legacy conversion, individual restore, whole row and
   assert.equal(completion(rule(),date,'1',new Date('2026-12-22T04:00:00Z'),'a'),'overTarget');
   assert.equal(completion(rule(),date,'1',new Date('2026-12-22T04:00:00Z'),'b'),true);
 });
+
+const pastCycle = (expectedStatus,expectedDeadlineMissed=false,expectedSettled=true,overrides={})=>({
+  action:'teacherCyclePast',assignmentId:'a',studentId:'1',date,expectedStatus,expectedDeadlineMissed,expectedSettled,...overrides,
+});
+const historicalWallet={years:{115:{gold:3,silver:5,bronze:100,claimedSemesters:{S1:true}}}};
+test('historical teacher cycles red, yellow, normal green, circled green, red with no duplicate makeup coins',async()=>{
+  const db=fakeStore({[task]:{assignmentDate:date,submissionStatus:{1:false,2:false}},
+    [wallet]:historicalWallet,[settlement]:{isSettled:true}});
+  assert.equal((await updateJg82Correction(db,pastCycle(false),student,fields)).status,403);
+  let result=await updateJg82Correction(db,pastCycle(false),teacher,fields);
+  assert.equal(result.nextStatus,'late');assert.equal(result.reward,null);
+  assert.equal(db.lookup(wallet).years['115'].bronze,110);
+  assert.equal((await updateJg82Correction(db,pastCycle(false),teacher,fields)).status,409);
+  result=await updateJg82Correction(db,pastCycle('late'),teacher,fields);
+  assert.equal(result.nextStatus,true);assert.equal(result.deadlineMissed,false);
+  assert.equal(db.lookup(wallet).years['115'].bronze,100);
+  assert.equal(db.lookup(task).makeupClaimed['1'],undefined);
+  assert.equal(db.lookup(task).lateCompletedDate['1'],undefined);
+  assert.equal(db.lookup(task).submissionStatus['2'],false);
+  result=await updateJg82Correction(db,pastCycle(true),teacher,fields);
+  assert.equal(result.deadlineMissed,true);
+  assert.equal((await updateJg82Correction(db,pastCycle(true),teacher,fields)).status,409);
+  result=await updateJg82Correction(db,pastCycle(true,true),teacher,fields);
+  assert.equal(result.nextStatus,false);
+  assert.equal(db.lookup(wallet).years['115'].bronze,100);
+  assert.equal(db.lookup(wallet).years['115'].silver,5);
+});
+
+test('historical original circled state persists through all four positions and students cannot select green',async()=>{
+  const db=fakeStore({[task]:{assignmentDate:date,submissionStatus:{1:true},deadlineMissed:{1:true}},[wallet]:historicalWallet});
+  for(const [current,marker,next,missed] of [[true,true,true,false],[true,false,false,false],[false,false,'late',false],['late',false,true,true]]){
+    const r=await updateJg82Correction(db,pastCycle(current,marker,false),teacher,fields);
+    assert.equal(r.nextStatus,next);assert.equal(r.deadlineMissed,missed);
+  }
+  assert.equal(db.lookup(task).historicalTargetEvidence['1'],'overTarget');
+  assert.equal((await updateJg82Correction(db,{...toggle(true),expectedSettled:false},student,fields)).nextStatus,false);
+  assert.equal((await updateJg82Correction(db,{...toggle(false),expectedSettled:false},student,fields)).nextStatus,'late');
+  assert.equal((await updateJg82Correction(db,{...toggle('late'),expectedSettled:false},student,fields)).nextStatus,false);
+});
+test('historical datetime uses retained dated override, never guesses from changed routine',async()=>{
+
+  const base={assignmentDate:date,submissionStatus:{1:'late'},completedAt:{1:'2026-12-14T12:01:00+08:00'}};
+  const db=fakeStore({[task]:base,[timedSettings]:{time:'08:00',ids:['1'],starts:{1:date},temporary:{date,mode:'matrix',cells:{a:{1:'12:00'}}}}});
+  const result=await updateJg82Correction(db,pastCycle('late',false,false),teacher,fields);
+  assert.equal(result.deadlineMissed,true);
+  const noEvidence=fakeStore({[task]:base,[timedSettings]:{time:'08:00',ids:['1'],starts:{1:date}}});
+  const noResult=await updateJg82Correction(noEvidence,pastCycle('late',false,false),teacher,fields);
+  assert.equal(noResult.deadlineMissed,false);
+  assert.equal(noEvidence.lookup(task).historicalTargetEvidence['1'],'unknown');
+});
+test('existing paid daily reward reconciles ring and normal with correct amount, revokes on incomplete',async()=>{
+  const db=fakeStore({[task]:{assignmentDate:date,submissionStatus:{1:true},deadlineMissed:{1:true}},
+    [settlement]:{isSettled:true,silverRewardClaimed:{1:true},homeworkRewards:{1:{silver:1,bronze:0}}},
+    [wallet]:historicalWallet});
+  await updateJg82Correction(db,pastCycle(true,true),teacher,fields);
+  assert.equal(db.lookup(wallet).years['115'].bronze,150);
+  assert.deepEqual(db.lookup(settlement).homeworkRewards['1'],{silver:1,bronze:50});
+  await updateJg82Correction(db,pastCycle(true,false),teacher,fields);
+  assert.equal(db.lookup(wallet).years['115'].bronze,100);
+  assert.equal(db.lookup(wallet).years['115'].silver,4);
+  assert.equal(db.lookup(settlement).silverRewardClaimed['1'],undefined);
+});
+test('normal to circle uses all tasks and withdraws only daily bronze bonus once',async()=>{
+ const db=fakeStore({[task]:{assignmentDate:date,submissionStatus:{1:true}},
+   'assignments/b':{assignmentDate:date,submissionStatus:{1:true},deadlineMissed:{1:true}},
+   [settlement]:{isSettled:true,silverRewardClaimed:{1:true},homeworkRewards:{1:{silver:1,bronze:0}}},
+   [wallet]:historicalWallet});
+ await updateJg82Correction(db,pastCycle(true),teacher,fields);
+ assert.equal(db.lookup(wallet).years['115'].bronze,100);
+ assert.equal(db.lookup(task).deadlineMissed['1'],true);
+ const db2=fakeStore({[task]:{assignmentDate:date,submissionStatus:{1:true}},
+   [settlement]:{isSettled:true,silverRewardClaimed:{1:true},homeworkRewards:{1:{silver:1,bronze:50}}},
+   [wallet]:historicalWallet});
+ await updateJg82Correction(db2,pastCycle(true),teacher,fields);
+ assert.equal(db2.lookup(wallet).years['115'].bronze,50);
+ assert.deepEqual(db2.lookup(settlement).homeworkRewards['1'],{silver:1,bronze:0});
+});
+test('suppressed reward remains suppressed and corrections cannot affect future or same-day',async()=>{
+ const db=fakeStore({[task]:{assignmentDate:date,submissionStatus:{1:true}},
+  [settlement]:{isSettled:true,silverRewardClaimed:{1:true},silverRewardUnissued:{1:true}},[wallet]:historicalWallet});
+ const r=await updateJg82Correction(db,pastCycle(true),teacher,fields);
+ assert.equal(r.deadlineMissed,true);assert.equal(db.lookup(settlement).silverRewardUnissued['1'],true);
+ assert.equal(db.lookup(wallet).years['115'].bronze,100);
+ assert.equal((await updateJg82Correction(db,pastCycle(true,true,true,{date:'2026-12-15'}),teacher,fields)).status,409);
+});
+test('insufficient coin balance fails atomically; stale duplicate circle requests fail',async()=>{
+ const db=fakeStore({[task]:{assignmentDate:date,submissionStatus:{1:'late'},makeupClaimed:{1:true}},
+   [settlement]:{isSettled:true},[wallet]:{years:{115:{bronze:3}}}});
+ const original=db.lookup(task);
+ assert.equal((await updateJg82Correction(db,pastCycle('late'),teacher,fields)).status,409);
+ assert.deepEqual(db.lookup(task),original);assert.equal(db.lookup(wallet).years['115'].bronze,3);
+});
+test('past teacher can reverse an issued day then restore once without duplicate daily or makeup rewards',async()=>{
+ const db=fakeStore({[task]:{assignmentDate:date,submissionStatus:{1:true},deadlineMissed:{1:true}},
+   [settlement]:{isSettled:true,silverRewardClaimed:{1:true},homeworkRewards:{1:{silver:1,bronze:0}}},
+   [wallet]:historicalWallet});
+ await updateJg82Correction(db,pastCycle(true,true),teacher,fields); // circle -> normal
+ await updateJg82Correction(db,pastCycle(true),teacher,fields); // normal -> red
+ assert.equal(db.lookup(wallet).years['115'].silver,4);
+ assert.equal(db.lookup(settlement).historicalRewardRecheck['1'],true);
+ await updateJg82Correction(db,pastCycle(false),teacher,fields); // red -> late
+ assert.equal(db.lookup(wallet).years['115'].bronze,110);
+ await updateJg82Correction(db,pastCycle('late'),teacher,fields); // late -> circle
+ assert.equal(db.lookup(wallet).years['115'].silver,5);
+ assert.equal(db.lookup(wallet).years['115'].bronze,100);
+ assert.equal(db.lookup(settlement).historicalRewardRecheck['1'],undefined);
+ assert.deepEqual(db.lookup(settlement).homeworkRewards['1'],{silver:1,bronze:0});
+ assert.equal((await updateJg82Correction(db,pastCycle('late'),teacher,fields)).status,409);
+ assert.equal(db.lookup(wallet).years['115'].silver,5);
+});
+test('explicit archive clears restoration eligibility and never issues a new reward',async()=>{
+  const db=fakeStore({[task]:{assignmentDate:date,submissionStatus:{1:true}},
+   'students/1':{},[wallet]:historicalWallet,[settlement]:{isSettled:true,historicalRewardRecheck:{1:true}}});
+  const result=await updateJg82Correction(db,{action:'settle',date,issueRewards:false,expectedWinners:['1']},teacher,fields);
+  assert.equal(result.status,200);
+  assert.equal(db.lookup(settlement).historicalRewardRecheck['1'],undefined);
+  assert.equal(db.lookup(settlement).silverRewardUnissued['1'],true);
+  assert.equal(db.lookup(wallet).years['115'].silver,5);
+});
+test('historical teacher cycle isolates academic year and gold award remains once per semester',async()=>{
+ const oldDate='2025-12-14',oldSettlement='daily_settlements/'+oldDate;
+ const db=fakeStore({[task]:{assignmentDate:oldDate,submissionStatus:{1:false}},
+   [oldSettlement]:{isSettled:true},[wallet]:{years:{114:{gold:0,silver:0,bronze:0},115:{gold:3,silver:8,bronze:50}}}});
+ const req=(expectedStatus,marker=false)=>pastCycle(expectedStatus,marker,true,{date:oldDate});
+ await updateJg82Correction(db,req(false),teacher,fields);
+ await updateJg82Correction(db,req('late'),teacher,fields);
+ await updateJg82Correction(db,req(true),teacher,fields);
+ await updateJg82Correction(db,req(true,true),teacher,fields);
+ await updateJg82Correction(db,req(false),teacher,fields);
+ assert.equal(db.lookup(wallet).years['114'].gold,3);
+ assert.equal(db.lookup(wallet).years['114'].bronze,10);
+ assert.deepEqual(db.lookup(wallet).years['115'],{gold:3,silver:8,bronze:50});
+});
