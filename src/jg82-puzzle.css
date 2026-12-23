@@ -926,3 +926,36 @@
   .jg82-deadline-legend span{padding:2px 6px}
   .jg82-deadline-footer{margin-top:6px}
 }
+
+/* JG82 header only: theme-specific time-flow clocks and shared account icons. */
+.jg82-puzzle-role>button.jg82-account-icon,.jg82-mode-actions>button.jg82-account-icon,.jg82-candy-header button.jg82-account-icon{
+  display:grid;place-items:center;flex:none;width:var(--jg82-header-size);height:var(--jg82-header-size);
+  min-height:44px;padding:5px;border:1px solid #cbd2d8;border-radius:9px;color:#554536;background:#fff;box-shadow:0 1px 3px #0001;
+}
+.jg82-account-icon svg{display:block;width:85%;height:85%}
+.jg82-puzzle-role>button.jg82-account-icon:hover,.jg82-mode-actions>button.jg82-account-icon:hover,.jg82-candy-header button.jg82-account-icon:hover{background:#f7f5f2}
+.jg82-account-icon:focus-visible{outline:3px solid #6c59b1;outline-offset:2px}
+.jg82-class-clock time.jg82-flow-clock{
+  --rail:#e1deeb;display:grid;grid-template-rows:auto 13px;gap:4px;width:clamp(210px,18vw,345px);
+  line-height:1;min-width:0;font-size:clamp(42px,4.05vw,78px);font-family:"Arial Black",Arial,sans-serif;
+  font-weight:900;letter-spacing:0;padding-block:0 1px;
+}
+.jg82-candy-header .jg82-class-clock time.jg82-flow-clock{--rail:#ebe0dd;color:#36444d;font-size:clamp(42px,3.8vw,73px)}
+.jg82-flow-digits{display:flex;align-items:center;justify-content:space-between;line-height:1;min-width:0;font-variant-numeric:tabular-nums;-webkit-text-stroke:.4px currentColor}
+.jg82-flow-digits>i{font-style:normal;flex:1 1 0;min-width:0;text-align:center;transform:scaleX(.84)}
+.jg82-flow-digits>i.colon{flex:.55 1 0}
+.jg82-second-rail{display:grid;grid-template-columns:repeat(60,minmax(0,1fr));gap:1px;align-items:end}
+.jg82-second-rail>b{height:10px;border-radius:1.5px;background:var(--rail);display:block;min-width:0}
+.jg82-second-rail>b:nth-child(10n){height:13px}
+.jg82-class-clock time.jg82-flow-clock[data-clock-theme=bears]{--rail:#dce5ed;color:#263747;grid-template-rows:auto 19px}
+[data-clock-theme=bears] .jg82-second-rail{height:19px;border-bottom:1px solid #c8dfed}
+[data-clock-theme=bears] .jg82-second-rail>b{height:8px;border-radius:0}
+[data-clock-theme=bears] .jg82-second-rail>b:is(:nth-child(10n+2),:nth-child(10n+6),:nth-child(10n+8)){height:11px}
+[data-clock-theme=bears] .jg82-second-rail>b:is(:nth-child(10n+3),:nth-child(10n+5),:nth-child(10n+9)){height:15px}
+[data-clock-theme=bears] .jg82-second-rail>b:is(:nth-child(10n+4),:nth-child(10n)){height:19px}
+[data-clock-theme=bears] .jg82-flow-digits>i:nth-last-child(-n+2){color:#187caa}
+.jg82-puzzle-clock-digits{display:block;width:100%;height:1.04em;overflow:visible}
+@media(max-width:900px){
+  .jg82-class-clock time.jg82-flow-clock,.jg82-candy-header .jg82-class-clock time.jg82-flow-clock{width:clamp(150px,41vw,250px);font-size:clamp(31px,6vw,54px);grid-template-rows:auto 10px;gap:2px}
+  .jg82-second-rail>b{height:7px}.jg82-second-rail>b:nth-child(10n){height:10px}
+}

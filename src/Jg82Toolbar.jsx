@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { BookOpen, CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, ClipboardCheck, Megaphone, Send, Settings, Trash2 } from 'lucide-react';
 
 const classroomDay = new Intl.DateTimeFormat('zh-TW', {
@@ -11,16 +11,48 @@ const classroomTime = new Intl.DateTimeFormat('zh-TW', {
   timeZone:'Asia/Taipei', hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23',
 });
 
-function Clock({ fullDate = false }) {
+const clockColors = {
+  bears: ['#263747','#536578','#728da6','#459bc5','#6cb8dd','#acd6ed'],
+  puzzle: ['#9562e3','#39c1a3','#efb12f','#e66b99','#4a9de6','#a88adf'],
+  candy: ['#e99f40','#6aa9e9','#aa80df','#e98a55','#43b5c8','#c86fba'],
+};
+
+function PuzzleDigits({ time }) {
+  const id = useId();
+  const tiles = [
+    ['M8 3H120V27 C120 31 124 32 128 28 C145 15 154 47 137 51 C130 53 126 48 120 49V75H8Q2 75 2 69V9Q2 3 8 3Z','#f1eaff','#d5c3f4','#ab92d5','#58428e'],
+    ['M120 3H240V27 C240 31 236 32 232 28 C215 15 206 47 223 51 C230 53 234 48 240 49V75H120V49 C126 48 130 53 137 51 C154 47 145 15 128 28 C124 32 120 31 120 27Z','#e1f8ed','#b9e4d2','#91c5ad','#246f61'],
+    ['M240 3H352Q358 3 358 9V69Q358 75 352 75H240V49 C234 48 230 53 223 51 C206 47 215 15 232 28 C236 32 240 31 240 27Z','#fff5d7','#f6dda7','#d8b976','#936516'],
+  ];
+  return <svg className="jg82-puzzle-clock-digits" viewBox="0 0 360 78" preserveAspectRatio="none" aria-hidden="true">
+    <defs>{tiles.map(([,light,dark],i)=><linearGradient key={i} id={id+'-tile-'+i} x2="0" y2="1"><stop stopColor={light}/><stop offset="1" stopColor={dark}/></linearGradient>)}
+      <filter id={id+'-shadow'} x="-5%" width="110%" y="-8%" height="120%"><feDropShadow dx="0" dy="1" stdDeviation=".6" floodColor="#66537b" floodOpacity=".16"/></filter>
+    </defs>
+    <g filter={'url(#'+id+'-shadow)'} strokeLinejoin="round" strokeWidth="1.6">{tiles.map(([d,,,stroke],i)=><path key={i} d={d} fill={'url(#'+id+'-tile-'+i+')'} stroke={stroke}/>)}</g>
+    <g fontFamily="Arial Black,Arial,sans-serif" fontWeight="900" fontSize="64" textAnchor="middle" dominantBaseline="central">
+      {time.split(':').map((pair,i)=><text key={i} x={60+i*120} y="39" textLength="89" lengthAdjust="spacingAndGlyphs" fill={tiles[i][4]}>{pair}</text>)}
+    </g>
+    <g fill="#45465c" stroke="#fff" strokeOpacity=".85" strokeWidth="1.6">{[120,240].flatMap(x=>[28,50].map(y=><circle key={x+'-'+y} cx={x} cy={y} r="5.2"/>))}</g>
+  </svg>;
+}
+
+function Clock({ fullDate = false, theme = 'bears' }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(timer);
+    const refresh = () => setNow(new Date());
+    const timer = setInterval(refresh, 1000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
   }, []);
+  const time = classroomTime.format(now);
+  const seconds = Number(time.slice(-2));
   return (
     <div className="jg82-class-clock">
       <span>{(fullDate ? classroomFullDay : classroomDay).format(now)}</span>
-      <time>{classroomTime.format(now)}</time>
+      <time className="jg82-flow-clock" data-clock-theme={theme} dateTime={time} aria-label={time}>
+        {theme === 'puzzle' ? <PuzzleDigits time={time}/> : <div className="jg82-flow-digits" aria-hidden="true">{[...time].map((digit,i)=><i key={i} className={digit === ':' ? 'colon' : undefined}>{digit}</i>)}</div>}
+        <div className="jg82-second-rail" aria-hidden="true">{Array.from({length:60},(_,i)=><b key={i} data-lit={i<seconds} style={i<seconds ? {backgroundColor:clockColors[theme][Math.floor(i/10)]} : undefined}/>)}</div>
+      </time>
     </div>
   );
 }

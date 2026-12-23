@@ -20,15 +20,16 @@ function AccountMark({ teacher }) {
   );
 }
 
+function AccountButton({ teacher, accountAction, className = "" }) {
+  const accountLabel = teacher ? "登出教師模式" : "老師登入";
+  return <button type="button" className={`jg82-account-icon ${className}`} onClick={accountAction} title={accountLabel} aria-label={accountLabel}><AccountMark teacher={teacher}/></button>;
+}
+
 function Header({ teacher, className, period, accountAction, appearance, setAppearance, switchDisabled }) {
-  const accountLabel = teacher ? '登出教師模式' : '老師登入';
   return (
     <header className="jg82-candy-header">
       <div className="jg82-candy-head-left">
-        <button type="button" className="jg82-candy-account" onClick={accountAction}
-                title={accountLabel} aria-label={accountLabel}>
-          <AccountMark teacher={teacher} />
-        </button>
+        <AccountButton teacher={teacher} accountAction={accountAction} className="jg82-candy-account"/>
         {teacher && <Jg82Puzzle.AppearanceSwitch appearance={appearance} select={setAppearance} disabled={switchDisabled} />}
       </div>
       <h1 className="jg82-candy-title">
@@ -38,7 +39,7 @@ function Header({ teacher, className, period, accountAction, appearance, setAppe
         {period}
         <Jg82HeaderLinks teacher={teacher} />
       </div>
-      <Jg82Toolbar.Clock fullDate />
+      <Jg82Toolbar.Clock fullDate theme="candy" />
     </header>
   );
 }
@@ -145,4 +146,4 @@ function Tags({ teacher, tags, addTag, hasAssignment, hasDate, selectedDay, busy
   );
 }
 
-export default { Header, Dates, Actions, Tags };
+export default { Header, Dates, Actions, Tags, AccountButton };

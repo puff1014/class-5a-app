@@ -3350,9 +3350,7 @@ const App = () => {
                  <Jg82Puzzle.AppearanceSwitch appearance={puzzlePreferences.appearance} select={puzzlePreferences.setAppearance}
                      disabled={puzzlePreferences.displayStatus !== 'ready' || puzzlePreferences.savingAppearance} />
                )}
-               <button type="button" title={authMode === 'ADMIN' ? '登出教師帳號' : '老師登入'} onClick={authMode === 'ADMIN' ? handleLogout : () => setShowLoginScreen(true)}>
-                 {authMode === 'ADMIN' ? '教師模式' : '學生模式'}
-               </button>
+               <Jg82Candy.AccountButton teacher={authMode === 'ADMIN'} accountAction={authMode === 'ADMIN' ? handleLogout : () => setShowLoginScreen(true)} />
              </div>
              <div className="jg82-school-term">
                <select aria-label="學年" value={selectedAcademicYear} onChange={handleAcademicYearChange} disabled={isGlobalLoading}>
@@ -3365,7 +3363,7 @@ const App = () => {
            </div>
            <div className="jg82-clock-links">
              <Jg82HeaderLinks teacher={authMode === 'ADMIN'} />
-             <Jg82Toolbar.Clock />
+             <Jg82Toolbar.Clock theme="puzzle" />
            </div>
          </header>
        ) : isCandyView ? (
@@ -3396,10 +3394,10 @@ const App = () => {
                   <>
                     <Jg82Puzzle.AppearanceSwitch appearance={puzzlePreferences.appearance} select={puzzlePreferences.setAppearance}
                         disabled={puzzlePreferences.displayStatus !== 'ready' || puzzlePreferences.savingAppearance} />
-                    <button onClick={handleLogout} className="flex items-center gap-2 px-4 py-2 bg-red-100 hover:bg-red-200 rounded-lg text-red-700 font-bold transition" title="登出系統"><LogOut className="w-5 h-5" />登出 (老師)</button>
+                    <Jg82Candy.AccountButton teacher accountAction={handleLogout}/>
                   </>
                 ) : (
-                  <button onClick={() => { setLoginError(''); setLoadingLogin(false); setShowLoginScreen(true); }} className="flex items-center gap-2 px-4 py-2 bg-blue-100 hover:bg-blue-200 rounded-lg text-blue-700 font-bold transition" title="輸入老師帳號密碼"><Key className="w-5 h-5" />老師登入</button>
+                  <Jg82Candy.AccountButton teacher={false} accountAction={() => { setLoginError(''); setLoadingLogin(false); setShowLoginScreen(true); }}/>
                 )}
               </div>
               <div className="jg82-clock-links">
