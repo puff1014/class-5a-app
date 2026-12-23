@@ -1,5 +1,6 @@
 import { dailyHomeworkReward, paidHomeworkReward } from '../lib/jg82-homework-reward';
-import DeadlineEditor, {useDeadline} from './Jg82Deadline';
+import DeadlineEditor, {GameRewardEditor,useDeadline} from './Jg82Deadline';
+import Jg82RewardGame from './Jg82RewardGame.jsx';
 import {bulkCell,completion,homeworkDate,historicalTeacherCell,todayTeacherCell} from '../lib/jg82-deadline';
 import { jg82DefaultStudents } from '../lib/jg82-default-students.js';
 import { academicYears as ACADEMIC_YEARS, getAnnouncementsCollection, getInitialAcademicYear, isJg82Emulator, isJg83, jg82PreviewFirebaseConfig, isJg83Preview, isTeacher, jg83FirebaseConfig } from './siteConfig';
@@ -36,7 +37,7 @@ import {
 } from 'recharts';
 
 // --- 版本資訊 (V24 - 卡片分層) ---
-const VERSION = 'v24 - 卡片分層'; 
+const VERSION = isJg83 ? 'v24 - 卡片分層' : 'v24 - 遊戲獎勵';
 const appId = 'class-5a-app'; 
 
 const originalFirebaseConfig = {
@@ -478,6 +479,9 @@ const RewardOverlay = ({ type, onClose }) => {
 
 const useStudentBank = (db, isAuthReady, isOffline, students, selectedAcademicYear = '115') => {
   const [bankData, setBankData] = useState({});
+  // Receipts are an internal fast-path hint, not exported wallet balances.
+  // The transaction always rechecks the actual daily receipt.
+  const gameReceipts = useRef({});
   const bankRosterDependency = isJg83 || isOffline ? students : null;
 
   useEffect(() => {
@@ -492,8 +496,10 @@ const useStudentBank = (db, isAuthReady, isOffline, students, selectedAcademicYe
     const q = query(collection(db, getBankCollectionPath()));
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const data = {};
+      const receipts = {};
       snapshot.forEach(doc => {
         const raw = doc.data();
+        if (!isJg83 && raw.gameRewards) receipts[doc.id] = raw.gameRewards;
         if (selectedAcademicYear === '114' && !raw.years) {
           data[doc.id] = {
             gold: raw.gold || 0,
@@ -505,10 +511,11 @@ const useStudentBank = (db, isAuthReady, isOffline, students, selectedAcademicYe
           data[doc.id] = yearData;
         }
       });
+      if (!isJg83) gameReceipts.current = receipts;
       setBankData(data);
     });
 
-    return () => unsubscribe();
+    return () => { unsubscribe(); gameReceipts.current = {}; };
   }, [isAuthReady, db, isOffline, bankRosterDependency, selectedAcademicYear]);
 
   const updateBankBalance = useCallback(async (studentId, goldChange, silverChange, bronzeChange, markGoldClaimedSemester = null) => {
@@ -641,7 +648,7 @@ const useStudentBank = (db, isAuthReady, isOffline, students, selectedAcademicYe
     }, { merge: true });
   }, [db, isOffline, selectedAcademicYear, bankData]);
 
-  return { bankData, updateBankBalance, setBankBalancedDirectly, setBankData, toggleClaimedSemester };
+  return { bankData, updateBankBalance, setBankBalancedDirectly, setBankData, toggleClaimedSemester, gameReceipts };
 };
 
 const StudentBankModal = ({ bankData, onClose, onUpdateBalance, setBankBalancedDirectly, authMode, students, selectedSemester, toggleClaimedSemester, puzzleView, auth, isOffline, selectedAcademicYear }) => {
@@ -1841,6 +1848,7 @@ const App = () => {
   const [focusedStudentId, setFocusedStudentId] = useState(null);
   const [showBankModal, setShowBankModal] = useState(false);
   const [rewardState, setRewardState] = useState(null);
+  const [gameAwards,setGameAwards] = useState([]);
   const [selectedAcademicYear, setSelectedAcademicYear] = useState(() => getInitialAcademicYear(getTodayDate()));
   const [dashboardStudent, setDashboardStudent] = useState(null);
   const [syncData, setSyncData] = useState(null);
@@ -1859,7 +1867,7 @@ const App = () => {
   const [bcBiauKai, setBcBiauKai] = useState(false);
   
   const { students, loadingStudents } = useStudents(db, isOffline, !isJg83 || isAuthReady);
-  const { bankData, updateBankBalance, setBankBalancedDirectly, setBankData, toggleClaimedSemester } = useStudentBank(db, isAuthReady, isOffline, students, selectedAcademicYear);
+  const { bankData, updateBankBalance, setBankBalancedDirectly, setBankData, toggleClaimedSemester, gameReceipts } = useStudentBank(db, isAuthReady, isOffline, students, selectedAcademicYear);
   const { settlements: dailySettlements, settlementsReady, settlementsError } = useDailySettlements(db, isAuthReady, isOffline);
   const { categories, loadingCategories, addCategory, deleteCategory, editCategory, moveCategory, getInitialSubmissionStatus } = useCategories(db, userId, isAuthReady, setAlertMessage, isOffline, students);
 
@@ -1867,6 +1875,17 @@ const App = () => {
   const rule = deadline.rule;
   const deadlineAvailable = !isJg83;
   const waitingForDeadline = deadlineAvailable && !deadline.ready;
+  const finishGameReward = useCallback(async (award,outcome) => {
+    const input={action:'finishGameReward',studentId:award.studentId,date:award.date,attemptId:award.attemptId,outcome};
+    const teacher=authMode==='ADMIN';
+    if (isJg83||isOffline||!db || (award.teacher&&!teacher)) throw new Error('請恢復原操作身分與連線後再確認獎勵。');
+    const teacherUser=teacher?auth?.currentUser:null;
+    if(teacher&&!teacherUser)throw new Error('教師登入狀態已失效。');
+    if(jg82BankEnabled&&!teacher&&!await ensureJg82Session(award.studentId))throw new Error('請先確認學生身分。');
+    return jg82BankEnabled
+      ? requestJg82Correction(input,teacherUser)
+      : requestJg82FirestoreCorrection(db,input,teacher?{role:'teacher'}:{role:'student',studentId:award.studentId});
+  },[auth,authMode,db,isOffline]);
   const initialFor = useCallback(() => isJg83 ? getInitialSubmissionStatus :
     Object.fromEntries(Object.keys(getInitialSubmissionStatus).map(id=>[id,false])),
     [getInitialSubmissionStatus]);
@@ -2736,9 +2755,37 @@ const App = () => {
                       expectedDeadlineMissed:assignmentData.deadlineMissed?.[studentId]===true}
                   : {action:'toggle', assignmentId:assignmentData.id, studentId, date:selectedDisplayDate,
                       expectedStatus:currentStatus ?? true, expectedSettled:isStrictMode};
-              const {reward} = jg82BankEnabled
-                  ? await requestJg82Correction(input,teacherUser)
-                  : await requestJg82FirestoreCorrection(db,input,teacher ? {role:'teacher'} : {role:'student',studentId});
+              // No new listener or periodic query. The transaction checks the actual
+              // day's complete rows only on a candidate individual green transition.
+              // Keep even concurrent last-cell clicks eligible; the wallet's daily
+              // receipt is checked atomically and makes the challenge one-time.
+              // Send a hint even if a local settings snapshot is stale. The already-read
+              // authoritative settings document decides whether any extra reads are needed.
+              const wantsGame = selectedDisplayDate===homeworkDate(new Date())
+                  && !gameReceipts.current[studentId]?.[selectedDisplayDate]
+                  && (currentStatus===false || teacherCycleToday && assignmentData.deadlineMissed?.[studentId]===true);
+              if(wantsGame && globalThis.crypto?.randomUUID) input.gameAttemptId=globalThis.crypto.randomUUID();
+              const actor=teacher?{role:'teacher'}:{role:'student',studentId};
+              let result;
+              try {
+                  result=jg82BankEnabled
+                      ? await requestJg82Correction(input,teacherUser)
+                      : await requestJg82FirestoreCorrection(db,input,actor);
+              } catch(error) {
+                  // A guest with failed anonymous sign-in may lack wallet write permission.
+                  // The failed transaction made no writes; do not let a game
+                  // permission problem prevent the original homework mark.
+                  if(jg82BankEnabled||!input.gameAttemptId||error.code!=='permission-denied')throw error;
+                  delete input.gameAttemptId;
+                  result=await requestJg82FirestoreCorrection(db,input,actor);
+                  setAlertMessage('作業已登記，但目前無法開啟遊戲獎勵；請教師確認設定。');
+              }
+              const {reward,gameReward}=result;
+              if(input.gameAttemptId && gameReward?.state==='reserved' && gameReward.attemptId===input.gameAttemptId){
+                  const award={...gameReward,studentId,date:selectedDisplayDate,teacher,label:`${studentId} 號`};
+                  gameReceipts.current={...gameReceipts.current,[studentId]:{...gameReceipts.current[studentId],[selectedDisplayDate]:gameReward}};
+                  setGameAwards(previous=>previous.some(item=>item.attemptId===award.attemptId)?previous:[...previous,award]);
+              }
               if (reward) setRewardState({type: reward});
           } catch (error) {
               setAlertMessage(error.message);
@@ -3276,7 +3323,9 @@ const App = () => {
   return (
    <DndProvider backend={HTML5Backend}>
    <div className={`min-h-screen flex flex-col overflow-x-hidden ${isCandyView ? 'jg82-candy-page' : 'bg-gray-100'}`}>
-     {rewardState && ( <RewardOverlay type={rewardState.type} onClose={() => setRewardState(null)} /> )}
+     {!isJg83 && gameAwards[0] && <Jg82RewardGame key={gameAwards[0].attemptId} award={gameAwards[0]}
+        onOutcome={finishGameReward} onDone={attemptId=>setGameAwards(previous=>previous.filter(item=>item.attemptId!==attemptId))}/>}
+     {rewardState && !gameAwards.length && ( <RewardOverlay type={rewardState.type} onClose={() => setRewardState(null)} /> )}
      {authMode === 'ADMIN' && ((!isJg83 && showExamSettings) || (isCandyView && candySettingsSection !== null)) && (
        <Jg82TeacherManagement
          key={isCandyView ? 'candy' : 'puzzle'}
@@ -3289,8 +3338,10 @@ const App = () => {
          tags={puzzlePreferences.tags ?? categories.map(category => category.name)}
          onSaveTags={puzzlePreferences.saveTags} exportData={handleExportData}
          importData={handleImportData} sync={handleVoyageImport}
-         deadline={deadlineAvailable && <DeadlineEditor key={JSON.stringify(rule)} settings={deadline}
+         deadline={deadlineAvailable && <DeadlineEditor key={JSON.stringify([rule?.ids,rule?.time,rule?.starts,rule?.temporary])} settings={deadline}
            students={students} assignments={allAssignmentsByDate[homeworkDate(new Date())] || []} close={() => { setShowExamSettings(false); setCandySettingsSection(null); }} />}
+         gameRewardSettings={deadlineAvailable && <GameRewardEditor key={JSON.stringify(rule?.gameReward)} settings={deadline}
+           close={()=>{setShowExamSettings(false);setCandySettingsSection(null);}}/>}
          initialSection={isCandyView ? candySettingsSection : isPuzzleView ? 0 : 6}
          title={isCandyView ? '系統設定' : undefined}
          dateManagement={isCandyView && <section className="jg82-candy-date-settings">
@@ -3343,7 +3394,7 @@ const App = () => {
            <div className="jg82-puzzle-heading">
              <div className="jg82-brandmark">
                <PuzzleMark />
-               <time dateTime="2026-12-23" aria-label="版本 12.23.26" title="12.23.26｜教師當天及過去日期狀態與獎勵更正">12.23.26</time>
+               <time dateTime="2026-12-23" aria-label="版本 12.23.26" title="12.23.26｜遊戲獎勵">12.23.26</time>
              </div>
              <div>
                <h1>學習拼圖 <small>JG82 六甲</small></h1>

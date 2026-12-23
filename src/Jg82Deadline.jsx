@@ -19,8 +19,10 @@ export function useDeadline(db, enabled, offline, teacher) {
     ready, rule:offline ? trial : ready ? record.rule : null,
     async save(value) {
       if (!teacher || !ready) throw new Error('設定尚未同步');
-      if (offline) setTrial(value);
-      else await setDoc(ref,value);
+      // Update top-level fields, replacing the deadline matrix itself while
+      // preserving independent game settings edited by another teacher tab.
+      if (offline) setTrial(previous=>({...previous,...value}));
+      else await setDoc(ref,value,{mergeFields:Object.keys(value)});
     }
   };
 }
@@ -219,6 +221,37 @@ export default function DeadlineEditor({settings,students,assignments=[],close})
         {error&&<p role="alert">{error}</p>}
         <div className="jg82-deadline-actions"><button type="submit" className="jg82-management-primary" disabled={Object.values(invalid).some(Boolean)||Object.values(pending).some(Boolean)}>儲存設定</button><button type="button" onClick={close}>取消</button></div>
       </div>
+    </fieldset>
+  </form>;
+}
+
+// Shared settings document, independently saved: no additional listener and
+// no modification of the individual's daily deadline/temporary matrix.
+export function GameRewardEditor({settings,close}) {
+  const {rule,ready,save}=settings;
+  const [kind,setKind]=useState(()=>['coin','brick'].includes(rule?.gameReward?.kind)?rule.gameReward.kind:'off');
+  const [time,setTime]=useState(()=>parseDeadlineInput(rule?.gameReward?.time,false)||'12:30');
+  const [invalid,setInvalid]=useState(false);
+  const [saving,setSaving]=useState(false);
+  const [error,setError]=useState('');
+  async function submit(event){
+    event.preventDefault();if(!ready||saving||kind!=='off'&&(invalid||!parseDeadlineInput(time,false)))return;
+    setSaving(true);setError('');
+    try{await save({gameReward:{kind,time}});close();}
+    catch{setError('未儲存，請確認教師登入及網路連線後再試。');setSaving(false);}
+  }
+  if(!ready)return <p>尚未取得遊戲獎勵設定。</p>;
+  return <form className="jg82-deadline-editor jg82-game-settings" aria-label="遊戲獎勵設定" onSubmit={submit}>
+    <fieldset disabled={saving}>
+      <h3>遊戲獎勵設定</h3>
+      <div className="jg82-game-choices" role="group" aria-label="指定遊戲">
+        {[['off','關閉'],['coin','搶救金幣'],['brick','跳磚塊']].map(([id,label])=><button type="button" key={id} aria-pressed={kind===id} onClick={()=>{setKind(id);if(id==='off')setInvalid(false);}}>{label}</button>)}
+      </div>
+      <label>每日遊戲截止時間 <TimeInput key={kind==='off'?'disabled':'enabled'} value={time} label="遊戲截止時間" allowUnlimited={false} disabled={kind==='off'} onCommit={setTime} onInvalid={setInvalid}/></label>
+      <p>全班適用：截止時間前個別作業全綠勾，自動開啟指定遊戲。每人每日一次，過關 +30 銅幣。</p>
+      <p>{kind==='coin'?'搶救金幣：限時內收集全部 6 枚金幣。':kind==='brick'?'跳磚塊：限時內撞到磚塊並抵達終點。':'遊戲獎勵已關閉。'}</p>
+      {error&&<p role="alert">{error}</p>}
+      <div className="jg82-deadline-actions"><button type="submit" className="jg82-management-primary" disabled={kind!=='off'&&(invalid||!time)}>儲存設定</button><button type="button" onClick={close}>取消</button></div>
     </fieldset>
   </form>;
 }

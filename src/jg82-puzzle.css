@@ -959,3 +959,14 @@
   .jg82-class-clock time.jg82-flow-clock,.jg82-candy-header .jg82-class-clock time.jg82-flow-clock{width:clamp(150px,41vw,250px);font-size:clamp(31px,6vw,54px);grid-template-rows:auto 10px;gap:2px}
   .jg82-second-rail>b{height:7px}.jg82-second-rail>b:nth-child(10n){height:10px}
 }
+.jg82-management-dialog .jg82-game-settings{max-width:920px;padding:20px;border:1px solid #d3dedc;border-radius:12px;background:#edf6f3;color:#245561}
+.jg82-game-settings fieldset{display:grid;gap:18px;align-content:start}
+.jg82-game-settings h3{font-size:26px;font-weight:800;margin:0}
+.jg82-game-settings p{margin:0;font-size:19px;font-weight:600;color:#49616c;line-height:1.45}
+.jg82-game-settings label{display:flex;flex-wrap:wrap;align-items:center;gap:12px;font-weight:700}
+.jg82-game-settings .jg82-time-input{width:120px}
+.jg82-game-choices{display:flex;gap:5px;flex-wrap:wrap}
+.jg82-game-choices button{background:#fff;border:1px solid #becdce;border-radius:7px;padding:6px 12px;font-weight:800;color:#425968;white-space:nowrap}
+.jg82-game-choices button[aria-pressed=true]{background:#20686a;border-color:#20686a;color:white}
+.jg82-game-choices button:focus-visible{outline:3px solid #6c91d5;outline-offset:2px}
+.jg82-deadline-editor.jg82-game-settings .jg82-game-choices button{font-size:22px!important;min-width:124px;min-height:50px!important}

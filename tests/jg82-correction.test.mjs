@@ -33,9 +33,11 @@ function merge(target, values) {
   return target;
 }
 
-function fakeStore(entries) {
+function fakeStore(entries,{denySettlementWrites=false}={}) {
   let state = new Map(Object.entries(entries).map(([key,value]) => [root+'/'+key,structuredClone(value)]));
   let preceding = Promise.resolve();
+  let queries = 0;
+  const documentReads = new Map(),documentWrites=new Map();
   const ref = path => ({path});
   function query(path, filters = []) {
     return {
@@ -47,6 +49,7 @@ function fakeStore(entries) {
   }
   function read(staged, target) {
     if (target.filters) {
+      queries++;
       const matches = [...staged.keys()].filter(path =>
         path.startsWith(target.path+'/') && !path.slice(target.path.length+1).includes('/')
       ).map(path => read(staged,ref(path))).filter(doc =>
@@ -68,23 +71,34 @@ function fakeStore(entries) {
     doc:ref,
     collection:query,
     lookup:path=>structuredClone(state.get(root+'/'+path)),
+    queryCount:()=>queries,
+    documentReadCount:path=>documentReads.get(root+'/'+path)??0,
+    documentWriteCount:path=>documentWrites.get(root+'/'+path)??0,
     runTransaction(callback) {
       const next = preceding.then(async () => {
         const staged = structuredClone(state);
         let dirty = false;
         const get = async target => {
           assert.equal(dirty,false,'Firestore requires all reads before writes');
+          if(!target.filters) documentReads.set(target.path,(documentReads.get(target.path)??0)+1);
           return read(staged,target);
+        };
+        const write=target=>{
+          if(denySettlementWrites && target.path.startsWith(root+'/daily_settlements/')) {
+            throw Object.assign(new Error('Student cannot write daily settlements'),{code:'permission-denied'});
+          }
+          documentWrites.set(target.path,(documentWrites.get(target.path)??0)+1);
+          dirty=true;
         };
         const result = await callback({
           get,
           getAll:(...targets)=>Promise.all(targets.map(get)),
           set(target,values,{merge:preserve}={}) {
-            dirty = true;
+            write(target);
             staged.set(target.path,merge(preserve ? staged.get(target.path) ?? {} : {},values));
           },
           update(target,values) {
-            dirty = true;
+            write(target);
             const original = staged.get(target.path);
             assert.ok(original);
             for (const [path,value] of Object.entries(values)) {
@@ -601,4 +615,267 @@ test('same-day teacher action cannot modify a past date, and student toggles ret
  assert.equal(db.lookup(task).teacherTodayCycleFirst['1'],undefined);
  await updateJg82Correction(db,toggle(false),student,at('08:01:00'));
  assert.equal(db.lookup(task).deadlineMissed['1'],true);
+});
+
+const attemptA='10000000-0000-4000-8000-000000000001';
+const attemptB='10000000-0000-4000-8000-000000000002';
+const challenge=(status=false,assignmentId='a',gameAttemptId=attemptA)=>({
+  ...toggle(status),assignmentId,expectedSettled:false,gameAttemptId,
+});
+const finishChallenge=(outcome,attemptId=attemptA,studentId='1')=>({
+  action:'finishGameReward',date,studentId,attemptId,outcome,
+});
+const gameConfig=(kind='coin',time='08:00')=>({gameReward:{kind,time}});
+const gameWallet={years:{114:{gold:8,bronze:15},115:{gold:2,silver:3,bronze:5}}};
+const gameDb=(additional={},gameRule=gameConfig(),options)=>fakeStore({
+  [timedSettings]:gameRule,
+  [task]:{assignmentDate:date,submissionStatus:{1:false}},
+  'assignments/b':{assignmentDate:date,submissionStatus:{1:true}},
+  [wallet]:gameWallet,'students/1':{},
+  ...additional,
+},options);
+
+test('one simultaneous final ordinary completion reserves once, coin success grants 30 exactly once, regular reward still settles independently',async()=>{
+  const db=gameDb({'assignments/b':{assignmentDate:date,submissionStatus:{1:false}}});
+  const [first,last]=await Promise.all([
+    updateJg82Correction(db,challenge(false,'a',attemptA),student,at('08:00:59')),
+    updateJg82Correction(db,challenge(false,'b',attemptB),student,at('08:00:59')),
+  ]);
+  assert.equal(first.status,200);
+  assert.equal(first.gameReward,undefined);
+  assert.equal(last.status,200);
+  assert.equal(last.gameReward.state,'reserved');
+  assert.equal(last.gameReward.attemptId,attemptB);
+  assert.equal(db.lookup(wallet).gameRewards[date].attemptId,attemptB);
+  assert.equal(db.lookup(settlement),undefined);
+  assert.equal(db.documentReadCount(wallet),1);
+  assert.equal(db.documentWriteCount(wallet),1);
+  assert.deepEqual(db.lookup(wallet).years,gameWallet.years);
+  const queryCount=db.queryCount();
+  const outputs=await Promise.all([
+    updateJg82Correction(db,finishChallenge({coinsCollected:6},attemptB),student,at('08:01:01')),
+    updateJg82Correction(db,finishChallenge({coinsCollected:0},attemptB),student,at('08:01:02')),
+  ]);
+  assert.deepEqual(outputs[0],outputs[1]);
+  assert.equal(outputs[0].gameReward.state,'settled');
+  assert.equal(outputs[0].gameReward.bronze,30);
+  assert.equal(outputs[0].gameReward.passed,true);
+  assert.equal(db.queryCount(),queryCount,'no assignment query while finishing');
+  assert.equal(db.documentReadCount(wallet),3,'each finish reads wallet only once');
+  assert.equal(db.documentWriteCount(wallet),2,'only the first finish writes the wallet');
+  assert.equal(db.lookup(wallet).years[115].bronze,35);
+  assert.equal(db.lookup(wallet).years[115].silver,3);
+  assert.deepEqual(db.lookup(wallet).years[114],gameWallet.years[114]);
+  const award=await updateJg82Correction(db,{action:'settle',date,expectedWinners:['1'],issueRewards:true},teacher,at('09:00:00'));
+  assert.deepEqual(award.awardedRewards,{'1':{silver:1,bronze:50}});
+  assert.equal(db.lookup(wallet).years[115].bronze,85);
+  assert.equal(db.lookup(wallet).years[115].silver,4);
+  assert.deepEqual(db.lookup(wallet).gameRewards[date],outputs[0].gameReward);
+});
+
+test('game failure consumes the only attempt, later corrections do not reserve or promote a failure',async()=>{
+  const db=gameDb();
+  assert.equal((await updateJg82Correction(db,challenge(),student,at('07:00:00'))).gameReward.state,'reserved');
+  const failed=await updateJg82Correction(db,finishChallenge({coinsCollected:5}),student,at('07:00:05'));
+  assert.equal(failed.gameReward.passed,false);
+  assert.equal(failed.gameReward.bronze,0);
+  assert.deepEqual(await updateJg82Correction(db,finishChallenge({coinsCollected:6}),student,at('07:00:10')),failed);
+  const queries=db.queryCount();
+  assert.equal((await updateJg82Correction(db,challenge(true,'a',attemptB),student,at('07:00:12'))).gameReward,undefined);
+  assert.equal((await updateJg82Correction(db,challenge(false,'a',attemptB),student,at('07:00:13'))).gameReward,undefined);
+  assert.equal(db.queryCount(),queries+1,'a stale positive client hint still needs proof of actual tasks before wallet receipt check');
+  assert.deepEqual(db.lookup(wallet).years,gameWallet.years);
+});
+
+test('teacher can reserve on a same-day transition from circle to ordinary, and brick must hit and reach goal',async()=>{
+  for (const [outcome,passed] of [
+    [{hit:true,timedOut:false,flagBonus:0},true],
+    [{hit:true,timedOut:true,flagBonus:0},false],
+    [{hit:false,timedOut:false,flagBonus:2},false],
+  ]) {
+    const db=gameDb({
+      [timedSettings]:{...gameConfig('brick'),time:'07:00',ids:['1'],starts:{1:date}},
+    });
+    const first=await updateJg82Correction(db,{...todayCycle(false,false,false),gameAttemptId:attemptA},teacher,at('07:30:00'));
+    assert.equal(first.deadlineMissed,true);
+    assert.equal(first.gameReward,undefined);
+    assert.equal(db.queryCount(),0);
+    const ordinary=await updateJg82Correction(db,{...todayCycle(true,true,false),gameAttemptId:attemptA},teacher,at('07:30:01'));
+    assert.equal(ordinary.deadlineMissed,false);
+    assert.equal(ordinary.gameReward.kind,'brick');
+    assert.equal(db.queryCount(),1);
+    const result=await updateJg82Correction(db,finishChallenge(outcome),teacher,at('07:30:08'));
+    assert.equal(result.gameReward.passed,passed);
+    assert.equal(db.lookup(wallet).years[115].bronze,passed?35:5);
+  }
+});
+
+test('only the exact authenticated owner or teacher may settle; invalid outcomes do not consume active receipt',async()=>{
+  const db=gameDb();
+  await updateJg82Correction(db,challenge(),student,at('07:00:00'));
+  assert.equal((await updateJg82Correction(db,finishChallenge({coinsCollected:6}),other,at('07:00:01'))).status,403);
+  assert.equal((await updateJg82Correction(db,finishChallenge({coinsCollected:6}),null,at('07:00:01'))).status,401);
+  assert.equal((await updateJg82Correction(db,finishChallenge({coinsCollected:6},attemptB),student,at('07:00:01'))).status,409);
+  for(const outcome of [{coinsCollected:7},{coinsCollected:'6'},{coinsCollected:5.5},null]){
+    assert.equal((await updateJg82Correction(db,finishChallenge(outcome),student,at('07:00:02'))).status,400);
+  }
+  assert.equal(db.lookup(wallet).gameRewards[date].state,'reserved');
+  const valid=await updateJg82Correction(db,finishChallenge({coinsCollected:6}),student,at('07:00:05'));
+  assert.equal(valid.gameReward.bronze,30);
+});
+
+test('abandoned, timed-out or previous-day reserved game never pays and cannot be replayed',async()=>{
+  for(const finishTime of [at('07:05:01'),fields]) {
+    const db=gameDb();
+    await updateJg82Correction(db,challenge(),student,at('07:00:00'));
+    const expired=await updateJg82Correction(db,finishChallenge({coinsCollected:6}),student,finishTime);
+    assert.equal(expired.gameReward.state,'settled');
+    assert.equal(expired.gameReward.reason,'expired');
+    assert.equal(expired.gameReward.bronze,0);
+    assert.deepEqual(await updateJg82Correction(db,finishChallenge({coinsCollected:6}),student,at('07:00:05')),expired);
+    assert.deepEqual(db.lookup(wallet).years,gameWallet.years);
+  }
+  const abandoned=gameDb();
+  await updateJg82Correction(abandoned,challenge(),student,at('07:00:00'));
+  const queries=abandoned.queryCount();
+  await updateJg82Correction(abandoned,challenge(true,'a',attemptB),student,at('07:01:01'));
+  assert.equal((await updateJg82Correction(abandoned,challenge(false,'a',attemptB),student,at('07:01:02'))).gameReward,undefined);
+  assert.equal(abandoned.queryCount(),queries+1,'a stale positive client hint cannot open a second reservation');
+  assert.deepEqual(abandoned.lookup(wallet).years,gameWallet.years);
+});
+
+test('off/malformed/late/unhinted/non-green individual correction avoids extra Firestore query',async()=>{
+  for (const [rule,time,id] of [
+    [{},'07:59:59',attemptA],
+    [gameConfig('off'),'07:59:59',attemptA],
+    [gameConfig('unknown'),'07:59:59',attemptA],
+    [gameConfig('coin','8:00'),'07:59:59',attemptA],
+    [gameConfig(),'08:01:00',attemptA],
+    [gameConfig(),'07:59:59','invalid'],
+    [gameConfig(),'07:59:59',null],
+    [{...gameConfig(),time:'07:00',ids:['1'],starts:{1:date}},'07:59:59',attemptA],
+  ]) {
+    const db=gameDb({},rule);
+    const result=await updateJg82Correction(db,challenge(false,'a',id),student,at(time));
+    assert.equal(result.status,200);
+    assert.equal(result.gameReward,undefined);
+    assert.equal(db.queryCount(),0);
+    assert.equal(db.documentReadCount(wallet),0);
+    assert.equal(db.documentWriteCount(wallet),0);
+    assert.equal(db.lookup(settlement),undefined);
+    assert.deepEqual(db.lookup(wallet).years,gameWallet.years);
+  }
+});
+
+test('another red, missing, yellow or circle task prevents a reservation even if the clicked task is ordinary',async()=>{
+  for(const row of [
+    {submissionStatus:{1:false}},
+    {submissionStatus:{}},
+    {submissionStatus:{1:'late'}},
+    {submissionStatus:{1:true},deadlineMissed:{1:true}},
+  ]) {
+    const db=gameDb({'assignments/b':{assignmentDate:date,...row}});
+    const updated=await updateJg82Correction(db,challenge(),student,at('07:00:00'));
+    assert.equal(updated.status,200);
+    assert.equal(updated.gameReward,undefined);
+    assert.equal(db.queryCount(),1);
+    assert.equal(db.documentReadCount(wallet),0);
+    assert.equal(db.documentWriteCount(wallet),0);
+    assert.equal(db.lookup(settlement),undefined);
+  }
+});
+
+test('bulk, publish and historical corrections never reserve challenge even with a UUID',async()=>{
+  const db=gameDb();
+  const mass={action:'setAll',date,target:true,assignmentIds:['a','b'],studentIds:['1'],gameAttemptId:attemptA};
+  assert.equal((await updateJg82Correction(db,mass,teacher,at('07:00:00'))).gameReward,undefined);
+  assert.equal(db.lookup(settlement),undefined);
+  assert.equal((await updateJg82Correction(db,{action:'settle',date,expectedWinners:['1'],issueRewards:true,gameAttemptId:attemptA},teacher,at('07:01:00'))).gameReward,undefined);
+  const past=await updateJg82Correction(db,{...pastCycle(true,false,true),gameAttemptId:attemptA},teacher,fields);
+  assert.equal(past.status,200);
+  assert.equal(past.gameReward,undefined);
+  assert.equal(db.lookup(settlement).gameRewards,undefined);
+  assert.equal(db.lookup(wallet).gameRewards,undefined);
+});
+
+test('teacher already-issued daily reward reconciliation reuses the existing assignment query for a game',async()=>{
+  const db=gameDb({
+    [task]:{assignmentDate:date,submissionStatus:{1:true},deadlineMissed:{1:true}},
+    [settlement]:{isSettled:true,silverRewardClaimed:{1:true},homeworkRewards:{1:{silver:1,bronze:0}}},
+  });
+  const result=await updateJg82Correction(db,{...todayCycle(true,true),gameAttemptId:attemptA},teacher,at('07:00:00'));
+  assert.equal(result.gameReward.state,'reserved');
+  assert.equal(db.queryCount(),1);
+  assert.equal(db.lookup(wallet).years[115].bronze,55);
+  assert.equal(db.documentReadCount(wallet),1);
+  assert.equal(db.documentWriteCount(wallet),1);
+  await updateJg82Correction(db,finishChallenge({coinsCollected:6}),teacher,at('07:00:05'));
+  assert.equal(db.lookup(wallet).years[115].bronze,85);
+  assert.deepEqual(db.lookup(settlement).homeworkRewards['1'],{silver:1,bronze:50});
+});
+
+test('later unmarking withdraws only ordinary daily payout, not an already-earned challenge bonus',async()=>{
+  const db=gameDb();
+  await updateJg82Correction(db,challenge(),student,at('07:00:00'));
+  const won=await updateJg82Correction(db,finishChallenge({coinsCollected:6}),student,at('07:00:05'));
+  await updateJg82Correction(db,{action:'settle',date,expectedWinners:['1'],issueRewards:true},teacher,at('07:01:00'));
+  assert.equal(db.lookup(wallet).years[115].bronze,85);
+  assert.equal((await updateJg82Correction(db,toggle(true),student,at('07:01:20'))).status,200);
+  assert.equal(db.lookup(wallet).years[115].bronze,35);
+  assert.equal(db.lookup(wallet).years[115].silver,3);
+  assert.deepEqual(db.lookup(wallet).gameRewards[date],won.gameReward);
+  const again=await updateJg82Correction(db,{...challenge(),expectedSettled:true},student,at('07:01:21'));
+  assert.equal(again.gameReward,undefined);
+});
+
+test('reservation expiry is capped at the same Taiwan day even within five minutes',async()=>{
+  const db=gameDb({},gameConfig('coin','23:59'));
+  const won=await updateJg82Correction(db,challenge(),student,at('23:59:57'));
+  assert.equal(won.gameReward.state,'reserved');
+  const afterMidnight={...fields,now:()=>new Date('2026-12-15T00:00:02+08:00')};
+  const expired=await updateJg82Correction(db,finishChallenge({coinsCollected:6}),student,afterMidnight);
+  assert.equal(expired.gameReward.reason,'expired');
+  assert.equal(expired.gameReward.bronze,0);
+  assert.equal(db.lookup(wallet).years[115].bronze,5);
+});
+
+test('student Firestore permissions forbid daily settlement writes, but permit game on the existing wallet and +30',async()=>{
+  const previousDate='2026-12-13';
+  const previousReceipt={state:'settled',passed:true,bronze:30,date:previousDate,studentId:'1',attemptId:attemptB};
+  const db=gameDb({
+    [wallet]:{...gameWallet,gameRewards:{[previousDate]:previousReceipt}},
+  },gameConfig(),{denySettlementWrites:true});
+  // The permission context denies the previous implementation's storage
+  // path, independently of the authorization asserted by our API method.
+  await assert.rejects(db.runTransaction(async tx=>{
+    tx.set(db.doc(root+'/'+settlement),{gameRewards:{1:{state:'reserved'}}},{merge:true});
+  }),err=>err.code==='permission-denied');
+  const opening=await updateJg82Correction(db,challenge(),student,at('07:00:00'));
+  assert.equal(opening.status,200);
+  assert.equal(opening.gameReward.state,'reserved');
+  assert.equal(db.documentWriteCount(settlement),0);
+  assert.equal(db.documentReadCount(wallet),1);
+  assert.deepEqual(db.lookup(wallet).years,gameWallet.years,'reservation alone does not mint');
+  const success=await updateJg82Correction(db,finishChallenge({coinsCollected:6}),student,at('07:00:06'));
+  assert.equal(success.gameReward.bronze,30);
+  assert.equal(db.documentReadCount(wallet),2);
+  assert.equal(db.documentWriteCount(wallet),2,'one write to reserve, one atomic receipt/payout write to finish');
+  assert.equal(db.documentWriteCount(settlement),0);
+  assert.equal(db.lookup(settlement),undefined);
+  assert.equal(db.lookup(wallet).years[115].bronze,35);
+  assert.deepEqual(db.lookup(wallet).gameRewards[previousDate],previousReceipt);
+  assert.deepEqual(db.lookup(wallet).gameRewards[date],success.gameReward);
+});
+
+test('student can reserve game on a previously missing wallet and the first win initializes only earned bronze',async()=>{
+  const db=gameDb({[wallet]:undefined},gameConfig(),{denySettlementWrites:true});
+  const opening=await updateJg82Correction(db,challenge(),student,at('07:00:00'));
+  assert.equal(opening.gameReward.state,'reserved');
+  assert.deepEqual(db.lookup(wallet),{gameRewards:{[date]:opening.gameReward}});
+  const result=await updateJg82Correction(db,finishChallenge({coinsCollected:6}),student,at('07:00:06'));
+  assert.deepEqual(db.lookup(wallet),{
+    gameRewards:{[date]:result.gameReward},
+    years:{115:{bronze:30,updatedAt:fields.serverTimestamp()}},
+  });
+  assert.equal(db.documentWriteCount(settlement),0);
 });
