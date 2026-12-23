@@ -1,5 +1,7 @@
 import {useEffect, useMemo, useState, useRef} from 'react';
 import {doc, onSnapshot, setDoc} from 'firebase/firestore';
+import {createPortal} from 'react-dom';
+import Jg82RewardGame from './Jg82RewardGame.jsx';
 import {DEFAULT_GAME_PRIZE, GAME_COIN_LABELS, GAME_COIN_LIMIT, parseGamePrize} from '../lib/jg82-game.js';
 import {deadlineKey,homeworkDate,parseDeadlineInput,deadlineOverride,matrixTemporary,changeDeadlineMatrix,unlimitedDeadline} from '../lib/jg82-deadline';
 
@@ -239,6 +241,8 @@ export function GameRewardEditor({settings,close}) {
   const [invalid,setInvalid]=useState(false);
   const [saving,setSaving]=useState(false);
   const [error,setError]=useState('');
+  const [trial, setTrial] = useState(null);
+  const trialButton = useRef(null);
   const prize = parseGamePrize(Object.fromEntries(
     Object.entries(prizeInputs).map(([coin, value]) => [coin, /^\d+$/.test(value) ? Number(value) : NaN])
   ));
@@ -257,8 +261,9 @@ export function GameRewardEditor({settings,close}) {
     }
   }
   if(!ready)return <p>尚未取得遊戲獎勵設定。</p>;
-  return <form className="jg82-deadline-editor jg82-game-settings" aria-label="遊戲獎勵設定" onSubmit={submit}>
-    <fieldset disabled={saving}>
+  return <>
+  <form className="jg82-deadline-editor jg82-game-settings" aria-label="遊戲獎勵設定" onSubmit={submit}>
+    <fieldset disabled={saving || Boolean(trial)}>
       <h3>遊戲獎勵設定</h3>
       <div className="jg82-game-choices" role="group" aria-label="指定遊戲">
         {[['off','關閉'],['coin','搶救金幣'],['brick','跳磚塊']].map(([id,label])=><button type="button" key={id} aria-pressed={kind===id} onClick={()=>{setKind(id);if(id==='off')setInvalid(false);}}>{label}</button>)}
@@ -281,7 +286,21 @@ export function GameRewardEditor({settings,close}) {
       <p>截止時間前作業全綠勾會自動開啟遊戲，每人每日一次。</p>
       <p>{kind==='coin'?'搶救金幣：限時內收集全部 6 枚金幣。':kind==='brick'?'跳磚塊：限時內撞到磚塊並抵達終點。':'遊戲獎勵已關閉。'}</p>
       {error&&<p role="alert">{error}</p>}
-      <div className="jg82-deadline-actions"><button type="submit" className="jg82-management-primary" disabled={!canSave}>儲存設定</button><button type="button" onClick={close}>取消</button></div>
+      <div className="jg82-deadline-actions">
+        <button type="button" ref={trialButton} disabled={kind === 'off' || !prize}
+          onClick={() => setTrial({kind, prize})}>教師試玩</button>
+        <button type="submit" className="jg82-management-primary" disabled={!canSave}>儲存設定</button>
+        <button type="button" onClick={close}>取消</button>
+      </div>
     </fieldset>
-  </form>;
+  </form>
+  {trial && createPortal(
+    <Jg82RewardGame preview award={{...trial, attemptId:'teacher-preview', label:'教師試玩'}}
+      onDone={() => {
+        setTrial(null);
+        requestAnimationFrame(() => trialButton.current?.focus());
+      }} />,
+    document.body
+  )}
+  </>;
 }

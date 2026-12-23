@@ -178,6 +178,12 @@ window.addEventListener('message',event=>{
   granted=true;if(startRequested)begin();
  }
  if(message.type==='jg82-reward:saved'&&played&&!run&&typeof message.passed==='boolean'&&typeof message.prizeLabel==='string'){
+  if(message.preview===true){
+   el('result').textContent=message.passed?(message.prizeLabel?'試玩通關！＋'+message.prizeLabel:'試玩通關！'):'試玩未過關';
+   el('detail').textContent='教師試玩不發放獎勵。';
+   el('status').textContent='試玩結束';
+   return;
+  }
   const earned=message.passed&&message.prizeLabel;
   el('result').textContent=message.passed?(earned?'過關成功！＋'+earned:'過關成功！'):message.expired?'本次獎勵已逾時':'挑戰未過關';
   el('detail').textContent=message.passed?(earned?'額外獎勵已入帳。':'本次挑戰已完成。'):message.expired?'本次獎勵未入帳，今日不能再挑戰。':'本日挑戰已結束，沒有額外獎勵。';
@@ -219,7 +225,7 @@ function finish(){
  run=false;resetInputs();
  const count=collected.size,passed=count===coins.length;
  el('result').textContent=passed?'過關成功！':'挑戰未過關';
- el('detail').textContent=passed?'全數收集！正在確認通關獎勵…':count+' / '+coins.length+' 枚金幣。正在儲存結果…';
+ el('detail').textContent=passed?'全數收集！正在確認通關結果…':count+' / '+coins.length+' 枚金幣。正在儲存結果…';
  el('result').hidden=false;el('detail').hidden=false;
  el('start').textContent='';
  el('start').dataset.phase='finished';el('start').hidden=true;el('overlay').hidden=false;

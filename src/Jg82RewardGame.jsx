@@ -1,5 +1,5 @@
 import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import {EMPTY_GAME_PRIZE, formatGamePrize, GAME_COIN_LABELS, parseGamePrize} from '../lib/jg82-game.js';
+import {EMPTY_GAME_PRIZE, formatGamePrize, gamePassed, GAME_COIN_LABELS, parseGamePrize} from '../lib/jg82-game.js';
 import coinGame from './jg82-reward-games/coin.html?raw';
 import brickGame from './jg82-reward-games/brick.html?raw';
 
@@ -41,7 +41,7 @@ export default function Jg82RewardGame(props) {
     return <RewardGameRun key={props.award.attemptId} {...props} />;
 }
 
-function RewardGameRun({ award, onOutcome, onDone }) {
+function RewardGameRun({ award, onOutcome, onDone, preview = false }) {
     const frameRef = useRef(null);
     const currentRef = useRef({ award, onOutcome, onDone });
     const aliveRef = useRef(false);
@@ -58,9 +58,9 @@ function RewardGameRun({ award, onOutcome, onDone }) {
     const configure = useCallback(() => {
         if (!startedRef.current && !closedRef.current && !completionRef.current) {
             const prize = parseGamePrize(currentRef.current.award.prize);
-            if (prize) post({ type: messages.configure, playable: true, prizeLabel: formatGamePrize(prize) });
+            if (prize) post({ type: messages.configure, playable: true, preview, prizeLabel: formatGamePrize(prize) });
         }
-    }, [post]);
+    }, [post, preview]);
 
     useLayoutEffect(() => {
         currentRef.current = { award, onOutcome, onDone };
@@ -77,6 +77,15 @@ function RewardGameRun({ award, onOutcome, onDone }) {
         const completed = completionRef.current;
         if (!aliveRef.current || closedRef.current || savingRef.current || !completed) return;
         if (completed.award.attemptId !== currentRef.current.award.attemptId) return;
+        if (preview) {
+            const passed = gamePassed(completed.award.kind, completed.outcome) === true;
+            const prizeLabel = passed ? formatGamePrize(parseGamePrize(completed.award.prize)) : '';
+            const result = { passed, prizeLabel, preview:true };
+            setReceipt(result);
+            post({ type: messages.saved, ...result });
+            setPhase('saved');
+            return;
+        }
         savingRef.current = true;
         setConfirmExit(false);
         setPhase('saving');
@@ -103,7 +112,7 @@ function RewardGameRun({ award, onOutcome, onDone }) {
         } finally {
             savingRef.current = false;
         }
-    }, [close, post]);
+    }, [close, post, preview]);
 
     useLayoutEffect(() => {
         aliveRef.current = true;
@@ -143,7 +152,13 @@ function RewardGameRun({ award, onOutcome, onDone }) {
     };
 
     return (
-        <div role="dialog" aria-modal="true" aria-label={title}
+        <div role="dialog" aria-modal="true" aria-label={preview ? title + '教師試玩' : title}
+            onKeyDown={event => {
+                if (preview && event.key === 'Escape') {
+                    event.stopPropagation();
+                    close();
+                }
+            }}
             style={{ position: 'fixed', inset: 0, zIndex: 10020, display: 'grid', placeItems: 'center',
                 background: 'rgba(19,35,58,.66)', overscrollBehavior: 'contain', padding: 8 }}>
             <div style={{ width: 'min(95vw,1500px)', height: 'min(94dvh,980px)', maxWidth: '100%', maxHeight: '100%',
@@ -153,12 +168,13 @@ function RewardGameRun({ award, onOutcome, onDone }) {
                     flexWrap: 'wrap', gap: 5, padding: '6px 12px', background: '#fff', color: '#20354b' }}>
                     <strong style={{ fontSize: 'clamp(16px,2vw,22px)' }}>{award.label || (award.studentId ? award.studentId + ' 號' : '今日挑戰')}</strong>
                     <div role="status" aria-live="polite" style={{ fontSize: 16, fontWeight: 750 }}>
-                        {phase === 'saving' ? '結果同步中…' : phase === 'error' ? '結果尚未同步'
+                        {preview ? (phase === 'saved' ? (receipt.passed ? (receipt.prizeLabel ? '通關示範：' + receipt.prizeLabel : '試玩通關') : '試玩未過關') : '試玩不發放獎勵')
+                            : phase === 'saving' ? '結果同步中…' : phase === 'error' ? '結果尚未同步'
                             : phase === 'saved' ? (receipt?.passed ? (receipt.prizeLabel ? '已獲得 ' + receipt.prizeLabel : '已通關') : receipt?.expired ? '本次獎勵已逾時' : '本日挑戰已結束')
                                 : '每日一次'}
                     </div>
-                    {phase === 'saved'
-                        ? <button type="button" onClick={close} style={primaryStyle}>返回</button>
+                    {preview || phase === 'saved'
+                        ? <button type="button" onClick={close} style={primaryStyle}>{preview ? '結束試玩' : '返回'}</button>
                         : phase !== 'saving' && phase !== 'error'
                             ? <button type="button" onClick={() => setConfirmExit(true)} style={secondaryStyle}>放棄本次</button>
                             : null}
