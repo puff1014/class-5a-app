@@ -1,4 +1,5 @@
 import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import {EMPTY_GAME_PRIZE, formatGamePrize, GAME_COIN_LABELS, parseGamePrize} from '../lib/jg82-game.js';
 import coinGame from './jg82-reward-games/coin.html?raw';
 import brickGame from './jg82-reward-games/brick.html?raw';
 
@@ -32,7 +33,7 @@ const secondaryStyle = { ...actionStyle, color: '#203750', background: '#e9edf5'
 
 /**
  * One already-reserved JG82 challenge per mount. The iframe has an opaque
- * origin, no network access, and sees only permission to play (never the
+ * origin, no network access, and sees only game and reward details (never the
  * student's identity or credentials). Wallet changes belong to the backend.
  */
 export default function Jg82RewardGame(props) {
@@ -56,7 +57,8 @@ function RewardGameRun({ award, onOutcome, onDone }) {
     const post = useCallback(message => frameRef.current?.contentWindow?.postMessage(message, '*'), []);
     const configure = useCallback(() => {
         if (!startedRef.current && !closedRef.current && !completionRef.current) {
-            post({ type: messages.configure, playable: true });
+            const prize = parseGamePrize(currentRef.current.award.prize);
+            if (prize) post({ type: messages.configure, playable: true, prizeLabel: formatGamePrize(prize) });
         }
     }, [post]);
 
@@ -83,13 +85,15 @@ function RewardGameRun({ award, onOutcome, onDone }) {
             const response = await currentRef.current.onOutcome(completed.award, completed.outcome);
             if (!aliveRef.current || closedRef.current) return;
             const result = response?.gameReward;
+            const expected = result?.passed ? parseGamePrize(completed.award.prize) : EMPTY_GAME_PRIZE;
+            const counts = result && { gold: result.gold ?? 0, silver: result.silver ?? 0, bronze: result.bronze };
             if (result?.state !== 'settled'
                 || typeof result.passed !== 'boolean'
-                || result.bronze !== (result.passed ? 30 : 0)
+                || !expected || Object.keys(GAME_COIN_LABELS).some(coin => counts[coin] !== expected[coin])
                 || (result.attemptId != null && result.attemptId !== completed.award.attemptId)) {
                 throw new Error('Unconfirmed game reward.');
             }
-            const confirmed = { passed: result.passed, bronze: result.bronze, expired: result.reason === 'expired' };
+            const confirmed = { passed: result.passed, prizeLabel: formatGamePrize(counts), expired: result.reason === 'expired' };
             setReceipt(confirmed);
             post({ type: messages.saved, ...confirmed });
             setPhase('saved');
@@ -150,7 +154,7 @@ function RewardGameRun({ award, onOutcome, onDone }) {
                     <strong style={{ fontSize: 'clamp(16px,2vw,22px)' }}>{award.label || (award.studentId ? award.studentId + ' 號' : '今日挑戰')}</strong>
                     <div role="status" aria-live="polite" style={{ fontSize: 16, fontWeight: 750 }}>
                         {phase === 'saving' ? '結果同步中…' : phase === 'error' ? '結果尚未同步'
-                            : phase === 'saved' ? (receipt?.passed ? '已獲得 30 銅幣' : receipt?.expired ? '本次獎勵已逾時' : '本日挑戰已結束')
+                            : phase === 'saved' ? (receipt?.passed ? (receipt.prizeLabel ? '已獲得 ' + receipt.prizeLabel : '已通關') : receipt?.expired ? '本次獎勵已逾時' : '本日挑戰已結束')
                                 : '每日一次'}
                     </div>
                     {phase === 'saved'

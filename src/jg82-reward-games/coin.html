@@ -74,7 +74,7 @@ header{margin-bottom:14px;gap:8px}
 header .reward-label{color:#865613}
 header .score-badge small{color:#865613;font-size:clamp(12px,1.8vw,20px);font-weight:800}
 </style>
-<main><header><h1>搶救金幣</h1><div class="score-badge"><b>金幣</b><strong id="coinsCount">0 / 6</strong><small>過關獎勵 30 銅幣</small></div></header>
+<main><header><h1>搶救金幣</h1><div class="score-badge"><b>金幣</b><strong id="coinsCount">0 / 6</strong><small id="prize">過關獎勵</small></div></header>
 
 <div class="stage"><canvas width="960" height="490" id="scene" aria-label="弧形金幣跑道"></canvas>
 <div id="timer" hidden><span id="seconds">5.0 秒</span><div class="track"><div id="bar"></div></div></div>
@@ -173,12 +173,15 @@ window.addEventListener('message',event=>{
  if(event.source!==window.parent||!event.data||typeof event.data!=='object')return;
  const message=event.data;
  if(message.type==='jg82-reward:configure'&&!played&&message.playable===true){
+  const label=typeof message.prizeLabel==='string'?message.prizeLabel:'';
+  el('prize').textContent=label?'過關獎勵 '+label:'無錢幣獎勵';
   granted=true;if(startRequested)begin();
  }
- if(message.type==='jg82-reward:saved'&&played&&!run&&typeof message.passed==='boolean'&&message.bronze===(message.passed?30:0)){
-  el('result').textContent=message.passed?'過關成功！＋30 銅幣':message.expired?'本次獎勵已逾時':'挑戰未過關';
-  el('detail').textContent=message.passed?'額外獎勵已入帳。':message.expired?'本次獎勵未入帳，今日不能再挑戰。':'本日挑戰已結束，沒有額外獎勵。';
-  el('status').textContent=message.passed?'獎勵已入帳':'結果已儲存';
+ if(message.type==='jg82-reward:saved'&&played&&!run&&typeof message.passed==='boolean'&&typeof message.prizeLabel==='string'){
+  const earned=message.passed&&message.prizeLabel;
+  el('result').textContent=message.passed?(earned?'過關成功！＋'+earned:'過關成功！'):message.expired?'本次獎勵已逾時':'挑戰未過關';
+  el('detail').textContent=message.passed?(earned?'額外獎勵已入帳。':'本次挑戰已完成。'):message.expired?'本次獎勵未入帳，今日不能再挑戰。':'本日挑戰已結束，沒有額外獎勵。';
+  el('status').textContent=earned?'獎勵已入帳':'結果已儲存';
  }
 });
 window.parent.postMessage({type:'jg82-reward:ready'},'*');
@@ -216,7 +219,7 @@ function finish(){
  run=false;resetInputs();
  const count=collected.size,passed=count===coins.length;
  el('result').textContent=passed?'過關成功！':'挑戰未過關';
- el('detail').textContent=passed?'全數收集！正在確認 30 銅幣獎勵…':count+' / '+coins.length+' 枚金幣。正在儲存結果…';
+ el('detail').textContent=passed?'全數收集！正在確認通關獎勵…':count+' / '+coins.length+' 枚金幣。正在儲存結果…';
  el('result').hidden=false;el('detail').hidden=false;
  el('start').textContent='';
  el('start').dataset.phase='finished';el('start').hidden=true;el('overlay').hidden=false;

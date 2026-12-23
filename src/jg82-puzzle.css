@@ -557,6 +557,8 @@
 .jg82-management-tabs button:nth-child(4){background:#fff2d6}
 .jg82-management-tabs button:nth-child(5){background:#fae9f0}
 .jg82-management-tabs button:nth-child(6){background:#fcebdc}
+.jg82-management-tabs button:nth-child(7){background:#dcf3f3}
+.jg82-management-tabs button:nth-child(8){background:#f5e5ff}
 .jg82-management-tabs button[aria-pressed="true"]{border-color:#26626a;box-shadow:inset 0 -3px #26626a;font-weight:750}
 .jg82-management-body{min-height:0;overflow:auto;padding:12px;border:1px solid #dce3ee;border-radius:10px}
 .jg82-exam-dialog[data-report="true"] .jg82-management-body{flex:1}
@@ -970,3 +972,13 @@
 .jg82-game-choices button[aria-pressed=true]{background:#20686a;border-color:#20686a;color:white}
 .jg82-game-choices button:focus-visible{outline:3px solid #6c91d5;outline-offset:2px}
 .jg82-deadline-editor.jg82-game-settings .jg82-game-choices button{font-size:22px!important;min-width:124px;min-height:50px!important}
+
+.jg82-game-prize{display:grid;gap:8px}
+.jg82-game-prize-inputs{display:flex;gap:10px;flex-wrap:wrap}
+.jg82-game-prize-inputs label{display:grid;gap:4px;padding:8px 10px;border:1px solid #c9d6d3;border-radius:8px}
+.jg82-game-prize-inputs [data-coin=gold]{background:#fff1c7}
+.jg82-game-prize-inputs [data-coin=silver]{background:#e8edf6}
+.jg82-game-prize-inputs [data-coin=bronze]{background:#f8e4d6}
+.jg82-game-prize-inputs input{width:86px;padding:5px 8px;background:#fff;border:1px solid #869da0;border-radius:5px;color:#24454c}
+.jg82-game-prize-inputs input[aria-invalid=true]{border-color:#a4212d}
+.jg82-game-prize .jg82-game-prize-hint{font-size:15px}

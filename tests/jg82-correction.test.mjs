@@ -879,3 +879,56 @@ test('student can reserve game on a previously missing wallet and the first win 
   });
   assert.equal(db.documentWriteCount(settlement),0);
 });
+
+test('a mixed game prize is fixed when reserved and awarded once despite later settings changes', async () => {
+  const prize = {gold:2,silver:3,bronze:40};
+  const db = gameDb({}, {gameReward:{kind:'coin',time:'08:00',prize}});
+  const opening = await updateJg82Correction(db,challenge(),student,at('07:00:00'));
+  assert.deepEqual(opening.gameReward.prize,prize);
+  await db.runTransaction(tx => tx.set(db.doc(root+'/'+timedSettings), {
+    gameReward:{kind:'brick',time:'06:00',prize:{gold:9,silver:9,bronze:9}},
+  }));
+  const input = finishChallenge({coinsCollected:6});
+  const [first, second] = await Promise.all([
+    updateJg82Correction(db,input,student,at('07:00:04')),
+    updateJg82Correction(db,input,student,at('07:00:04')),
+  ]);
+  assert.deepEqual(first,second);
+  assert.deepEqual(db.lookup(wallet).years[115],{gold:4,silver:6,bronze:45,updatedAt:fields.serverTimestamp()});
+  for (const [coin,amount] of Object.entries(prize)) assert.equal(first.gameReward[coin],amount);
+});
+
+test('failed and zero-coin challenges settle without changing the wallet balance', async () => {
+  for (const [coinsCollected,prize] of [[4,{gold:2,silver:3,bronze:40}],[6,{gold:0,silver:0,bronze:0}]]) {
+    const db = gameDb({}, {gameReward:{kind:'coin',time:'08:00',prize}});
+    await updateJg82Correction(db,challenge(),student,at('07:00:00'));
+    const {gameReward} = await updateJg82Correction(db,finishChallenge({coinsCollected}),student,at('07:00:04'));
+    assert.equal(gameReward.state,'settled');
+    assert.equal(gameReward.passed,coinsCollected===6);
+    assert.deepEqual([gameReward.gold,gameReward.silver,gameReward.bronze],[0,0,0]);
+    assert.deepEqual(db.lookup(wallet).years,gameWallet.years);
+  }
+});
+
+test('invalid reward amounts do not start a game or block the regular correction', async () => {
+  for (const gold of [-1,0.5,'2',10000]) {
+    const db = gameDb({}, {gameReward:{kind:'coin',time:'08:00',prize:{gold,silver:0,bronze:30}}});
+    const result = await updateJg82Correction(db,challenge(),student,at('07:00:00'));
+    assert.equal(result.status,200);
+    assert.equal(result.gameReward,undefined);
+    assert.equal(db.lookup(task).submissionStatus[1],true);
+    assert.equal(db.queryCount(),0);
+  }
+});
+
+test('a reservation created before configurable prizes still grants 30 bronze', async () => {
+  const db = gameDb();
+  const opening = await updateJg82Correction(db,challenge(),student,at('07:00:00'));
+  const {prize, ...legacy} = opening.gameReward;
+  await db.runTransaction(tx => tx.set(db.doc(root+'/'+wallet), {
+    ...gameWallet,gameRewards:{[date]:legacy},
+  }));
+  const win = await updateJg82Correction(db,finishChallenge({coinsCollected:6}),student,at('07:00:04'));
+  assert.deepEqual([win.gameReward.gold,win.gameReward.silver,win.gameReward.bronze],[0,0,30]);
+  assert.equal(db.lookup(wallet).years[115].bronze,35);
+});

@@ -1,5 +1,6 @@
 import {useEffect, useMemo, useState, useRef} from 'react';
 import {doc, onSnapshot, setDoc} from 'firebase/firestore';
+import {DEFAULT_GAME_PRIZE, GAME_COIN_LABELS, GAME_COIN_LIMIT, parseGamePrize} from '../lib/jg82-game.js';
 import {deadlineKey,homeworkDate,parseDeadlineInput,deadlineOverride,matrixTemporary,changeDeadlineMatrix,unlimitedDeadline} from '../lib/jg82-deadline';
 
 export function useDeadline(db, enabled, offline, teacher) {
@@ -231,14 +232,29 @@ export function GameRewardEditor({settings,close}) {
   const {rule,ready,save}=settings;
   const [kind,setKind]=useState(()=>['coin','brick'].includes(rule?.gameReward?.kind)?rule.gameReward.kind:'off');
   const [time,setTime]=useState(()=>parseDeadlineInput(rule?.gameReward?.time,false)||'12:30');
+  const [prizeInputs, setPrizeInputs] = useState(() => Object.fromEntries(
+    Object.entries(parseGamePrize(rule?.gameReward?.prize) ?? DEFAULT_GAME_PRIZE)
+      .map(([coin, amount]) => [coin, String(amount)])
+  ));
   const [invalid,setInvalid]=useState(false);
   const [saving,setSaving]=useState(false);
   const [error,setError]=useState('');
-  async function submit(event){
-    event.preventDefault();if(!ready||saving||kind!=='off'&&(invalid||!parseDeadlineInput(time,false)))return;
-    setSaving(true);setError('');
-    try{await save({gameReward:{kind,time}});close();}
-    catch{setError('未儲存，請確認教師登入及網路連線後再試。');setSaving(false);}
+  const prize = parseGamePrize(Object.fromEntries(
+    Object.entries(prizeInputs).map(([coin, value]) => [coin, /^\d+$/.test(value) ? Number(value) : NaN])
+  ));
+  const canSave = Boolean(prize && (kind === 'off' || (!invalid && parseDeadlineInput(time,false))));
+  async function submit(event) {
+    event.preventDefault();
+    if (!ready || saving || !canSave) return;
+    setSaving(true);
+    setError('');
+    try {
+      await save({gameReward:{kind,time,prize}});
+      close();
+    } catch {
+      setError('未儲存，請確認教師登入及網路連線後再試。');
+      setSaving(false);
+    }
   }
   if(!ready)return <p>尚未取得遊戲獎勵設定。</p>;
   return <form className="jg82-deadline-editor jg82-game-settings" aria-label="遊戲獎勵設定" onSubmit={submit}>
@@ -248,10 +264,24 @@ export function GameRewardEditor({settings,close}) {
         {[['off','關閉'],['coin','搶救金幣'],['brick','跳磚塊']].map(([id,label])=><button type="button" key={id} aria-pressed={kind===id} onClick={()=>{setKind(id);if(id==='off')setInvalid(false);}}>{label}</button>)}
       </div>
       <label>每日遊戲截止時間 <TimeInput key={kind==='off'?'disabled':'enabled'} value={time} label="遊戲截止時間" allowUnlimited={false} disabled={kind==='off'} onCommit={setTime} onInvalid={setInvalid}/></label>
-      <p>全班適用：截止時間前個別作業全綠勾，自動開啟指定遊戲。每人每日一次，過關 +30 銅幣。</p>
+      <div className="jg82-game-prize" role="group" aria-label="過關獎勵">
+        <p>過關獎勵</p>
+        <div className="jg82-game-prize-inputs">
+          {Object.entries(GAME_COIN_LABELS).map(([coin, label]) => (
+            <label key={coin} data-coin={coin}>
+              {label}
+              <input type="text" inputMode="numeric" value={prizeInputs[coin]}
+                aria-invalid={!/^\d+$/.test(prizeInputs[coin]) || Number(prizeInputs[coin]) > GAME_COIN_LIMIT || undefined}
+                onChange={event => setPrizeInputs(previous => ({...previous, [coin]:event.target.value}))} />
+            </label>
+          ))}
+        </div>
+        <p className="jg82-game-prize-hint">各填 0 至 {GAME_COIN_LIMIT} 的整數，填 0 代表不發該種錢幣。</p>
+      </div>
+      <p>截止時間前作業全綠勾會自動開啟遊戲，每人每日一次。</p>
       <p>{kind==='coin'?'搶救金幣：限時內收集全部 6 枚金幣。':kind==='brick'?'跳磚塊：限時內撞到磚塊並抵達終點。':'遊戲獎勵已關閉。'}</p>
       {error&&<p role="alert">{error}</p>}
-      <div className="jg82-deadline-actions"><button type="submit" className="jg82-management-primary" disabled={kind!=='off'&&(invalid||!time)}>儲存設定</button><button type="button" onClick={close}>取消</button></div>
+      <div className="jg82-deadline-actions"><button type="submit" className="jg82-management-primary" disabled={!canSave}>儲存設定</button><button type="button" onClick={close}>取消</button></div>
     </fieldset>
   </form>;
 }
