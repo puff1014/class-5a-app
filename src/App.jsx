@@ -3337,7 +3337,7 @@ const App = () => {
            <div className="jg82-puzzle-heading">
              <div className="jg82-brandmark">
                <PuzzleMark />
-               <time dateTime="2026-12-22" aria-label="版本 12.22.26" title="12.22.26｜六甲同步讀取最佳化・教師管理大字版・未訂正排序">12.22.26</time>
+               <time dateTime="2026-12-23" aria-label="版本 12.23.26" title="12.23.26｜學生端未訂正統計查看資料遮罩">12.23.26</time>
              </div>
              <div>
                <h1>學習拼圖 <small>JG82 六甲</small></h1>
@@ -3736,7 +3736,7 @@ const App = () => {
     // - 全清空 (0/0)：中立淡灰框 (border-slate-300)
     // - 有欠繳：依照最大欠繳色階上色，並搭配 ring-2 ring-white (白色雙層隔離環，絕不融色)
     const publicStats = !isJg83 && authMode === 'GUEST';
-    const covered = publicStats && !revealedMissingStats.has(stat.id);
+    const covered = publicStats && stat.missingCount > 0 && !revealedMissingStats.has(stat.id);
     const keyboardCard = isPuzzleView || publicStats;
     const canOpenCard = covered || stat.missingCount > 0;
     const displayName = stat.name[0] + 'O' + stat.name.slice(2);
@@ -3754,6 +3754,40 @@ const App = () => {
         ? `${dominantColors.border} border-4 ring-2 ring-white shadow-lg` 
         : publicStats ? 'border-4 border-slate-300 shadow-sm' : 'border-2 border-slate-300 shadow-sm';
 
+    const statsContent = (
+        <>
+            {/* 🌟 上半部：微凸立體面（0 時為白底，有欠繳時套用本次色階） */}
+            <div aria-hidden={covered || undefined} className={`${covered ? 'invisible' : ''} flex-1 py-4 flex items-center justify-center shadow-[inset_0_2px_4px_rgba(255,255,255,0.8)] ${
+                stat.currentMissingCount === 0 
+                    ? 'bg-white text-slate-800' 
+                    : `${currentColors.bg} ${currentColors.countText}`
+            }`}>
+                <p className="text-6xl font-black leading-none drop-shadow-sm font-mono">
+                    {stat.currentMissingCount}
+                </p>
+            </div>
+
+            {/* 🌟 中間物理切槽分割線：灰色雙向邊界 */}
+            <div aria-hidden={covered || undefined} className={`${covered ? 'invisible' : ''} w-full border-t-2 border-b border-t-slate-300 border-b-slate-100`}></div>
+
+            {/* 🌟 下半部：內凹儀表槽（0 時為白底，有欠繳時套用前次色階 + 內陰影） */}
+            <div aria-hidden={covered || undefined} className={`${covered ? 'invisible' : ''} flex-1 py-3 flex flex-col items-center justify-center shadow-inner ${
+                stat.legacyMissingCount === 0 
+                    ? 'bg-white text-slate-800' 
+                    : `${legacyColors.bg} ${legacyColors.countText}`
+            }`}>
+                <span className={`text-xl font-bold mb-1 opacity-80 ${
+                    stat.legacyMissingCount === 0 ? 'text-slate-400' : legacyColors.text
+                }`}>
+                    前次累計
+                </span>
+                <p className="text-6xl font-black leading-none drop-shadow-sm font-mono">
+                    {stat.legacyMissingCount}
+                </p>
+            </div>
+        </>
+    );
+
     return (
         <div 
             key={stat.id} 
@@ -3769,45 +3803,26 @@ const App = () => {
             } : undefined}
             onClick={openCard}
             className={`relative rounded-3xl cursor-pointer transition-all duration-200 overflow-hidden ${cardBorderStyle} ${publicStats ? 'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-slate-600' : 'hover:shadow-2xl hover:-translate-y-1.5 active:translate-y-0.5'} flex flex-col bg-white`}
-            style={covered && isCandyView ? { backgroundColor: 'var(--candy-paper)' } : undefined}
         >
             {/* 頂部：姓名欄（白底，不搶內部色調） */}
-            <div className={`py-2 px-3 text-center border-b-2 border-slate-200 bg-white ${covered ? 'relative' : ''}`}>
+            <div className="py-2 px-3 text-center border-b-2 border-slate-200 bg-white">
                 <p className="text-4xl font-black text-slate-800 tracking-wider">
                     {displayName}
                 </p>
-                {covered && <span aria-hidden="true" className="absolute inset-x-0 top-full mt-3 text-lg font-bold text-slate-600">查看資料</span>}
             </div>
 
-            {/* 🌟 上半部：微凸立體面（0 時為白底，有欠繳時套用本次色階） */}
-            <div className={`${covered ? 'invisible' : ''} flex-1 py-4 flex items-center justify-center shadow-[inset_0_2px_4px_rgba(255,255,255,0.8)] ${
-                stat.currentMissingCount === 0 
-                    ? 'bg-white text-slate-800' 
-                    : `${currentColors.bg} ${currentColors.countText}`
-            }`}>
-                <p className="text-6xl font-black leading-none drop-shadow-sm font-mono">
-                    {stat.currentMissingCount}
-                </p>
-            </div>
-
-            {/* 🌟 中間物理切槽分割線：灰色雙向邊界 */}
-            <div className={`${covered ? 'invisible' : ''} w-full border-t-2 border-b border-t-slate-300 border-b-slate-100`}></div>
-
-            {/* 🌟 下半部：內凹儀表槽（0 時為白底，有欠繳時套用前次色階 + 內陰影） */}
-            <div className={`${covered ? 'invisible' : ''} flex-1 py-3 flex flex-col items-center justify-center shadow-inner ${
-                stat.legacyMissingCount === 0 
-                    ? 'bg-white text-slate-800' 
-                    : `${legacyColors.bg} ${legacyColors.countText}`
-            }`}>
-                <span className={`text-xl font-bold mb-1 opacity-80 ${
-                    stat.legacyMissingCount === 0 ? 'text-slate-400' : legacyColors.text
-                }`}>
-                    前次累計
-                </span>
-                <p className="text-6xl font-black leading-none drop-shadow-sm font-mono">
-                    {stat.legacyMissingCount}
-                </p>
-            </div>
+            {publicStats ? (
+                <section className="jg82-public-missing-stats relative flex flex-1 flex-col">
+                    {statsContent}
+                    {covered && (
+                        <div aria-hidden="true" className="absolute inset-0 grid place-items-center p-1"
+                            style={{ backgroundColor: isCandyView ? 'var(--candy-paper, #fffdf6)' : '#fff' }}>
+                            <span className="rounded-full border bg-white/85 px-4 py-2 text-lg font-bold text-slate-700 text-center"
+                                style={{ borderColor: isCandyView ? '#dfbda9' : '#cbd5e1' }}>查看資料</span>
+                        </div>
+                    )}
+                </section>
+            ) : statsContent}
         </div>
     );
                     })}

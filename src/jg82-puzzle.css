@@ -714,26 +714,32 @@
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
-.jg82-home-cards > div > :is(div:nth-child(2), div:nth-child(4)) {
+.jg82-home-cards > div > :is(div:nth-child(2), div:nth-child(4)),
+.jg82-home-cards > div > .jg82-public-missing-stats > :is(div:nth-child(1), div:nth-child(3)) {
   min-height: 70px;
   padding: 7px;
 }
-.jg82-home-cards > div > div:nth-child(2) { box-shadow: inset 0 2px 5px #ffffff9c; }
-.jg82-home-cards > div > div:nth-child(4) { box-shadow: inset 0 2px 5px #24374f15; }
-.jg82-home-cards > div > div:nth-child(3) {
+.jg82-home-cards > div > div:nth-child(2),
+.jg82-home-cards > div > .jg82-public-missing-stats > div:nth-child(1) { box-shadow: inset 0 2px 5px #ffffff9c; }
+.jg82-home-cards > div > div:nth-child(4),
+.jg82-home-cards > div > .jg82-public-missing-stats > div:nth-child(3) { box-shadow: inset 0 2px 5px #24374f15; }
+.jg82-home-cards > div > div:nth-child(3),
+.jg82-home-cards > div > .jg82-public-missing-stats > div:nth-child(2) {
   flex: none;
   min-height: 0;
   height: 2px;
   border: 0;
   background: #fff;
 }
-.jg82-home-cards > div > :is(div:nth-child(2), div:nth-child(4)) p {
+.jg82-home-cards > div > :is(div:nth-child(2), div:nth-child(4)) p,
+.jg82-home-cards > div > .jg82-public-missing-stats > :is(div:nth-child(1), div:nth-child(3)) p {
   margin: 4px 0;
   font-size: 44px;
   font-weight: 800;
   line-height: 1.4;
 }
-.jg82-home-cards > div > div:nth-child(4) > span { margin: 0; font-size: 20px; line-height: 1.4; }
+.jg82-home-cards > div > div:nth-child(4) > span,
+.jg82-home-cards > div > .jg82-public-missing-stats > div:nth-child(3) > span { margin: 0; font-size: 20px; line-height: 1.4; }
 .jg82-home-cards > div[aria-disabled="true"] { cursor: default; transform: none; box-shadow: 0 3px 6px #24374f1c; }
 .jg82-home-cards > div:focus-visible, .jg82-home-fold > summary:focus-visible {
   outline: 3px solid #6253a3;
