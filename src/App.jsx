@@ -37,7 +37,7 @@ import {
 } from 'recharts';
 
 // --- 版本資訊 (V24 - 卡片分層) ---
-const VERSION = isJg83 ? 'v24 - 卡片分層' : 'v24 - 遊戲獎勵';
+const VERSION = isJg83 ? 'v24 - 卡片分層' : 'v24 - 遊戲與動畫';
 const appId = 'class-5a-app'; 
 
 const originalFirebaseConfig = {
@@ -2781,7 +2781,8 @@ const App = () => {
                   setAlertMessage('作業已登記，但目前無法開啟遊戲獎勵；請教師確認設定。');
               }
               const {reward,gameReward}=result;
-              if(input.gameAttemptId && gameReward?.state==='reserved' && gameReward.attemptId===input.gameAttemptId){
+              if(input.gameAttemptId && gameReward?.attemptId===input.gameAttemptId &&
+                  (gameReward.state==='reserved'||(gameReward.kind==='animation'&&gameReward.state==='settled'))){
                   const award={...gameReward,studentId,date:selectedDisplayDate,teacher,label:`${studentId} 號`};
                   gameReceipts.current={...gameReceipts.current,[studentId]:{...gameReceipts.current[studentId],[selectedDisplayDate]:gameReward}};
                   setGameAwards(previous=>previous.some(item=>item.attemptId===award.attemptId)?previous:[...previous,award]);
@@ -3394,7 +3395,7 @@ const App = () => {
            <div className="jg82-puzzle-heading">
              <div className="jg82-brandmark">
                <PuzzleMark />
-               <time dateTime="2026-12-23" aria-label="版本 12.23.26" title="12.23.26｜遊戲獎勵">12.23.26</time>
+               <time dateTime="2026-12-24" aria-label="版本 12.24.26" title="12.24.26｜遊戲與動畫">12.24.26</time>
              </div>
              <div>
                <h1>學習拼圖 <small>JG82 六甲</small></h1>

@@ -982,3 +982,58 @@
 .jg82-game-prize-inputs input{width:86px;padding:5px 8px;background:#fff;border:1px solid #869da0;border-radius:5px;color:#24454c}
 .jg82-game-prize-inputs input[aria-invalid=true]{border-color:#a4212d}
 .jg82-game-prize .jg82-game-prize-hint{font-size:15px}
+
+/* Game catalogue: the confirmed two-row teacher layout, scoped to this tab. */
+.jg82-management-dialog .jg82-game-catalog{width:100%;max-width:none;padding:0;border:0;background:#fff;color:#283b49;font-size:15px;line-height:1.35;justify-items:stretch}
+.jg82-game-catalog fieldset{display:grid;gap:8px}
+.jg82-game-catalog .jg82-game-catalog-settings{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 12px;background:#f2f7f7;border:1px solid #d7e2e7;border-radius:9px}
+.jg82-game-catalog-settings strong{color:#286167;font-size:16px;white-space:nowrap}
+.jg82-game-catalog .jg82-game-catalog-settings label{display:flex;align-items:center;gap:6px;font-size:15px;white-space:nowrap}
+.jg82-game-catalog .jg82-game-catalog-settings .jg82-time-input{width:96px;font-size:17px;height:32px;min-height:32px;padding:2px 4px}
+.jg82-game-catalog-prizes{display:flex;align-items:center;gap:11px;flex-wrap:wrap}
+.jg82-game-catalog-prizes input{width:60px;min-height:31px;height:31px;text-align:center;font-size:16px;font-weight:750;padding:2px 4px;border:1px solid #bdcbd3;border-radius:5px}
+.jg82-game-catalog-prizes input[aria-invalid=true]{border-color:#a4212d;outline:1px solid #a4212d}
+.jg82-game-coin{width:21px;height:21px;border:2px solid currentColor;border-radius:50%;font-size:10px;font-weight:850;display:grid;place-items:center;flex:none}
+[data-coin=gold] .jg82-game-coin{background:#fce4a0;color:#9a6b15}
+[data-coin=silver] .jg82-game-coin{background:#e8edf2;color:#687b8b}
+[data-coin=bronze] .jg82-game-coin{background:#f6d3b9;color:#975d39}
+.jg82-game-catalog-note{font-size:13px;color:#526e7b;margin-left:auto}
+.jg82-game-catalog-group{min-width:0;padding:8px;border:1px solid var(--group-border);border-radius:9px;background:var(--group-bg);color:var(--group-ink)}
+.jg82-game-catalog-group[data-category=brick]{--group-bg:#eef3fc;--group-border:#d4e0f3;--group-ink:#395c97;--group-button:#e6edfc}
+.jg82-game-catalog-group[data-category=coin]{--group-bg:#fff6e7;--group-border:#eddabc;--group-ink:#9b682b;--group-button:#fff1d8}
+.jg82-game-catalog-group[data-category=animation]{--group-bg:#eaf7f2;--group-border:#cce5d8;--group-ink:#2f7564;--group-button:#dcf2e8}
+.jg82-game-catalog-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.jg82-game-catalog .jg82-game-catalog-heading h3{font-size:17px;line-height:1.25;color:inherit}
+.jg82-game-catalog-heading>span{font-size:13px;font-weight:650;white-space:nowrap}
+.jg82-game-catalog-grid{display:grid;grid-template-columns:repeat(var(--catalog-columns),minmax(0,1fr));gap:7px}
+.jg82-game-card{min-width:0;padding:5px;border-radius:8px;border:1px solid var(--group-border);background:#fff;display:flex;flex-direction:column;color:#283b49}
+.jg82-game-card[data-selected=true]{border-color:#2d706d;outline:2px solid #5c9b90;background:#f3fffa}
+.jg82-game-catalog .jg82-game-card label{display:flex;flex-direction:column;align-items:stretch;gap:3px;cursor:pointer;min-width:0;flex:1}
+.jg82-game-card img{width:100%;height:clamp(58px,5.4vw,88px);object-fit:cover;display:block;border-radius:5px;background:#e9eef2}
+.jg82-game-card-choice{display:flex;gap:5px;align-items:center;font-size:clamp(14px,1.1vw,17px);font-weight:800;min-width:0;white-space:nowrap}
+.jg82-game-card-choice span{overflow:hidden;text-overflow:ellipsis}
+.jg82-game-catalog input[type=radio]{width:17px;height:17px;min-height:17px;margin:0;padding:0;accent-color:#236a64;flex:none}
+.jg82-game-card small{font-size:12px;color:#728398;white-space:nowrap}
+.jg82-game-catalog .jg82-game-card .jg82-game-trial{min-height:28px!important;padding:3px!important;margin-top:4px;width:100%;border:1px solid var(--group-border);border-radius:5px;background:var(--group-button);color:var(--group-ink);font-size:15px!important;font-weight:800;line-height:1.2}
+.jg82-game-catalog .jg82-game-card .jg82-game-trial:disabled{opacity:.45;cursor:not-allowed}
+.jg82-game-catalog-row{display:grid;grid-template-columns:4fr 3fr;gap:8px}
+.jg82-game-catalog-footer{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid #dde5e8;padding:8px 0 0}
+.jg82-game-catalog-selection{display:flex;align-items:center;flex-wrap:wrap;gap:11px;font-size:15px}
+.jg82-game-catalog .jg82-game-catalog-selection label{display:flex;gap:5px;align-items:center;white-space:nowrap}
+.jg82-game-catalog-selection>span{font-weight:750}
+.jg82-game-catalog-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.jg82-game-catalog .jg82-game-catalog-actions button{font-size:15px!important;min-height:32px!important;padding:4px 9px!important}
+@media(min-width:1151px) and (max-height:820px){
+ .jg82-game-card img{height:60px}
+ .jg82-game-catalog-group{padding:6px 8px}.jg82-game-catalog-heading{margin-bottom:4px}
+ .jg82-game-catalog fieldset{gap:6px}.jg82-game-catalog .jg82-game-catalog-settings{padding:5px 10px}
+}
+@media(max-width:1150px){
+ .jg82-game-catalog-row{grid-template-columns:1fr}
+ .jg82-game-catalog-group[data-category=brick] .jg82-game-catalog-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .jg82-game-card img{height:clamp(64px,10vw,108px)}
+}
+@media(max-width:640px){
+ .jg82-game-catalog-group .jg82-game-catalog-grid,.jg82-game-catalog-group[data-category=brick] .jg82-game-catalog-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .jg82-game-card img{height:90px}
+}

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {updateJg82Correction} from '../lib/jg82-correction.js';
+import {DEFAULT_GAME_VARIANTS, GAME_VARIANTS, GAME_ANIMATIONS, parseGameSelection, eligibleGameKind} from '../lib/jg82-game.js';
 
 const root = 'artifacts/class-5a-app/public/data';
 const deleted = Symbol('delete');
@@ -931,4 +932,88 @@ test('a reservation created before configurable prizes still grants 30 bronze', 
   const win = await updateJg82Correction(db,finishChallenge({coinsCollected:6}),student,at('07:00:04'));
   assert.deepEqual([win.gameReward.gold,win.gameReward.silver,win.gameReward.bronze],[0,0,30]);
   assert.equal(db.lookup(wallet).years[115].bronze,35);
+});
+
+test('old selections keep the exact original fixed-flag and sine-rise coin games', () => {
+  for (const [kind,variant] of Object.entries(DEFAULT_GAME_VARIANTS)) {
+    assert.deepEqual(parseGameSelection({kind,time:'08:00'}),{kind,variant,animation:'off'});
+  }
+  assert.deepEqual(parseGameSelection({kind:'off',time:'08:00'}),{kind:'off',variant:'off',animation:'off'});
+});
+
+test('each of the eleven catalogue games reserves its chosen variant and animation; settings changes cannot alter the receipt', async () => {
+  assert.equal(Object.keys(GAME_VARIANTS).length,11);
+  assert.equal(GAME_ANIMATIONS.length,3);
+  for (const [variant,kind] of Object.entries(GAME_VARIANTS)) {
+    for (const animation of ['off',...GAME_ANIMATIONS]) {
+      const prize={gold:1,silver:2,bronze:30};
+      const db=gameDb({}, {gameReward:{kind,variant,animation,time:'08:00',prize}});
+      const opening=await updateJg82Correction(db,challenge(),student,at('07:30:00'));
+      assert.deepEqual([opening.gameReward.state,opening.gameReward.kind,opening.gameReward.variant,opening.gameReward.animation],['reserved',kind,variant,animation]);
+      await db.runTransaction(tx=>tx.set(db.doc(root+'/'+timedSettings),{gameReward:{kind:'off',variant:'off',animation:'vid3',time:'06:00',prize:{gold:6,silver:7,bronze:8}}}));
+      const outcome=kind==='coin'?{coinsCollected:6}:{hit:true,timedOut:false,flagBonus:0};
+      const receipt=(await updateJg82Correction(db,finishChallenge(outcome),student,at('07:30:06'))).gameReward;
+      assert.equal(receipt.passed,true);
+      assert.deepEqual([receipt.kind,receipt.variant,receipt.animation],[kind,variant,animation]);
+      assert.deepEqual([receipt.gold,receipt.silver,receipt.bronze],[1,2,30]);
+      assert.deepEqual(db.lookup(wallet).years[115],{gold:3,silver:5,bronze:35,updatedAt:fields.serverTimestamp()});
+      assert.equal(db.queryCount(),1);
+      assert.equal(db.documentReadCount(wallet),2);
+      assert.equal(db.documentWriteCount(wallet),2);
+    }
+  }
+});
+
+test('each animation-only setting consumes one daily receipt immediately, never mints a prize, and is not replayable', async () => {
+  for (const animation of GAME_ANIMATIONS) {
+    const db=gameDb({'assignments/b':{assignmentDate:date,submissionStatus:{1:false}}},{gameReward:{kind:'off',variant:'off',animation,time:'08:00',prize:{gold:2,silver:3,bronze:45}}});
+    const first=await updateJg82Correction(db,challenge(false,'a',attemptA),student,at('07:59:58'));
+    assert.equal(first.gameReward,undefined);
+    assert.equal(db.documentReadCount(wallet),0);
+    const final=await updateJg82Correction(db,challenge(false,'b',attemptB),student,at('08:00:59'));
+    const record=final.gameReward;
+    assert.deepEqual([record.kind,record.variant,record.animation,record.state,record.passed],['animation','off',animation,'settled',false]);
+    assert.equal(record.finishedAt,record.reservedAt);
+    assert.deepEqual(record.prize,{gold:0,silver:0,bronze:0});
+    assert.deepEqual([record.gold,record.silver,record.bronze],[0,0,0]);
+    assert.deepEqual(db.lookup(wallet).years,gameWallet.years);
+    assert.deepEqual(db.lookup(wallet).gameRewards[date],record);
+    assert.equal(db.documentReadCount(wallet),1);
+    assert.equal(db.documentWriteCount(wallet),1);
+    assert.equal(db.documentWriteCount(settlement),0);
+    await updateJg82Correction(db,challenge(true,'b',attemptA),student,at('08:00:59'));
+    const repeat=await updateJg82Correction(db,challenge(false,'b',attemptA),student,at('08:00:59'));
+    assert.equal(repeat.gameReward,undefined);
+    assert.equal(db.documentWriteCount(wallet),1);
+    const duplicate=await updateJg82Correction(db,finishChallenge({coinsCollected:6},attemptB),student,at('08:01:00'));
+    assert.deepEqual(duplicate.gameReward,record,'a finish request cannot turn animation into a prize');
+    assert.equal(db.documentWriteCount(wallet),1);
+    assert.deepEqual(db.lookup(wallet).years,gameWallet.years);
+  }
+});
+
+test('malformed catalogue selections fail closed before any query; off and late animation remain inert', async () => {
+  for (const [config,time] of [
+    [{kind:'coin',variant:'flag1',animation:'off'},'07:59:59'],
+    [{kind:'brick',variant:'coin3',animation:'off'},'07:59:59'],
+    [{kind:'coin',variant:'coin5',animation:'off'},'07:59:59'],
+    [{kind:'brick',variant:'__proto__',animation:'off'},'07:59:59'],
+    [{kind:'brick',variant:null,animation:'off'},'07:59:59'],
+    [{kind:'brick',variant:'flag1',animation:'vid4'},'07:59:59'],
+    [{kind:'brick',variant:'flag1',animation:null},'07:59:59'],
+    [{kind:'off',variant:'flag1',animation:'vid1'},'07:59:59'],
+    [{kind:'off',variant:'off',animation:'off'},'07:59:59'],
+    [{kind:'off',variant:'off',animation:'vid1'},'08:01:00'],
+  ]) {
+    const rule={gameReward:{...config,time:'08:00'}};
+    assert.equal(eligibleGameKind(rule,date,at(time).now()),null);
+    const db=gameDb({},rule);
+    const result=await updateJg82Correction(db,challenge(),student,at(time));
+    assert.equal(result.status,200);
+    assert.equal(result.gameReward,undefined);
+    assert.equal(db.lookup(task).submissionStatus[1],true);
+    assert.equal(db.queryCount(),0);
+    assert.equal(db.documentReadCount(wallet),0);
+    assert.equal(db.documentWriteCount(wallet),0);
+  }
 });

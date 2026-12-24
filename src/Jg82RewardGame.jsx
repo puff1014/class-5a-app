@@ -1,7 +1,6 @@
 import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import {EMPTY_GAME_PRIZE, formatGamePrize, gamePassed, GAME_COIN_LABELS, parseGamePrize} from '../lib/jg82-game.js';
-import coinGame from './jg82-reward-games/coin.html?raw';
-import brickGame from './jg82-reward-games/brick.html?raw';
+import {getRewardGameHtml, getGameOption, getAnimationOption} from './jg82GameCatalog.js';
 
 const messages = {
     configure: 'jg82-reward:configure',
@@ -37,8 +36,41 @@ const secondaryStyle = { ...actionStyle, color: '#203750', background: '#e9edf5'
  * student's identity or credentials). Wallet changes belong to the backend.
  */
 export default function Jg82RewardGame(props) {
-    if (!props.award?.attemptId || !['coin', 'brick'].includes(props.award.kind)) return null;
+    if (!props.award?.attemptId) return null;
+    if (props.award.kind === 'animation') {
+        return <RewardAnimation key={props.award.attemptId} {...props} />;
+    }
+    if (!['coin','brick'].includes(props.award.kind)) return null;
     return <RewardGameRun key={props.award.attemptId} {...props} />;
+}
+
+// Animation-only receipts are already settled when the all-green transition is
+// committed, so playback never calls the wallet API. The same source is used
+// for a teacher trial and the optional post-success celebration.
+function RewardVideo({option,onEnded}) {
+    const [failed,setFailed]=useState(false);
+    if(!option||failed)return <div role="status" style={{padding:24,color:'#20354b'}}>影片無法播放，可直接返回。</div>;
+    return <video aria-label={option.title} src={option.video} controls muted playsInline autoPlay
+        onEnded={onEnded} onError={()=>setFailed(true)} preload="metadata"
+        style={{width:'100%',height:'100%',flex:1,minHeight:0,objectFit:'contain',background:'#172134'}}/>;
+}
+
+function RewardAnimation({award,onDone,preview=false}) {
+    const option=getAnimationOption(award.animation);
+    const close=()=>onDone?.(award.attemptId);
+    return <div role="dialog" aria-modal="true" aria-label={(option?.title||'正式動畫')+(preview?'教師試播':'')}
+        onKeyDown={event=>{if(event.key==='Escape'){event.stopPropagation();close();}}}
+        style={{position:'fixed',inset:0,zIndex:10020,display:'grid',placeItems:'center',background:'rgba(19,35,58,.66)',padding:8}}>
+        <div style={{width:'min(95vw,1300px)',height:'min(90dvh,800px)',minHeight:0,display:'flex',
+            flexDirection:'column',overflow:'hidden',borderRadius:16,background:'#f1f4fb'}}>
+            <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:6,padding:'9px 14px',background:'#fff'}}>
+                <strong>{option?.title||'正式動畫'}｜{award.label||'作業全綠勾'}</strong>
+                <span role="status">{preview?'試播不入帳':'完成作業 · 動畫不發放額外獎勵'}</span>
+                <button type="button" onClick={close} style={primaryStyle}>{preview?'結束試播':'返回'}</button>
+            </div>
+            <RewardVideo option={option} onEnded={preview?undefined:close}/>
+        </div>
+    </div>;
 }
 
 function RewardGameRun({ award, onOutcome, onDone, preview = false }) {
@@ -106,7 +138,11 @@ function RewardGameRun({ award, onOutcome, onDone, preview = false }) {
             setReceipt(confirmed);
             post({ type: messages.saved, ...confirmed });
             setPhase('saved');
-            closeTimer.current = setTimeout(close, 2600);
+            // Selected animation plays only after a confirmed pass; it is
+            // a presentation, never a second award or additional write.
+            if (!confirmed.passed || !getAnimationOption(completed.award.animation)) {
+                closeTimer.current = setTimeout(close, 2600);
+            }
         } catch {
             if (aliveRef.current && !closedRef.current) setPhase('error');
         } finally {
@@ -144,8 +180,9 @@ function RewardGameRun({ award, onOutcome, onDone, preview = false }) {
         };
     }, [configure, save]);
 
-    const title = award.kind === 'coin' ? '搶救金幣' : '跳磚塊';
-    const document = award.kind === 'coin' ? coinGame : brickGame;
+    const title = getGameOption(award.variant)?.title || (award.kind === 'coin' ? '搶救金幣' : '跳磚塊');
+    const document = getRewardGameHtml(award.kind,award.variant);
+    const celebration = !preview && phase==='saved' && receipt?.passed ? getAnimationOption(award.animation) : null;
     const focusFrame = () => {
         frameRef.current?.focus({ preventScroll: true });
         configure();
@@ -179,14 +216,15 @@ function RewardGameRun({ award, onOutcome, onDone, preview = false }) {
                             ? <button type="button" onClick={() => setConfirmExit(true)} style={secondaryStyle}>放棄本次</button>
                             : null}
                 </div>
-                <iframe ref={frameRef}
-                    title={title}
-                    srcDoc={document}
-                    sandbox="allow-scripts"
-                    allow="autoplay"
-                    referrerPolicy="no-referrer"
-                    onLoad={focusFrame}
-                    style={{ display: 'block', width: '100%', flex: 1, minHeight: 0, border: 0, background: '#f1f4fb' }} />
+                {celebration ? <RewardVideo option={celebration} onEnded={close}/> :
+                    <iframe ref={frameRef}
+                        title={title}
+                        srcDoc={document}
+                        sandbox="allow-scripts"
+                        allow="autoplay"
+                        referrerPolicy="no-referrer"
+                        onLoad={focusFrame}
+                        style={{ display: 'block', width: '100%', flex: 1, minHeight: 0, border: 0, background: '#f1f4fb' }} />}
                 {phase === 'saving' && (
                     <div style={{ position: 'absolute', bottom: 12, right: 12, background: '#fff5d2', color: '#20354b',
                         padding: '8px 12px', borderRadius: 8, fontWeight: 700, pointerEvents: 'none' }}>

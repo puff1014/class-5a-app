@@ -2,7 +2,8 @@ import {useEffect, useMemo, useState, useRef} from 'react';
 import {doc, onSnapshot, setDoc} from 'firebase/firestore';
 import {createPortal} from 'react-dom';
 import Jg82RewardGame from './Jg82RewardGame.jsx';
-import {DEFAULT_GAME_PRIZE, GAME_COIN_LABELS, GAME_COIN_LIMIT, parseGamePrize} from '../lib/jg82-game.js';
+import {DEFAULT_GAME_PRIZE, GAME_COIN_LABELS, GAME_COIN_LIMIT, parseGamePrize, parseGameSelection} from '../lib/jg82-game.js';
+import {GAME_CATALOG, ANIMATION_CATALOG, getGameOption, getAnimationOption} from './jg82GameCatalog.js';
 import {deadlineKey,homeworkDate,parseDeadlineInput,deadlineOverride,matrixTemporary,changeDeadlineMatrix,unlimitedDeadline} from '../lib/jg82-deadline';
 
 export function useDeadline(db, enabled, offline, teacher) {
@@ -232,74 +233,113 @@ export default function DeadlineEditor({settings,students,assignments=[],close})
 // no modification of the individual's daily deadline/temporary matrix.
 export function GameRewardEditor({settings,close}) {
   const {rule,ready,save}=settings;
-  const [kind,setKind]=useState(()=>['coin','brick'].includes(rule?.gameReward?.kind)?rule.gameReward.kind:'off');
+  const current=parseGameSelection(rule?.gameReward);
+  const [variant,setVariant]=useState(()=>current?.variant ?? 'off');
+  const [animation,setAnimation]=useState(()=>current?.animation ?? 'off');
+  const kind=getGameOption(variant)?.kind ?? 'off';
+  const enabled=kind!=='off'||animation!=='off';
   const [time,setTime]=useState(()=>parseDeadlineInput(rule?.gameReward?.time,false)||'12:30');
-  const [prizeInputs, setPrizeInputs] = useState(() => Object.fromEntries(
-    Object.entries(parseGamePrize(rule?.gameReward?.prize) ?? DEFAULT_GAME_PRIZE)
-      .map(([coin, amount]) => [coin, String(amount)])
+  const [prizeInputs,setPrizeInputs]=useState(()=>Object.fromEntries(
+    Object.entries(parseGamePrize(rule?.gameReward?.prize)??DEFAULT_GAME_PRIZE)
+      .map(([coin,amount])=>[coin,String(amount)])
   ));
   const [invalid,setInvalid]=useState(false);
   const [saving,setSaving]=useState(false);
   const [error,setError]=useState('');
-  const [trial, setTrial] = useState(null);
-  const trialButton = useRef(null);
-  const prize = parseGamePrize(Object.fromEntries(
-    Object.entries(prizeInputs).map(([coin, value]) => [coin, /^\d+$/.test(value) ? Number(value) : NaN])
+  const [trial,setTrial]=useState(null);
+  const trialButton=useRef(null);
+  const prize=parseGamePrize(Object.fromEntries(
+    Object.entries(prizeInputs).map(([coin,value])=>[coin,/^\d+$/.test(value)?Number(value):NaN])
   ));
-  const canSave = Boolean(prize && (kind === 'off' || (!invalid && parseDeadlineInput(time,false))));
+  const canSave=Boolean(prize&&(!enabled||!invalid&&parseDeadlineInput(time,false)));
+  function selectVariant(id) {setVariant(id);if(id==='off'&&animation==='off')setInvalid(false);}
+  function selectAnimation(id) {setAnimation(id);if(id==='off'&&variant==='off')setInvalid(false);}
   async function submit(event) {
     event.preventDefault();
-    if (!ready || saving || !canSave) return;
-    setSaving(true);
-    setError('');
+    if(!ready||saving||!canSave)return;
+    setSaving(true);setError('');
     try {
-      await save({gameReward:{kind,time,prize}});
+      await save({gameReward:{kind,time,prize,variant,animation}});
       close();
     } catch {
-      setError('未儲存，請確認教師登入及網路連線後再試。');
-      setSaving(false);
+      setError('未儲存，請確認教師登入及網路連線後再試。');setSaving(false);
     }
+  }
+  function trialOption(option,event) {
+    trialButton.current=event.currentTarget;
+    setTrial(option.kind==='animation'
+      ? {kind:'animation',variant:'off',animation:option.id}
+      : {kind:option.kind,variant:option.id,animation:'off',prize});
+  }
+  function group(title,caption,category,options) {
+    const video=category==='animation';
+    return <section className="jg82-game-catalog-group" data-category={category} aria-label={title}>
+      <div className="jg82-game-catalog-heading"><h3>{title}</h3><span>{caption}</span></div>
+      <div className="jg82-game-catalog-grid" style={{'--catalog-columns':options.length}}>
+        {options.map(option=><article className="jg82-game-card" key={option.id} data-id={option.id}
+          data-selected={(video?animation:variant)===option.id}>
+          <label>
+            <img src={option.thumb} alt={option.title+'原始畫面'} loading="lazy" decoding="async"/>
+            <span className="jg82-game-card-choice">
+              <input type="radio" name={video?'jg82-video':'jg82-game'} value={option.id}
+                checked={(video?animation:variant)===option.id}
+                onChange={()=>video?selectAnimation(option.id):selectVariant(option.id)} aria-label={option.title}/>
+              <span>{option.title}</span>
+            </span>
+            {!video&&<small>{option.version}</small>}
+          </label>
+          <button type="button" className="jg82-game-trial" onClick={event=>trialOption(option,event)}
+            disabled={!video&&!prize} aria-label={option.title+(video?'試播':'試玩')}>
+            ▶ {video?'試播':'試玩'}
+          </button>
+        </article>)}
+      </div>
+    </section>;
   }
   if(!ready)return <p>尚未取得遊戲獎勵設定。</p>;
   return <>
-  <form className="jg82-deadline-editor jg82-game-settings" aria-label="遊戲獎勵設定" onSubmit={submit}>
-    <fieldset disabled={saving || Boolean(trial)}>
-      <h3>遊戲獎勵設定</h3>
-      <div className="jg82-game-choices" role="group" aria-label="指定遊戲">
-        {[['off','關閉'],['coin','搶救金幣'],['brick','跳磚塊']].map(([id,label])=><button type="button" key={id} aria-pressed={kind===id} onClick={()=>{setKind(id);if(id==='off')setInvalid(false);}}>{label}</button>)}
-      </div>
-      <label>每日遊戲截止時間 <TimeInput key={kind==='off'?'disabled':'enabled'} value={time} label="遊戲截止時間" allowUnlimited={false} disabled={kind==='off'} onCommit={setTime} onInvalid={setInvalid}/></label>
-      <div className="jg82-game-prize" role="group" aria-label="過關獎勵">
-        <p>過關獎勵</p>
-        <div className="jg82-game-prize-inputs">
-          {Object.entries(GAME_COIN_LABELS).map(([coin, label]) => (
-            <label key={coin} data-coin={coin}>
-              {label}
-              <input type="text" inputMode="numeric" value={prizeInputs[coin]}
-                aria-invalid={!/^\d+$/.test(prizeInputs[coin]) || Number(prizeInputs[coin]) > GAME_COIN_LIMIT || undefined}
-                onChange={event => setPrizeInputs(previous => ({...previous, [coin]:event.target.value}))} />
-            </label>
-          ))}
+  <form className="jg82-deadline-editor jg82-game-settings jg82-game-catalog" aria-label="遊戲獎勵設定" onSubmit={submit}>
+    <fieldset disabled={saving||Boolean(trial)}>
+      <div className="jg82-game-catalog-settings">
+        <strong>達標條件</strong>
+        <label>全數綠勾截止 <TimeInput key={enabled?'enabled':'disabled'} value={time} label="遊戲截止時間"
+          allowUnlimited={false} disabled={!enabled} onCommit={setTime} onInvalid={setInvalid}/></label>
+        <strong>過關獎勵</strong>
+        <div className="jg82-game-catalog-prizes" role="group" aria-label="過關獎勵">
+          {Object.entries(GAME_COIN_LABELS).map(([coin,label])=><label key={coin} data-coin={coin}>
+            <span className="jg82-game-coin" aria-hidden="true">{label[0]}</span>{label}
+            <input type="text" inputMode="numeric" value={prizeInputs[coin]} aria-label={label}
+              aria-invalid={!/^\d+$/.test(prizeInputs[coin])||Number(prizeInputs[coin])>GAME_COIN_LIMIT||undefined}
+              onChange={event=>setPrizeInputs(previous=>({...previous,[coin]:event.target.value}))}/>
+          </label>)}
         </div>
-        <p className="jg82-game-prize-hint">各填 0 至 {GAME_COIN_LIMIT} 的整數，填 0 代表不發該種錢幣。</p>
+        <span className="jg82-game-catalog-note">每日一次 · 試玩不入帳 · 僅過關獎勵</span>
       </div>
-      <p>截止時間前作業全綠勾會自動開啟遊戲，每人每日一次。</p>
-      <p>{kind==='coin'?'搶救金幣：限時內收集全部 6 枚金幣。':kind==='brick'?'跳磚塊：限時內撞到磚塊並抵達終點。':'遊戲獎勵已關閉。'}</p>
+      {group('跳磚與旗杆','7 款｜6 秒','brick',GAME_CATALOG.filter(item=>item.kind==='brick'))}
+      <div className="jg82-game-catalog-row">
+        {group('搶救金幣','4 款｜5 秒','coin',GAME_CATALOG.filter(item=>item.kind==='coin'))}
+        {group('正式動畫','3 款','animation',ANIMATION_CATALOG)}
+      </div>
+      <div className="jg82-game-catalog-footer">
+        <div className="jg82-game-catalog-selection">
+          <label><input type="radio" name="jg82-game" checked={variant==='off'} value="off"
+            onChange={()=>selectVariant('off')}/>不啟用遊戲</label>
+          <label><input type="radio" name="jg82-video" checked={animation==='off'} value="off"
+            onChange={()=>selectAnimation('off')}/>不播放動畫</label>
+          <span>遊戲：{getGameOption(variant)?.title||'關閉'}　｜　動畫：{getAnimationOption(animation)?.title||'關閉'}</span>
+        </div>
+        <div className="jg82-game-catalog-actions">
+          <button type="button" onClick={()=>{setVariant('off');setAnimation('off');setInvalid(false);}}>清除選擇</button>
+          <button type="submit" className="jg82-management-primary" disabled={!canSave}>儲存設定</button>
+          <button type="button" onClick={close}>取消</button>
+        </div>
+      </div>
       {error&&<p role="alert">{error}</p>}
-      <div className="jg82-deadline-actions">
-        <button type="button" ref={trialButton} disabled={kind === 'off' || !prize}
-          onClick={() => setTrial({kind, prize})}>教師試玩</button>
-        <button type="submit" className="jg82-management-primary" disabled={!canSave}>儲存設定</button>
-        <button type="button" onClick={close}>取消</button>
-      </div>
     </fieldset>
   </form>
-  {trial && createPortal(
-    <Jg82RewardGame preview award={{...trial, attemptId:'teacher-preview', label:'教師試玩'}}
-      onDone={() => {
-        setTrial(null);
-        requestAnimationFrame(() => trialButton.current?.focus());
-      }} />,
+  {trial&&createPortal(
+    <Jg82RewardGame preview award={{...trial,attemptId:'teacher-preview',label:'教師試玩'}}
+      onDone={()=>{setTrial(null);requestAnimationFrame(()=>trialButton.current?.focus());}}/>,
     document.body
   )}
   </>;

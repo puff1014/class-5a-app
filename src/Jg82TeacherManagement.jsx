@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Jg82ExamSettings } from './Jg82ExamSettings';
 
-const tabs = ['未完成總表', '作業標籤', '匯出資料', '匯入資料', '打卡匯入', '段考統計', '作業截止時間', '遊戲獎勵'];
+const tabs = ['未完成總表', '作業標籤', '匯出資料', '匯入資料', '打卡匯入', '段考統計', '作業截止時間', '遊戲與動畫'];
 
 function TagsEditor({ tags, save, close }) {
   const [draft, setDraft] = useState(() => tags.map((name, id) => ({name, id})));
