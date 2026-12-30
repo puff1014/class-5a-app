@@ -1,4 +1,5 @@
 import { dailyHomeworkReward, paidHomeworkReward } from '../lib/jg82-homework-reward';
+import { pendingHomeworkCount, settlementDisplayStatus, settlementStatusLabel } from '../lib/jg82-settlement-display.js';
 import DeadlineEditor, {GameRewardEditor,useDeadline} from './Jg82Deadline';
 import Jg82RewardGame from './Jg82RewardGame.jsx';
 import {bulkCell,completion,homeworkDate,historicalTeacherCell,todayTeacherCell} from '../lib/jg82-deadline';
@@ -37,7 +38,7 @@ import {
 } from 'recharts';
 
 // --- 版本資訊 (V24 - 卡片分層) ---
-const VERSION = isJg83 ? 'v24 - 卡片分層' : 'v24 - 遊戲與動畫';
+const VERSION = isJg83 ? 'v24 - 卡片分層' : 'v25 - 日期結算與設定';
 const appId = 'class-5a-app'; 
 
 const originalFirebaseConfig = {
@@ -863,12 +864,15 @@ const useDailySettlements = (db, isAuthReady, isOffline) => {
     const [settlements, setSettlements] = useState({});
     const [settlementsReady, setSettlementsReady] = useState(false);
     const [settlementsError, setSettlementsError] = useState(false);
+    const [settlementDisplayReady, setSettlementDisplayReady] = useState(false);
     useEffect(() => {
         if (isOffline) return;
         if (!isAuthReady || !db) return;
+        setSettlementDisplayReady(false);
         const q = query(collection(db, getDailySettlementPath()));
-        const unsubscribe = onSnapshot(q, { includeMetadataChanges: isJg83 }, (snapshot) => {
+        const unsubscribe = onSnapshot(q, { includeMetadataChanges: true }, (snapshot) => {
             if (isJg83 && snapshot.metadata.fromCache) return;
+            if (!isJg83) setSettlementDisplayReady(!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites);
             const data = {}; 
             snapshot.docs.forEach(doc => { data[doc.id] = doc.data(); }); 
             setSettlements(data);
@@ -877,10 +881,11 @@ const useDailySettlements = (db, isAuthReady, isOffline) => {
             console.error("Daily Settlements sync error:", e);
             setSettlementsReady(false);
             setSettlementsError(true);
+            setSettlementDisplayReady(false);
         });
         return () => unsubscribe();
     }, [isAuthReady, db, isOffline]);
-    return { settlements, settlementsReady, settlementsError };
+    return { settlements, settlementsReady, settlementsError, settlementDisplayReady };
 };
 
 const CustomAlert = ({ message, onClose, puzzleView }) => (
@@ -1760,20 +1765,23 @@ const MissingDetailsModal = ({ onJump, student, missingStats, onClose, handleDel
 
 const AssignmentHeader = ({ assignment, isGlobalLoading, handleDeleteAssignment, handleEditSave, handleMoveAssignment, setEditingAssignmentId, setEditingAssignmentName, editingAssignmentId, editingAssignmentName, authMode }) => { const canReorder = isJg83 || authMode === 'ADMIN'; const isEditing = editingAssignmentId === assignment.id; const [{ isDragging }, drag] = useDrag({ type: ItemTypes.ASSIGNMENT, canDrag: canReorder, item: { id: assignment.id, type: ItemTypes.ASSIGNMENT }, collect: (monitor) => ({ isDragging: monitor.isDragging() }) }); const [, drop] = useDrop({ accept: ItemTypes.ASSIGNMENT, hover: (draggedItem) => { if (draggedItem.id !== assignment.id) { handleMoveAssignment(draggedItem.id, assignment.id); draggedItem.id = assignment.id; } } }); const handleEditStart = useCallback(() => { if (isGlobalLoading) return; if (authMode !== 'ADMIN') { alert("只有老師可以修改作業名稱。"); return; } setEditingAssignmentId(assignment.id); setEditingAssignmentName(assignment.assignmentName); }, [assignment.id, assignment.assignmentName, setEditingAssignmentId, setEditingAssignmentName, isGlobalLoading, authMode]); const handleLocalEditSave = useCallback(() => { if (!isEditing || !editingAssignmentName.trim() || isGlobalLoading) return; handleEditSave(assignment.id, editingAssignmentName).finally(() => { setEditingAssignmentId(null); setEditingAssignmentName(''); }); }, [assignment.id, editingAssignmentName, handleEditSave, isEditing, setEditingAssignmentId, setEditingAssignmentName, isGlobalLoading]); const handleDeleteClick = useCallback((e) => { handleDeleteAssignment(assignment.id, assignment.assignmentName, e.ctrlKey || e.metaKey); }, [assignment.id, assignment.assignmentName, handleDeleteAssignment]); return ( <th ref={canReorder ? (node) => { drag(drop(node)); } : undefined} style={{ opacity: isDragging ? 0.4 : 1, cursor: !canReorder || isGlobalLoading ? 'default' : 'grab' }} className={`px-2 py-4 text-3xl text-center font-semibold uppercase tracking-wider text-gray-800 transition duration-100 ease-in-out sticky top-0 z-50 bg-gray-100 break-words`}> <div className="flex flex-col items-center justify-center group relative min-w-[150px]"> <div className={`relative p-2 rounded-xl shadow-md transition duration-100 border-2 border-transparent ${isEditing ? 'ring-4 ring-blue-400 bg-white' : 'hover:bg-gray-50 bg-white'}`} onDoubleClick={handleEditStart}> {isEditing ? ( <input type="text" value={editingAssignmentName} onChange={(e) => setEditingAssignmentName(e.target.value)} onBlur={handleLocalEditSave} onKeyDown={(e) => { if (e.key === 'Enter') { e.target.blur(); } else if (e.key === 'Escape') { setEditingAssignmentId(null); setEditingAssignmentName(''); } }} className="font-bold text-center text-3xl w-full focus:outline-none bg-transparent" autoFocus disabled={isGlobalLoading} /> ) : <span className={`font-bold ${!canReorder || isGlobalLoading ? 'cursor-default' : 'cursor-pointer'} break-words`}>{assignment.assignmentName}</span>} {!isEditing && authMode === 'ADMIN' && ( <button onClick={handleDeleteClick} disabled={isGlobalLoading} className="absolute -top-3 -right-3 text-red-500 hover:text-red-700 opacity-0 group-hover:opacity-100 transition duration-150 p-1 rounded-full bg-white shadow-lg"> <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg> </button> )} </div> </div> </th> ); };
 
-const DateTab = ({ date, isSelected, onClick, onEdit, authMode }) => { const formattedDate = new Date(date).toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric' }); const handleDoubleClick = (e) => { if (authMode === 'ADMIN' && isSelected && onEdit) { e.stopPropagation(); onEdit(); } }; return ( <div className="relative group"> <button onClick={() => onClick(date)} onDoubleClick={handleDoubleClick} className={`px-5 py-3 text-4xl font-semibold rounded-lg transition duration-150 ease-in-out shadow-md whitespace-nowrap flex items-center gap-2 ${isSelected ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-800 hover:bg-gray-300'}`} title={authMode === 'ADMIN' && isSelected ? "雙擊以修改日期" : ""}> {formattedDate} {isSelected && authMode === 'ADMIN' && ( <span onClick={(e) => { e.stopPropagation(); onEdit(); }} className="inline-flex items-center justify-center p-1 bg-white/20 rounded-full hover:bg-white/40 cursor-pointer transition-colors" title="點擊修改日期"> <Pencil className="w-4 h-4 text-white" /> </span> )} </button> </div> ); };
+const DateTab = ({ date, isSelected, onClick, onEdit, authMode, settlementStatus }) => { const formattedDate = new Date(date).toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric' }); const handleDoubleClick = (e) => { if (authMode === 'ADMIN' && isSelected && onEdit) { e.stopPropagation(); onEdit(); } }; return ( <div className="relative group"> <button onClick={() => onClick(date)} onDoubleClick={handleDoubleClick} data-jg82-settlement={settlementStatus} aria-label={!isJg83 ? `${date} 日期標籤${settlementStatus ? '，' + settlementStatusLabel[settlementStatus] : ''}` : undefined} className={`px-5 py-3 text-4xl font-semibold rounded-lg transition duration-150 ease-in-out shadow-md whitespace-nowrap flex items-center gap-2 ${isSelected ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-800 hover:bg-gray-300'}`} title={authMode === 'ADMIN' && isSelected ? "雙擊以修改日期" : ""}> {formattedDate} {isSelected && authMode === 'ADMIN' && ( <span onClick={(e) => { e.stopPropagation(); onEdit(); }} className="inline-flex items-center justify-center p-1 bg-white/20 rounded-full hover:bg-white/40 cursor-pointer transition-colors" title="點擊修改日期"> <Pencil className="w-4 h-4 text-white" /> </span> )} </button> </div> ); };
 
 const ProtectedButton = ({ onClick, disabled, className, title, children }) => { return ( <button onClick={onClick} disabled={disabled} className={`${className} transition duration-150`} title={title}>{children}</button> ); };
 
 const useStudents = (db, isOffline, isAuthReady) => {
    const [students, setStudents] = useState(DEFAULT_STUDENTS);
    const [loadingStudents, setLoadingStudents] = useState(true);
+   const [rosterDisplayReady, setRosterDisplayReady] = useState(false);
    const getStudentCollectionPath = () => `/artifacts/${appId}/public/data/students`;
    useEffect(() => {
        if (isOffline) { setStudents(DEFAULT_STUDENTS); setLoadingStudents(false); return; }
        if (!db || !isAuthReady) return;
        setLoadingStudents(true);
+       setRosterDisplayReady(false);
        const q = query(collection(db, getStudentCollectionPath()));
-       const unsubscribe = onSnapshot(q, (snapshot) => {
+       const unsubscribe = onSnapshot(q, { includeMetadataChanges: !isJg83 }, (snapshot) => {
+           if (!isJg83) setRosterDisplayReady(!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites);
            const loadedStudents = [];
            snapshot.forEach((doc) => { loadedStudents.push({ ...doc.data(), id: doc.id }); });
            if (loadedStudents.length > 0) {
@@ -1781,10 +1789,10 @@ const useStudents = (db, isOffline, isAuthReady) => {
                setStudents(loadedStudents);
            } else { setStudents(DEFAULT_STUDENTS); }
            setLoadingStudents(false);
-       }, (error) => { console.error("讀取學生名單失敗:", error); setStudents(DEFAULT_STUDENTS); setLoadingStudents(false); });
+       }, (error) => { console.error("讀取學生名單失敗:", error); setStudents(DEFAULT_STUDENTS); setLoadingStudents(false); setRosterDisplayReady(false); });
        return () => unsubscribe();
    }, [db, isOffline, isAuthReady]);
-   return { students, loadingStudents };
+   return { students, loadingStudents, rosterDisplayReady };
 };
 
 const useCategories = (db, userId, isAuthReady, setAlertMessage, isOffline, students) => { 
@@ -1866,9 +1874,9 @@ const App = () => {
   const [bcAlign, setBcAlign] = useState("text-center"); 
   const [bcBiauKai, setBcBiauKai] = useState(false);
   
-  const { students, loadingStudents } = useStudents(db, isOffline, !isJg83 || isAuthReady);
+  const { students, loadingStudents, rosterDisplayReady } = useStudents(db, isOffline, !isJg83 || isAuthReady);
   const { bankData, updateBankBalance, setBankBalancedDirectly, setBankData, toggleClaimedSemester, gameReceipts } = useStudentBank(db, isAuthReady, isOffline, students, selectedAcademicYear);
-  const { settlements: dailySettlements, settlementsReady, settlementsError } = useDailySettlements(db, isAuthReady, isOffline);
+  const { settlements: dailySettlements, settlementsReady, settlementsError, settlementDisplayReady } = useDailySettlements(db, isAuthReady, isOffline);
   const { categories, loadingCategories, addCategory, deleteCategory, editCategory, moveCategory, getInitialSubmissionStatus } = useCategories(db, userId, isAuthReady, setAlertMessage, isOffline, students);
 
   const deadline = useDeadline(db, !isJg83 && isAuthReady, isOffline && !isJg83, authMode === 'ADMIN');
@@ -2208,9 +2216,12 @@ const App = () => {
   // JG82 history and live board reuse the same semester snapshot. Category loading
   // must not stop/restart this large listener; the global loading gate checks it separately.
   const assignmentCategoryDependency = isJg83 ? loadingCategories : false;
+  const [assignmentDisplayScope, setAssignmentDisplayScope] = useState(null);
+  const currentAssignmentDisplayScope = selectedAcademicYear + "-" + selectedSemester;
   useEffect(() => { 
     if (isOffline) { setLoading(false); return; } 
     if (!isAuthReady || !db || !userId) return; 
+    setAssignmentDisplayScope(null);
     const path = getAssignmentCollectionPath(); 
     const assignmentsCollection = collection(db, path); 
     const currentSemData = semesters.find(s => s.id === selectedSemester); 
@@ -2222,8 +2233,9 @@ const App = () => {
     } else { 
       q = query(assignmentsCollection); 
     } 
-    const unsubscribe = onSnapshot(q, { includeMetadataChanges: isJg83 }, (snapshot) => {
+    const unsubscribe = onSnapshot(q, { includeMetadataChanges: true }, (snapshot) => {
       if (isJg83 && snapshot.metadata.fromCache) return;
+      if (!isJg83) setAssignmentDisplayScope(snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites ? null : selectedAcademicYear + "-" + selectedSemester);
       const groupedData = {}; 
       snapshot.docs.forEach(doc => { 
         const data = doc.data(); 
@@ -2248,6 +2260,7 @@ const App = () => {
       setAllAssignmentsByDate(groupedData); 
       if (!assignmentCategoryDependency) { setLoading(false); } 
     }, (e) => { 
+      setAssignmentDisplayScope(null);
       console.error("Error fetching assignments:", e); 
       if (e.code === 'permission-denied') { 
         console.warn("Permission denied (transient)"); 
@@ -2494,11 +2507,20 @@ const App = () => {
   }, [assignmentsForSelectedDate, isOffline, db, selectedDisplayDate, authMode]);
 
   const isDaySettled = useMemo(() => dailySettlements[selectedDisplayDate]?.isSettled || false, [dailySettlements, selectedDisplayDate]);
-  const pendingSettlementCount = usesJg82ClassTools && isDaySettled && assignmentsForSelectedDate.length
-    ? students.filter(student =>
-      !dailySettlements[selectedDisplayDate]?.silverRewardClaimed?.[student.id]
-      && dailyHomeworkReward(assignmentsForSelectedDate, student.id)).length
+  const pendingSettlementCount = !isJg83
+    ? pendingHomeworkCount(dailySettlements[selectedDisplayDate], assignmentsForSelectedDate, students)
     : 0;
+  const dateSettlementStatuses = useMemo(() => {
+    if (isJg83 || isOffline) return {};
+    const teacher = authMode === 'ADMIN';
+    const homeworkReady = rosterDisplayReady && !loadingStudents
+      && assignmentDisplayScope === currentAssignmentDisplayScope;
+    return Object.fromEntries(displayedDates.map(date => [date, settlementDisplayStatus({
+      settlement: dailySettlements[date], assignments: allAssignmentsByDate[date], students,
+      teacher, settlementsReady: isAuthReady && settlementDisplayReady, homeworkReady,
+    })]));
+  }, [isOffline, isAuthReady, authMode, rosterDisplayReady, loadingStudents, assignmentDisplayScope,
+      currentAssignmentDisplayScope, displayedDates, dailySettlements, allAssignmentsByDate, students, settlementDisplayReady]);
   
   const handleBatchSettlement = useCallback(async () => {
     if (!selectedDisplayDate) return;
@@ -3301,6 +3323,11 @@ const App = () => {
     return ( <div className="p-8 text-center bg-red-100 border-l-8 border-red-500 text-red-700"> <h2 className="text-3xl font-bold mb-2">發生錯誤 (Error Occurred)</h2> <p className="text-xl whitespace-pre-line">{error}</p> <button onClick={() => window.location.reload()} className="mt-6 bg-red-600 text-white px-6 py-2 rounded-lg text-xl hover:bg-red-700 transition flex items-center justify-center mx-auto"> <RefreshCw className="w-6 h-6 mr-2" /> 重新整理 </button> </div> );
   }
 
+  const selectedSettlementStatus = isJg83 || isOffline ? undefined : settlementDisplayStatus({
+    settlement: dailySettlements[selectedDisplayDate], assignments: assignmentsForSelectedDate, students,
+    teacher: authMode === 'ADMIN', settlementsReady: isAuthReady && settlementDisplayReady,
+    homeworkReady: rosterDisplayReady && !loadingStudents && assignmentDisplayScope === currentAssignmentDisplayScope,
+  });
   const confirmationTitle = (
     <h2 ref={confirmationHeading} style={{scrollMarginTop: 16}} className="text-5xl font-bold text-gray-800 flex items-center">
         {isPuzzleView ? <PuzzleSectionIcon section="work" /> : <span className="text-gray-500 mr-3 text-5xl">📋</span>}
@@ -3339,9 +3366,9 @@ const App = () => {
          tags={puzzlePreferences.tags ?? categories.map(category => category.name)}
          onSaveTags={puzzlePreferences.saveTags} exportData={handleExportData}
          importData={handleImportData} sync={handleVoyageImport}
-         deadline={deadlineAvailable && <DeadlineEditor key={JSON.stringify([rule?.ids,rule?.time,rule?.starts,rule?.temporary])} settings={deadline}
+         deadline={deadlineAvailable && <DeadlineEditor settings={deadline}
            students={students} assignments={allAssignmentsByDate[homeworkDate(new Date())] || []} close={() => { setShowExamSettings(false); setCandySettingsSection(null); }} />}
-         gameRewardSettings={deadlineAvailable && <GameRewardEditor key={JSON.stringify(rule?.gameReward)} settings={deadline}
+         gameRewardSettings={deadlineAvailable && <GameRewardEditor settings={deadline}
            close={()=>{setShowExamSettings(false);setCandySettingsSection(null);}}/>}
          initialSection={isCandyView ? candySettingsSection : isPuzzleView ? 0 : 6}
          title={isCandyView ? '系統設定' : undefined}
@@ -3395,7 +3422,7 @@ const App = () => {
            <div className="jg82-puzzle-heading">
              <div className="jg82-brandmark">
                <PuzzleMark />
-               <time dateTime="2026-12-24" aria-label="版本 12.24.26" title="12.24.26｜遊戲與動畫">12.24.26</time>
+               <time dateTime="2026-12-30" aria-label="版本 12.30.26" title="12.30.26｜日期結算與設定">12.30.26</time>
              </div>
              <div>
                <h1>學習拼圖 <small>JG82 六甲</small></h1>
@@ -3475,7 +3502,7 @@ const App = () => {
        <div className={`flex-1 overflow-x-hidden relative flex flex-col ${isCandyView ? 'jg82-candy-main' : 'bg-gray-50 p-4'}`}>
            {isPuzzleView ? (
              <Jg82Toolbar.Controls
-               months={filteredMonths} month={selectedMonth} setMonth={setSelectedMonth} dates={displayedDates}
+               months={filteredMonths} month={selectedMonth} setMonth={setSelectedMonth} dates={displayedDates} settlementStatuses={dateSettlementStatuses}
                day={selectedDisplayDate} start={academicStart} end={academicEnd}
                selectDay={date => {
                  const month = date.slice(5, 7);
@@ -3492,11 +3519,11 @@ const App = () => {
              <>
                <Jg82Candy.Actions title={confirmationTitle} teacher={authMode === 'ADMIN'} busy={isGlobalLoading}
                  hasAssignments={assignmentsForSelectedDate.length > 0} settled={isDaySettled} pendingCount={pendingSettlementCount}
-                 ready={!jg82BankEnabled || isOffline || settlementsReady}
+                 ready={!jg82BankEnabled || isOffline || settlementsReady} settlementStatus={selectedSettlementStatus}
                  openBank={() => setShowBankModal(true)} publish={handleBatchSettlement}
                  openBroadcast={() => setShowBroadcastEditor(true)} openSettings={setCandySettingsSection} />
                <Jg82Candy.Dates months={filteredMonths} month={selectedMonth} setMonth={setSelectedMonth}
-                 dates={displayedDates} completedDates={candyCompletedDates} day={selectedDisplayDate}
+                 dates={displayedDates} completedDates={candyCompletedDates} settlementStatuses={dateSettlementStatuses} day={selectedDisplayDate}
                  start={academicStart} end={academicEnd} teacher={authMode === 'ADMIN'} busy={isGlobalLoading}
                  selectDay={setSelectedDisplayDate} addDate={handleAddNewDate} />
                <Jg82Candy.Tags teacher={authMode === 'ADMIN'} tags={puzzlePreferences.tags ?? categories.map(category => category.name)}
@@ -3560,11 +3587,11 @@ const App = () => {
                   className="px-4 py-3 text-2xl font-bold text-white bg-teal-700 rounded-xl">作業截止時間</button>}
                 <button
                   onClick={handleBatchSettlement}
-                  className={`px-5 py-3 text-3xl font-bold rounded-xl text-white transition duration-150 shadow-md flex items-center justify-center whitespace-nowrap ${dailySettlements[selectedDisplayDate]?.isSettled ? 'bg-gray-500 hover:bg-gray-600' : 'bg-indigo-600 hover:bg-indigo-700'}`}
+                  className={`px-5 py-3 text-3xl font-bold rounded-xl text-white transition duration-150 shadow-md flex items-center justify-center whitespace-nowrap ${!isJg83 && isDaySettled && pendingSettlementCount ? 'jg82-bears-action-pending' : dailySettlements[selectedDisplayDate]?.isSettled ? 'bg-gray-500 hover:bg-gray-600' : 'bg-indigo-600 hover:bg-indigo-700'}`}
                   disabled={isGlobalLoading}
                   title={dailySettlements[selectedDisplayDate]?.isSettled ? "點擊以補發給新完成的學生" : "結算並發放銀幣給全對學生"}
                 >
-                  {dailySettlements[selectedDisplayDate]?.isSettled ? <><Lock className="h-8 w-8 mr-2" />已發布(可補發)</> : <><Megaphone className="h-8 w-8 mr-2" />結算發布</>}
+                  {dailySettlements[selectedDisplayDate]?.isSettled ? <><Lock className="h-8 w-8 mr-2" />{!isJg83 && pendingSettlementCount ? `待補發（${pendingSettlementCount}人）` : '已發布(可補發)'}</> : <><Megaphone className="h-8 w-8 mr-2" />結算發布</>}
                 </button>
                 <button
                   onClick={() => setShowBroadcastEditor(true)}
@@ -3578,7 +3605,7 @@ const App = () => {
           </div>
         </div>            
            <div className="flex flex-wrap gap-2 mb-4 overflow-x-auto pb-2 shrink-0">
-               {displayedDates.map(date => ( <DateTab key={date} date={date} isSelected={date === selectedDisplayDate} onClick={setSelectedDisplayDate} onEdit={() => handleEditCurrentDate(date)} authMode={authMode} /> ))}
+               {displayedDates.map(date => ( <DateTab key={date} date={date} isSelected={date === selectedDisplayDate} onClick={setSelectedDisplayDate} onEdit={() => handleEditCurrentDate(date)} authMode={authMode} settlementStatus={dateSettlementStatuses[date]} /> ))}
            </div>
           <div className="flex flex-wrap items-center justify-between w-full gap-4 mb-6 shrink-0 bg-white/80 p-5 rounded-[2.5rem] border border-gray-200 shadow-md">
                 <div className="flex items-center gap-2 bg-white p-2 rounded-2xl shadow-inner border border-gray-200 shrink-0">

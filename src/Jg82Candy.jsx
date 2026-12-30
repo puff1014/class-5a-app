@@ -1,3 +1,4 @@
+import { settlementStatusLabel } from '../lib/jg82-settlement-display.js';
 import { useState } from 'react';
 import Jg82HeaderLinks from './Jg82HeaderLinks';
 import Jg82Puzzle from './Jg82PuzzleBoard';
@@ -60,7 +61,7 @@ function NewDate({ day, start, end, busy, teacher, addDate }) {
 }
 
 function Dates({ months, month, setMonth, dates, completedDates, day, selectDay,
-                 start, end, teacher, busy, addDate }) {
+                 start, end, teacher, busy, addDate, settlementStatuses = {} }) {
   return (
     <div className="jg82-candy-dates">
       <label htmlFor="jg82-candy-month">月份：</label>
@@ -73,7 +74,8 @@ function Dates({ months, month, setMonth, dates, completedDates, day, selectDay,
           const completed = teacher && completedDates.has(date);
           return (
             <button key={date} type="button"
-                    aria-label={`${date} 日期標籤${completed ? '，全班已完成' : ''}`}
+                    data-jg82-settlement={settlementStatuses[date]}
+                    aria-label={`${date} 日期標籤${completed ? '，全班已完成' : ''}${settlementStatuses[date] ? "，" + settlementStatusLabel[settlementStatuses[date]] : ""}`}
                     aria-current={date === day ? 'date' : undefined}
                     className={completed ? 'jg82-candy-day-completed' : undefined}
                     onClick={() => selectDay(date)}>
@@ -86,7 +88,7 @@ function Dates({ months, month, setMonth, dates, completedDates, day, selectDay,
   );
 }
 
-function Actions({ title, teacher, busy, settled, ready, pendingCount, hasAssignments, openBank, publish, openBroadcast, openSettings }) {
+function Actions({ title, teacher, busy, settled, ready, settlementStatus, pendingCount, hasAssignments, openBank, publish, openBroadcast, openSettings }) {
   const label = settled ? pendingCount ? `待補發（${pendingCount}人）` : '已發布' : '結算發布';
   const publishStyle = settled ? pendingCount ? 'jg82-candy-action-pending' : 'jg82-candy-action-status' : 'jg82-candy-action-publish';
   return (
@@ -105,7 +107,7 @@ function Actions({ title, teacher, busy, settled, ready, pendingCount, hasAssign
             <button type="button" className="jg82-candy-action-settings" onClick={() => openSettings(0)}>系統設定</button>
           </>
         ) : (
-          <span role="status" className="jg82-candy-action-status">{settled ? '已發布' : '尚未發布'}</span>
+          <span role="status" className="jg82-candy-action-status">{settlementStatus ? settlementStatusLabel[settlementStatus] : '結算狀態同步中'}</span>
         )}
       </div>
     </div>

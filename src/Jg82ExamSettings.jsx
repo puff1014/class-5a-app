@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { useCleanSettingsSync, useSettingsGuard } from './jg82SettingsGuard';
 
 function isCutoffInSemester(date, start, end) {
   if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date < start || date >= end) return false;
@@ -67,7 +68,15 @@ export function Jg82ExamSettings({ cutoff, status, save, start, end }) {
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState('');
-  const date = draft ?? (isCutoffInSemester(cutoff, start, end) ? cutoff : '');
+  const incoming = isCutoffInSemester(cutoff, start, end) ? cutoff : '';
+  const [baseline, setBaseline] = useState(incoming);
+  const date = draft ?? baseline;
+  const dirty = date !== baseline;
+  const guard = useSettingsGuard(dirty, saving);
+  useCleanSettingsSync(incoming, status === 'ready', dirty, saving, value => {
+    setBaseline(value);
+    setDraft(null);
+  });
   const valid = isCutoffInSemester(date, start, end);
   const max = new Date(end + 'T00:00:00Z');
   max.setUTCDate(max.getUTCDate() - 1);
@@ -79,7 +88,9 @@ export function Jg82ExamSettings({ cutoff, status, save, start, end }) {
     setFeedback('');
     try {
       await save(date);
-      setFeedback('已儲存。三種介面使用同一個分界日。');
+      setBaseline(date);
+      setDraft(null);
+      guard.saved();
     } catch {
       setFeedback('儲存失敗，請確認連線或教師權限後再試。');
     } finally {

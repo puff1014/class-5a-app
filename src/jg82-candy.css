@@ -123,7 +123,7 @@
 }
 .jg82-candy-action-ledger { --candy-action: #16a34a; }
 .jg82-candy-action-publish { --candy-action: #4f46e5; }
-.jg82-candy-action-pending { --candy-action: #f58a35; color: #392016; }
+.jg82-candy-actions > .jg82-candy-action-pending { --candy-action: #fff; color: #836300; box-shadow: inset 0 0 0 2px #EFC83E; }
 .jg82-candy-action-broadcast { --candy-action: #7e22ce; }
 .jg82-candy-action-report { --candy-action: #f97316; }
 .jg82-candy-action-export { --candy-action: #c026d3; }

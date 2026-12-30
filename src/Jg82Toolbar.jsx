@@ -1,3 +1,4 @@
+import { settlementStatusLabel } from '../lib/jg82-settlement-display.js';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { BookOpen, CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, ClipboardCheck, Megaphone, Send, Settings, Trash2 } from 'lucide-react';
 
@@ -64,7 +65,7 @@ function step(day, amount) {
 }
 
 function Controls({months, month, setMonth, dates, day, start, end, selectDay,
-                   teacher, busy, settled, hasDate, addDate, deleteDate, broadcast, manage}) {
+                   teacher, busy, settled, hasDate, addDate, deleteDate, broadcast, manage, settlementStatuses = {}}) {
   const dateTabs = useRef(null);
   useLayoutEffect(() => {
     const strip = dateTabs.current;
@@ -92,7 +93,7 @@ function Controls({months, month, setMonth, dates, day, start, end, selectDay,
         </select>
         <div className="jg82-date-tabs" ref={dateTabs} role="group" aria-label="本月日期">
           {[...dates].reverse().map(date => (
-            <button key={date} type="button" aria-label={`${date} 日期標籤`}
+            <button key={date} type="button" data-jg82-settlement={settlementStatuses[date]} aria-label={`${date} 日期標籤${settlementStatuses[date] ? "，" + settlementStatusLabel[settlementStatuses[date]] : ""}`}
                     aria-current={date === day ? 'date' : undefined} onClick={() => selectDay(date)}>
               {date.slice(8)}
             </button>

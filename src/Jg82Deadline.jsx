@@ -1,4 +1,5 @@
 import {useEffect, useMemo, useState, useRef} from 'react';
+import {settingsFingerprint,useCleanSettingsSync,useSettingsGuard} from './jg82SettingsGuard';
 import {doc, onSnapshot, setDoc} from 'firebase/firestore';
 import {createPortal} from 'react-dom';
 import Jg82RewardGame from './Jg82RewardGame.jsx';
@@ -33,7 +34,7 @@ export function useDeadline(db, enabled, offline, teacher) {
 
 // Commit only when the user leaves the cell or presses Enter/Tab. This avoids
 // moving the cursor or inserting an unwanted colon while they are typing.
-function TimeInput({value,onCommit,label,allowUnlimited=true,onMove,onAdvance,register,onInvalid,disabled=false}) {
+function TimeInput({value,onCommit,label,allowUnlimited=true,onMove,onAdvance,register,onInvalid,onDraft,disabled=false}) {
   const [draft,setDraft]=useState(null);
   const parsed=draft===null ? value : parseDeadlineInput(draft,allowUnlimited);
   const invalid=parsed===undefined;
@@ -44,6 +45,7 @@ function TimeInput({value,onCommit,label,allowUnlimited=true,onMove,onAdvance,re
     onCommit(parsed);
     setDraft(null);
     onInvalid?.(false);
+    onDraft?.(false);
     return true;
   }
   return <input type="text" inputMode="numeric" aria-label={label} aria-invalid={invalid || undefined}
@@ -51,12 +53,14 @@ function TimeInput({value,onCommit,label,allowUnlimited=true,onMove,onAdvance,re
     disabled={disabled} ref={register} value={display}
     onFocus={e=>e.target.select()} onChange={e=>{
       setDraft(e.target.value);
-      onInvalid?.(parseDeadlineInput(e.target.value,allowUnlimited)===undefined);
+      const next=parseDeadlineInput(e.target.value,allowUnlimited);
+      onInvalid?.(next===undefined);
+      onDraft?.(next!==value);
     }}
     onBlur={commit} onKeyDown={e=>{
-      if (e.key==='Escape') {setDraft(null);onInvalid?.(false);e.stopPropagation();return;}
+      if (e.key==='Escape') {setDraft(null);onInvalid?.(false);onDraft?.(false);e.stopPropagation();return;}
       if (allowUnlimited && e.key==='Delete' && (draft===null || e.currentTarget.selectionStart===0 && e.currentTarget.selectionEnd===display.length)) {
-        e.preventDefault();setDraft(null);onInvalid?.(false);onCommit('');return;
+        e.preventDefault();setDraft(null);onInvalid?.(false);onDraft?.(false);onCommit('');return;
       }
       if(e.key==='Enter') {e.preventDefault();if(commit())onMove?.();}
       if(e.key==='Tab'){if(!commit()||onAdvance?.(e.shiftKey))e.preventDefault();}
@@ -65,7 +69,7 @@ function TimeInput({value,onCommit,label,allowUnlimited=true,onMove,onAdvance,re
 
 // The single-click action waits briefly so a double-click can enter editing
 // without first changing the saved status. All edits remain local until Save.
-function MatrixCell({value,kind,label,onCommit,onCycle,onMove,onAdvance,register,onInvalid,onPending}) {
+function MatrixCell({value,kind,label,onCommit,onCycle,onMove,onAdvance,register,onInvalid,onPending,onDraft}) {
   const [draft,setDraft]=useState(null);
   const [editing,setEditing]=useState(false);
   const timer=useRef(null);
@@ -81,13 +85,13 @@ function MatrixCell({value,kind,label,onCommit,onCycle,onMove,onAdvance,register
   const invalid=parsed===undefined;
   function beginEdit(first) {
     cancelClick();setEditing(true);
-    if(first!==undefined){setDraft(first);onInvalid(parseDeadlineInput(first)===undefined);}
+    if(first!==undefined){setDraft(first);onDraft(true);onInvalid(parseDeadlineInput(first)===undefined);}
     else requestAnimationFrame(()=>input.current?.select());
   }
   function commit() {
     if(invalid)return false;
     if(draft!==null)onCommit(parsed);
-    setDraft(null);setEditing(false);onInvalid(false);return true;
+    setDraft(null);setEditing(false);onInvalid(false);onDraft(false);return true;
   }
   return <input type="text" inputMode="numeric" className="jg82-time-input jg82-matrix-input" ref={el=>{input.current=el;register(el);}}
     aria-label={label} aria-invalid={invalid||undefined} data-editing={editing} readOnly={!editing} value={display} placeholder="—"
@@ -99,12 +103,12 @@ function MatrixCell({value,kind,label,onCommit,onCycle,onMove,onAdvance,register
       timer.current=setTimeout(()=>{timer.current=null;pendingCallback.current(false);onCycle();},350);
     }}
     onDoubleClick={e=>{e.preventDefault();beginEdit();}}
-    onChange={e=>{setDraft(e.target.value);onInvalid(parseDeadlineInput(e.target.value)===undefined);}}
+    onChange={e=>{setDraft(e.target.value);onDraft(true);onInvalid(parseDeadlineInput(e.target.value)===undefined);}}
     onBlur={()=>{if(editing)commit();}}
     onKeyDown={e=>{
-      if(e.key==='Escape'&&(editing||timer.current!==null)){e.stopPropagation();cancelClick();setDraft(null);setEditing(false);onInvalid(false);return;}
+      if(e.key==='Escape'&&(editing||timer.current!==null)){e.stopPropagation();cancelClick();setDraft(null);setEditing(false);onInvalid(false);onDraft(false);return;}
       if(e.key==='Delete'&&(!editing||e.currentTarget.selectionStart===0&&e.currentTarget.selectionEnd===display.length)){
-        e.preventDefault();cancelClick();setEditing(false);setDraft(null);onInvalid(false);onCommit('');return;
+        e.preventDefault();cancelClick();setEditing(false);setDraft(null);onInvalid(false);onDraft(false);onCommit('');return;
       }
       if(!editing){
         if(e.key==='Enter'||e.key==='F2'){e.preventDefault();beginEdit();}
@@ -123,6 +127,10 @@ function nextMatrixStatus(kinds,batch) {
   return batch||unlimitedDeadline;
 }
 
+function deadlineFingerprint(ids,time,matrix) {
+  return settingsFingerprint({ids:[...ids].sort(),time,matrix});
+}
+
 export default function DeadlineEditor({settings,students,assignments=[],close}) {
   const {rule,ready,save}=settings;
   const [today]=useState(()=>homeworkDate(new Date()));
@@ -139,7 +147,18 @@ export default function DeadlineEditor({settings,students,assignments=[],close})
   const [pending,setPending]=useState({});
   const [revisions,setRevisions]=useState({});
   const inputs=useRef({});
-
+  const [draftChanges,setDraftChanges]=useState({});
+  const [baseline,setBaseline]=useState(()=>deadlineFingerprint(ids,time,matrix));
+  const fingerprint=deadlineFingerprint(ids,time,matrix);
+  const dirty=fingerprint!==baseline || Object.values(draftChanges).some(Boolean) || Object.values(pending).some(Boolean);
+  const guard=useSettingsGuard(dirty,busy,close);
+  const source={ids:rule?.ids??[],time:rule?.time??'',matrix:matrixTemporary(rule,today,studentIds)};
+  useCleanSettingsSync(source,Boolean(ready),dirty,busy,value=>{
+    setIds(value.ids);setTime(value.time);setMatrix(value.matrix);
+    setBaseline(deadlineFingerprint(value.ids,value.time,value.matrix));
+    setInvalid({});setDraftChanges({});
+  });
+  const draftChange=(key,value)=>setDraftChanges(prev=>({...prev,[key]:value}));
 
   const invalidChange=(key,value)=>setInvalid(prev=>({...prev,[key]:value}));
   function apply(targetIds,targetTasks,value,allTasks=false) {
@@ -150,6 +169,7 @@ export default function DeadlineEditor({settings,students,assignments=[],close})
       assignments.forEach((a,col)=>{if(allTasks||targetTasks.includes(a.id))keys.push(JSON.stringify([String(s.id),a.id]));});});
     setRevisions(prev=>({...prev,...Object.fromEntries(keys.map(key=>[key,(prev[key]??0)+1]))}));
     setInvalid(prev=>({...prev,...Object.fromEntries(keys.map(key=>[key,false]))}));
+    setDraftChanges(prev=>({...prev,...Object.fromEntries(keys.map(key=>[key,false]))}));
   }
   const starts=Object.fromEntries(ids.map(id=>[id,rule?.starts?.[id]??today]));
   const draftRule={ids,time,starts,temporary:matrix};
@@ -163,14 +183,17 @@ export default function DeadlineEditor({settings,students,assignments=[],close})
   }
   async function submit(event) {
     event.preventDefault();
+    if(busy||!ready)return;
     if(homeworkDate(new Date())!==today){setError('日期已變更，請重新開啟設定。');return;}
     if(Object.values(pending).some(Boolean))return;
     if(Object.values(invalid).some(Boolean)||ids.length&&!parseDeadlineInput(time,false)){setError('請先修正時間格式。');return;}
     setBusy(true);setError('');
     try{
       const temporary=Object.keys(matrix.defaults).length||Object.keys(matrix.cells).length ? matrix : null;
-      await save({ids,time,starts,temporary});close();
-    }catch{setError('未儲存，請確認教師登入及網路連線後再試。');setBusy(false);}
+      await save({ids,time,starts,temporary});
+      setBaseline(fingerprint);guard.saved();
+    }catch{setError('未儲存，請確認教師登入及網路連線後再試。');}
+    finally{setBusy(false);}
   }
   if(!ready)return <p>尚未取得截止時間設定，請確認網路連線。</p>;
   return <form className="jg82-deadline-editor" onSubmit={submit}>
@@ -179,7 +202,7 @@ export default function DeadlineEditor({settings,students,assignments=[],close})
         <section className="jg82-deadline-routine">
           <h3>常態設定</h3>
           <p>每日沿用</p>
-          <label>每日截止時間<TimeInput value={time} label="常態截止時間" allowUnlimited={false} onCommit={setTime} onInvalid={v=>invalidChange('routine',v)}/></label>
+          <label>每日截止時間<TimeInput value={time} label="常態截止時間" allowUnlimited={false} onCommit={setTime} onInvalid={v=>invalidChange('routine',v)} onDraft={v=>draftChange('routine',v)}/></label>
           <div className="jg82-deadline-line"><strong>學生（{ids.length}/{roster.length}）</strong>
             <div className="jg82-deadline-actions"><button type="button" onClick={()=>setIds(studentIds)}>全選</button><button type="button" onClick={()=>setIds([])}>清除</button></div></div>
           <div className="jg82-deadline-grid">{roster.map(s=>{
@@ -209,7 +232,7 @@ export default function DeadlineEditor({settings,students,assignments=[],close})
                     const kind=cellKind(id,a.id);
                     const key=JSON.stringify([id,a.id]);
                     return <td key={a.id}><div className="jg82-deadline-cell" data-kind={kind}>
-                      <MatrixCell key={revisions[key]??0} value={value} kind={kind} label={id+'號 '+a.assignmentName+' 截止時間'} onCommit={v=>setMatrix(prev=>changeDeadlineMatrix(prev,[id],[a.id],v))} onCycle={()=>setMatrix(prev=>changeDeadlineMatrix(prev,[id],[a.id],nextMatrixStatus([cellKind(id,a.id)],invalid.batch?'':batch)))} onInvalid={v=>invalidChange(key,v)} onPending={v=>setPending(prev=>({...prev,[key]:v}))}
+                      <MatrixCell key={revisions[key]??0} value={value} kind={kind} label={id+'號 '+a.assignmentName+' 截止時間'} onCommit={v=>setMatrix(prev=>changeDeadlineMatrix(prev,[id],[a.id],v))} onCycle={()=>setMatrix(prev=>changeDeadlineMatrix(prev,[id],[a.id],nextMatrixStatus([cellKind(id,a.id)],invalid.batch?'':batch)))} onInvalid={v=>invalidChange(key,v)} onDraft={v=>draftChange(key,v)} onPending={v=>setPending(prev=>({...prev,[key]:v}))}
                         register={el=>{inputs.current[key]=el;}} onMove={()=>{if(roster[row+1])inputs.current[JSON.stringify([String(roster[row+1].id),a.id])]?.focus();}} onAdvance={back=>{const position=row*assignments.length+col+(back?-1:1);const nextStudent=roster[Math.floor(position/assignments.length)];const nextTask=assignments[position%assignments.length];const target=nextStudent&&nextTask&&inputs.current[JSON.stringify([String(nextStudent.id),nextTask.id])];if(target){target.focus();return true;}return false;}}/>
                     </div></td>;
                   })}
@@ -223,7 +246,7 @@ export default function DeadlineEditor({settings,students,assignments=[],close})
       </div>
       <div className="jg82-deadline-footer"><p>今日設定隔日自動失效。圓圈綠勾仍算準時；既有勾選不會自動改色。</p>
         {error&&<p role="alert">{error}</p>}
-        <div className="jg82-deadline-actions"><button type="submit" className="jg82-management-primary" disabled={Object.values(invalid).some(Boolean)||Object.values(pending).some(Boolean)}>儲存設定</button><button type="button" onClick={close}>取消</button></div>
+        <div className="jg82-deadline-actions"><button type="submit" className="jg82-management-primary" disabled={Object.values(invalid).some(Boolean)||Object.values(pending).some(Boolean)}>儲存設定</button><button type="button" onClick={guard.close}>取消</button></div>
       </div>
     </fieldset>
   </form>;
@@ -231,39 +254,60 @@ export default function DeadlineEditor({settings,students,assignments=[],close})
 
 // Shared settings document, independently saved: no additional listener and
 // no modification of the individual's daily deadline/temporary matrix.
+function gameDraft(rule) {
+  const current=parseGameSelection(rule?.gameReward);
+  return {
+    variant:current?.variant??'off',
+    animation:current?.animation??'off',
+    time:parseDeadlineInput(rule?.gameReward?.time,false)||'12:30',
+    prizeInputs:Object.fromEntries(Object.entries(parseGamePrize(rule?.gameReward?.prize)??DEFAULT_GAME_PRIZE)
+      .map(([coin,amount])=>[coin,String(amount)])),
+  };
+}
+
 export function GameRewardEditor({settings,close}) {
   const {rule,ready,save}=settings;
-  const current=parseGameSelection(rule?.gameReward);
-  const [variant,setVariant]=useState(()=>current?.variant ?? 'off');
-  const [animation,setAnimation]=useState(()=>current?.animation ?? 'off');
+  const source=gameDraft(rule);
+  const [variant,setVariant]=useState(()=>source.variant);
+  const [animation,setAnimation]=useState(()=>source.animation);
   const kind=getGameOption(variant)?.kind ?? 'off';
   const enabled=kind!=='off'||animation!=='off';
-  const [time,setTime]=useState(()=>parseDeadlineInput(rule?.gameReward?.time,false)||'12:30');
-  const [prizeInputs,setPrizeInputs]=useState(()=>Object.fromEntries(
-    Object.entries(parseGamePrize(rule?.gameReward?.prize)??DEFAULT_GAME_PRIZE)
-      .map(([coin,amount])=>[coin,String(amount)])
-  ));
+  const [time,setTime]=useState(()=>source.time);
+  const [prizeInputs,setPrizeInputs]=useState(()=>source.prizeInputs);
   const [invalid,setInvalid]=useState(false);
   const [saving,setSaving]=useState(false);
   const [error,setError]=useState('');
   const [trial,setTrial]=useState(null);
   const trialButton=useRef(null);
+  const [timeDraft,setTimeDraft]=useState(false);
+  const [baseline,setBaseline]=useState(()=>settingsFingerprint(source));
+  const fingerprint=settingsFingerprint({variant,animation,time,prizeInputs});
+  const dirty=fingerprint!==baseline || (enabled&&timeDraft);
+  const guard=useSettingsGuard(dirty,saving||Boolean(trial),close);
+  useCleanSettingsSync(source,Boolean(ready),dirty,saving||Boolean(trial),value=>{
+    setVariant(value.variant);setAnimation(value.animation);setTime(value.time);setPrizeInputs(value.prizeInputs);
+    setBaseline(settingsFingerprint(value));setInvalid(false);setTimeDraft(false);
+  });
   const prize=parseGamePrize(Object.fromEntries(
     Object.entries(prizeInputs).map(([coin,value])=>[coin,/^\d+$/.test(value)?Number(value):NaN])
   ));
   const canSave=Boolean(prize&&(!enabled||!invalid&&parseDeadlineInput(time,false)));
-  function selectVariant(id) {setVariant(id);if(id==='off'&&animation==='off')setInvalid(false);}
-  function selectAnimation(id) {setAnimation(id);if(id==='off'&&variant==='off')setInvalid(false);}
+  function selectVariant(id) {setVariant(id);if(id==='off'&&animation==='off'){setInvalid(false);setTimeDraft(false);}}
+  function selectAnimation(id) {setAnimation(id);if(id==='off'&&variant==='off'){setInvalid(false);setTimeDraft(false);}}
   async function submit(event) {
     event.preventDefault();
     if(!ready||saving||!canSave)return;
     setSaving(true);setError('');
     try {
       await save({gameReward:{kind,time,prize,variant,animation}});
-      close();
+      const normalized=gameDraft({gameReward:{kind,time,prize,variant,animation}});
+      // Preserve the just-saved draft even if its time is empty in off mode.
+      normalized.time=time;
+      setPrizeInputs(normalized.prizeInputs);
+      setBaseline(settingsFingerprint(normalized));guard.saved();
     } catch {
-      setError('未儲存，請確認教師登入及網路連線後再試。');setSaving(false);
-    }
+      setError('未儲存，請確認教師登入及網路連線後再試。');
+    } finally {setSaving(false);}
   }
   function trialOption(option,event) {
     trialButton.current=event.currentTarget;
@@ -303,7 +347,7 @@ export function GameRewardEditor({settings,close}) {
       <div className="jg82-game-catalog-settings">
         <strong>達標條件</strong>
         <label>全數綠勾截止 <TimeInput key={enabled?'enabled':'disabled'} value={time} label="遊戲截止時間"
-          allowUnlimited={false} disabled={!enabled} onCommit={setTime} onInvalid={setInvalid}/></label>
+          allowUnlimited={false} disabled={!enabled} onCommit={setTime} onInvalid={setInvalid} onDraft={setTimeDraft}/></label>
         <strong>過關獎勵</strong>
         <div className="jg82-game-catalog-prizes" role="group" aria-label="過關獎勵">
           {Object.entries(GAME_COIN_LABELS).map(([coin,label])=><label key={coin} data-coin={coin}>
@@ -329,9 +373,9 @@ export function GameRewardEditor({settings,close}) {
           <span>遊戲：{getGameOption(variant)?.title||'關閉'}　｜　動畫：{getAnimationOption(animation)?.title||'關閉'}</span>
         </div>
         <div className="jg82-game-catalog-actions">
-          <button type="button" onClick={()=>{setVariant('off');setAnimation('off');setInvalid(false);}}>清除選擇</button>
+          <button type="button" onClick={()=>{setVariant('off');setAnimation('off');setInvalid(false);setTimeDraft(false);}}>清除選擇</button>
           <button type="submit" className="jg82-management-primary" disabled={!canSave}>儲存設定</button>
-          <button type="button" onClick={close}>取消</button>
+          <button type="button" onClick={guard.close}>取消</button>
         </div>
       </div>
       {error&&<p role="alert">{error}</p>}
