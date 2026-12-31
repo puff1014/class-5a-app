@@ -26,10 +26,11 @@ function AccountButton({ teacher, accountAction, className = "" }) {
   return <button type="button" className={`jg82-account-icon ${className}`} onClick={accountAction} title={accountLabel} aria-label={accountLabel}><AccountMark teacher={teacher}/></button>;
 }
 
-function Header({ teacher, className, period, accountAction, appearance, setAppearance, switchDisabled }) {
+function Header({ teacher, className, period, accountAction, appearance, setAppearance, switchDisabled, soundCheck }) {
   return (
     <header className="jg82-candy-header">
       <div className="jg82-candy-head-left">
+        {soundCheck}
         <AccountButton teacher={teacher} accountAction={accountAction} className="jg82-candy-account"/>
         {teacher && <Jg82Puzzle.AppearanceSwitch appearance={appearance} select={setAppearance} disabled={switchDisabled} />}
       </div>

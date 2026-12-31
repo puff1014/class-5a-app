@@ -1060,3 +1060,15 @@ button.jg82-bears-action-pending {
   color: #836300;
   box-shadow: inset 0 0 0 2px #EFC83E;
 }
+
+/* Temporary, neutral audio check in the shared student header. */
+button.jg82-sound-check{
+  display:grid;place-items:center;flex:none;width:var(--jg82-header-size,44px);
+  height:var(--jg82-header-size,44px);min-height:44px;padding:9px;
+  border:1px solid #cbd2d8;border-radius:9px;background:#fff;color:#64748b;cursor:pointer;
+}
+button.jg82-sound-check svg{width:100%;height:100%;max-width:28px;max-height:28px}
+button.jg82-sound-check[data-status=ok]{background:#e4f5e9;color:#187447;border-color:#8bc7a1}
+button.jg82-sound-check[data-status=error]{background:#fff4db;color:#97650d;border-color:#e9c980}
+button.jg82-sound-check:disabled{opacity:.65;cursor:wait}
+button.jg82-sound-check:focus-visible{outline:3px solid #6c59b1;outline-offset:2px}

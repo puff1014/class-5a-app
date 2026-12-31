@@ -3,6 +3,7 @@ import { pendingHomeworkCount, settlementDisplayStatus, settlementStatusLabel } 
 import DeadlineEditor, {GameRewardEditor,useDeadline} from './Jg82Deadline';
 import Jg82RewardGame from './Jg82RewardGame.jsx';
 import { closingEligibility, closingManager, prepareClosing } from './jg82Closing2026.js';
+import Jg82SoundCheck from './Jg82SoundCheck.jsx';
 import {bulkCell,completion,homeworkDate,historicalTeacherCell,todayTeacherCell} from '../lib/jg82-deadline';
 import { jg82DefaultStudents } from '../lib/jg82-default-students.js';
 import { academicYears as ACADEMIC_YEARS, getAnnouncementsCollection, getInitialAcademicYear, isJg82Emulator, isJg83, jg82PreviewFirebaseConfig, isJg83Preview, isTeacher, jg83FirebaseConfig } from './siteConfig';
@@ -39,7 +40,7 @@ import {
 } from 'recharts';
 
 // --- 版本資訊 (V24 - 卡片分層) ---
-const VERSION = isJg83 ? 'v24 - 卡片分層' : 'v26.1 - 跨年試播';
+const VERSION = isJg83 ? 'v24 - 卡片分層' : 'v26.2 - 聲音測試';
 const appId = 'class-5a-app'; 
 
 const originalFirebaseConfig = {
@@ -3431,9 +3432,10 @@ const App = () => {
        {isPuzzleView ? (
          <header className="jg82-puzzle-header">
            <div className="jg82-puzzle-heading">
+             <Jg82SoundCheck enabled={closingEnabled}/>
              <div className="jg82-brandmark">
                <PuzzleMark />
-               <time dateTime="2026-12-31" aria-label="版本 12.31.26" title="12.31.26｜跨年放映">12.31.26</time>
+               <time dateTime="2026-12-31" aria-label="版本 12.31.26" title="12.31.26｜版本更新">12.31.26</time>
              </div>
              <div>
                <h1>學習拼圖 <small>JG82 六甲</small></h1>
@@ -3464,6 +3466,7 @@ const App = () => {
          </header>
        ) : isCandyView ? (
          <Jg82Candy.Header teacher={authMode === 'ADMIN'} className={currentYearConfig.className}
+           soundCheck={<Jg82SoundCheck enabled={closingEnabled}/>}
            appearance={puzzlePreferences.appearance} setAppearance={puzzlePreferences.setAppearance}
            switchDisabled={puzzlePreferences.displayStatus !== 'ready' || puzzlePreferences.savingAppearance}
            accountAction={authMode === 'ADMIN' ? handleLogout : () => {
@@ -3486,6 +3489,7 @@ const App = () => {
           ) : (
             <div className={`jg82-bears-header-tools ${isOffline ? 'mt-8' : ''}`}>
               <div className="jg82-mode-actions">
+                <Jg82SoundCheck enabled={closingEnabled}/>
                 {authMode === 'ADMIN' ? (
                   <>
                     <Jg82Puzzle.AppearanceSwitch appearance={puzzlePreferences.appearance} select={puzzlePreferences.setAppearance}
