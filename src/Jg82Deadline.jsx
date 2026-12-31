@@ -3,6 +3,7 @@ import {settingsFingerprint,useCleanSettingsSync,useSettingsGuard} from './jg82S
 import {doc, onSnapshot, setDoc} from 'firebase/firestore';
 import {createPortal} from 'react-dom';
 import Jg82RewardGame from './Jg82RewardGame.jsx';
+import {closingManager,previewClosing} from './jg82Closing2026.js';
 import {DEFAULT_GAME_PRIZE, GAME_COIN_LABELS, GAME_COIN_LIMIT, parseGamePrize, parseGameSelection} from '../lib/jg82-game.js';
 import {GAME_CATALOG, ANIMATION_CATALOG, getGameOption, getAnimationOption} from './jg82GameCatalog.js';
 import {deadlineKey,homeworkDate,parseDeadlineInput,deadlineOverride,matrixTemporary,changeDeadlineMatrix,unlimitedDeadline} from '../lib/jg82-deadline';
@@ -265,7 +266,7 @@ function gameDraft(rule) {
   };
 }
 
-export function GameRewardEditor({settings,close}) {
+export function GameRewardEditor({settings,close,students}) {
   const {rule,ready,save}=settings;
   const source=gameDraft(rule);
   const [variant,setVariant]=useState(()=>source.variant);
@@ -279,6 +280,8 @@ export function GameRewardEditor({settings,close}) {
   const [error,setError]=useState('');
   const [trial,setTrial]=useState(null);
   const trialButton=useRef(null);
+  const closingPreviewRef=useRef(null);
+  useEffect(()=>()=>{closingPreviewRef.current?.();},[]);
   const [timeDraft,setTimeDraft]=useState(false);
   const [baseline,setBaseline]=useState(()=>settingsFingerprint(source));
   const fingerprint=settingsFingerprint({variant,animation,time,prizeInputs});
@@ -315,11 +318,21 @@ export function GameRewardEditor({settings,close}) {
       ? {kind:'animation',variant:'off',animation:option.id}
       : {kind:option.kind,variant:option.id,animation:'off',prize});
   }
+  function trialClosing(event) {
+    if (closingPreviewRef.current) return;
+    trialButton.current=event.currentTarget;
+    setTrial({kind:'closingPreview'});
+    closingPreviewRef.current=previewClosing(()=>closingManager(students),()=>{
+      closingPreviewRef.current=null;
+      setTrial(null);
+      requestAnimationFrame(()=>trialButton.current?.focus());
+    });
+  }
   function group(title,caption,category,options) {
     const video=category==='animation';
     return <section className="jg82-game-catalog-group" data-category={category} aria-label={title}>
       <div className="jg82-game-catalog-heading"><h3>{title}</h3><span>{caption}</span></div>
-      <div className="jg82-game-catalog-grid" style={{'--catalog-columns':options.length}}>
+      <div className="jg82-game-catalog-grid" style={{'--catalog-columns':options.length+(video?1:0)}}>
         {options.map(option=><article className="jg82-game-card" key={option.id} data-id={option.id}
           data-selected={(video?animation:variant)===option.id}>
           <label>
@@ -337,6 +350,11 @@ export function GameRewardEditor({settings,close}) {
             ▶ {video?'試播':'試玩'}
           </button>
         </article>)}
+        {video&&<article className="jg82-game-card" data-id="closing-2026">
+          <img src="/jg82-year-end/preview.webp" alt="六甲跨年動畫原始畫面" loading="lazy" decoding="async"/>
+          <div className="jg82-game-card-choice" style={{flex:1,whiteSpace:'normal'}}>六甲跨年動畫</div>
+          <button type="button" className="jg82-game-trial" onClick={trialClosing} aria-label="六甲跨年動畫試播">▶ 試播</button>
+        </article>}
       </div>
     </section>;
   }
@@ -362,7 +380,7 @@ export function GameRewardEditor({settings,close}) {
       {group('跳磚與旗杆','7 款｜6 秒','brick',GAME_CATALOG.filter(item=>item.kind==='brick'))}
       <div className="jg82-game-catalog-row">
         {group('搶救金幣','4 款｜5 秒','coin',GAME_CATALOG.filter(item=>item.kind==='coin'))}
-        {group('正式動畫','3 款','animation',ANIMATION_CATALOG)}
+        {group('正式動畫','4 款','animation',ANIMATION_CATALOG)}
       </div>
       <div className="jg82-game-catalog-footer">
         <div className="jg82-game-catalog-selection">
@@ -381,7 +399,7 @@ export function GameRewardEditor({settings,close}) {
       {error&&<p role="alert">{error}</p>}
     </fieldset>
   </form>
-  {trial&&createPortal(
+  {trial&&trial.kind!=='closingPreview'&&createPortal(
     <Jg82RewardGame preview award={{...trial,attemptId:'teacher-preview',label:'教師試玩'}}
       onDone={()=>{setTrial(null);requestAnimationFrame(()=>trialButton.current?.focus());}}/>,
     document.body

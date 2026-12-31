@@ -34,10 +34,11 @@ const clockFormat = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
 });
 
-function showClosing(name, onClose, preparedVideo) {
+function showClosing(name, onClose, preparedVideo, preview = false) {
   const dlg = document.createElement('dialog');
   dlg.dataset.jg82Closing = '20261231';
-  dlg.setAttribute('aria-label', '六甲跨年驚喜');
+  dlg.setAttribute('aria-label', preview ? '六甲跨年動畫試播' : '六甲跨年驚喜');
+  if (preview) dlg.dataset.jg82ClosingPreview = 'true';
   dlg.style.cssText = 'position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#120e23;overflow:hidden;z-index:2147483647';
   const stage = document.createElement('div');
   stage.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw,177.777778dvh);aspect-ratio:16/9';
@@ -80,7 +81,7 @@ function showClosing(name, onClose, preparedVideo) {
     onClose();
   }
   stage.append(video,overlay); dlg.append(stage);
-  const exit=button('關閉','top:10px;right:10px;opacity:.72',close);
+  const exit=button(preview ? '結束試播' : '關閉','top:10px;right:10px;opacity:.72',close);
   const control=button('▶ 播放動畫','left:50%;bottom:4%;transform:translateX(-50%)',()=> {
     if (disposed) return;
     video.muted=false;
@@ -101,7 +102,7 @@ function showClosing(name, onClose, preparedVideo) {
   }
   video.onplaying=()=>{
     if (disposed) return;
-    if (!started) {started=true;save();}
+    if (!started) {started=true;if (!preview) save();}
     if (video.muted) fallback('開啟聲音'); else control.hidden=true;
   };
   video.onended=()=>{endTimer=setTimeout(close,1500);};
@@ -117,6 +118,11 @@ function showClosing(name, onClose, preparedVideo) {
   maxTimer=setTimeout(close,90000);
   play();
   return close;
+}
+
+// 教師試播不消耗學生端的播放資格，不寫入播放紀錄。
+export function previewClosing(getName=()=> '', onClose=()=>{}) {
+  return showClosing(getName,onClose,null,true);
 }
 
 export function prepareClosing(getName=()=> '') {

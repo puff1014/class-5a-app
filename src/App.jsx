@@ -39,7 +39,7 @@ import {
 } from 'recharts';
 
 // --- 版本資訊 (V24 - 卡片分層) ---
-const VERSION = isJg83 ? 'v24 - 卡片分層' : 'v26 - 跨年放映';
+const VERSION = isJg83 ? 'v24 - 卡片分層' : 'v26.1 - 跨年試播';
 const appId = 'class-5a-app'; 
 
 const originalFirebaseConfig = {
@@ -3379,7 +3379,7 @@ const App = () => {
          importData={handleImportData} sync={handleVoyageImport}
          deadline={deadlineAvailable && <DeadlineEditor settings={deadline}
            students={students} assignments={allAssignmentsByDate[homeworkDate(new Date())] || []} close={() => { setShowExamSettings(false); setCandySettingsSection(null); }} />}
-         gameRewardSettings={deadlineAvailable && <GameRewardEditor settings={deadline}
+         gameRewardSettings={deadlineAvailable && <GameRewardEditor settings={deadline} students={students}
            close={()=>{setShowExamSettings(false);setCandySettingsSection(null);}}/>}
          initialSection={isCandyView ? candySettingsSection : isPuzzleView ? 0 : 6}
          title={isCandyView ? '系統設定' : undefined}

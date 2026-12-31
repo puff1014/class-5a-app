@@ -1015,7 +1015,7 @@
 .jg82-game-card small{font-size:12px;color:#728398;white-space:nowrap}
 .jg82-game-catalog .jg82-game-card .jg82-game-trial{min-height:28px!important;padding:3px!important;margin-top:4px;width:100%;border:1px solid var(--group-border);border-radius:5px;background:var(--group-button);color:var(--group-ink);font-size:15px!important;font-weight:800;line-height:1.2}
 .jg82-game-catalog .jg82-game-card .jg82-game-trial:disabled{opacity:.45;cursor:not-allowed}
-.jg82-game-catalog-row{display:grid;grid-template-columns:4fr 3fr;gap:8px}
+.jg82-game-catalog-row{display:grid;grid-template-columns:4fr 4fr;gap:8px}
 .jg82-game-catalog-footer{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid #dde5e8;padding:8px 0 0}
 .jg82-game-catalog-selection{display:flex;align-items:center;flex-wrap:wrap;gap:11px;font-size:15px}
 .jg82-game-catalog .jg82-game-catalog-selection label{display:flex;gap:5px;align-items:center;white-space:nowrap}
