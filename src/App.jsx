@@ -2,6 +2,7 @@ import { dailyHomeworkReward, paidHomeworkReward } from '../lib/jg82-homework-re
 import { pendingHomeworkCount, settlementDisplayStatus, settlementStatusLabel } from '../lib/jg82-settlement-display.js';
 import DeadlineEditor, {GameRewardEditor,useDeadline} from './Jg82Deadline';
 import Jg82RewardGame from './Jg82RewardGame.jsx';
+import { closingEligibility, closingManager, prepareClosing } from './jg82Closing2026.js';
 import {bulkCell,completion,homeworkDate,historicalTeacherCell,todayTeacherCell} from '../lib/jg82-deadline';
 import { jg82DefaultStudents } from '../lib/jg82-default-students.js';
 import { academicYears as ACADEMIC_YEARS, getAnnouncementsCollection, getInitialAcademicYear, isJg82Emulator, isJg83, jg82PreviewFirebaseConfig, isJg83Preview, isTeacher, jg83FirebaseConfig } from './siteConfig';
@@ -38,7 +39,7 @@ import {
 } from 'recharts';
 
 // --- 版本資訊 (V24 - 卡片分層) ---
-const VERSION = isJg83 ? 'v24 - 卡片分層' : 'v25 - 日期結算與設定';
+const VERSION = isJg83 ? 'v24 - 卡片分層' : 'v26 - 跨年放映';
 const appId = 'class-5a-app'; 
 
 const originalFirebaseConfig = {
@@ -3305,6 +3306,16 @@ const App = () => {
   
   const waitingForClassLayout = !isJg83 && !isOffline && isAuthReady && db && !showLoginScreen
     && puzzlePreferences.displayStatus === 'loading';
+  // 一次性跨年放映獨立於版面與作業資料。教師模式及其他班別永遠不啟用。
+  const closingNameRef = useRef('');
+  useEffect(() => {
+    closingNameRef.current = !loadingStudents && rosterDisplayReady ? closingManager(students) : '';
+  }, [students, loadingStudents, rosterDisplayReady]);
+  const closingEnabled = closingEligibility({ isJg83, authMode, isAuthReady, isAuthenticated, showLoginScreen, isOffline, error });
+  useEffect(() => {
+    if (!closingEnabled) return;
+    return prepareClosing(() => closingNameRef.current);
+  }, [closingEnabled]);
   if (!error && (waitingForClassLayout || (isGlobalLoading && !isAuthReady && !isOffline))) {
     return ( 
       <div className="flex flex-col items-center justify-center min-h-screen bg-gray-50 p-6">
@@ -3422,7 +3433,7 @@ const App = () => {
            <div className="jg82-puzzle-heading">
              <div className="jg82-brandmark">
                <PuzzleMark />
-               <time dateTime="2026-12-30" aria-label="版本 12.30.26" title="12.30.26｜日期結算與設定">12.30.26</time>
+               <time dateTime="2026-12-31" aria-label="版本 12.31.26" title="12.31.26｜跨年放映">12.31.26</time>
              </div>
              <div>
                <h1>學習拼圖 <small>JG82 六甲</small></h1>
