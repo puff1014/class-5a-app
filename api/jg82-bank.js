@@ -1,8 +1,9 @@
-import { BankError, bankOverview, convertWalletCoins, initializeAccount, manageWallet, readWalletCounts } from '../lib/jg82-bank.js';
+import { BankError, bankOverview, convertWalletCoins, initializeAccount, jg82ClassBalances, manageWallet, readWalletCounts } from '../lib/jg82-bank.js';
 import { Jg82IdentityError } from '../lib/jg82-identity.mjs';
 import {
   auditJg82Market, changeJg82Card, changeJg82MarketQueue, decideMarketDeposit, importJg82Market,
   jg82BankLevel, jg82MarketIsOpen, jg82MarketOverview, jg82MarketQueue, jg82MarketTerms, jg82MarketUsage, marketDeposits,
+  jg82TeacherMarketCatalog, jg82TeacherMarketHistory, jg82TeacherMarketSummary,
   purchaseJg82Reward, reconcileJg82MarketApproval, requestMarketDeposit, setJg82MarketTerm,
 } from '../lib/jg82-market.js';
 import { jg82MarketCalendar, saveJg82MarketCalendar, announceJg82Assignments } from '../lib/jg82-market-v1-school-days.js';
@@ -12,6 +13,7 @@ import { getJg82Actor, getJg82Server, marketPurpose, readJg82Request, readSessio
 const teacherMarketActions = new Set([
   'market-audit','market-import','market-teacher-card','market-teacher-queue','market-deposit-queue','market-deposit-review',
   'market-terms','market-terms-save','market-calendar','market-calendar-save','market-teacher-event','market-announced',
+  'market-teacher-overview','market-teacher-history','market-teacher-catalog',
 ]);
 const studentMarketActions = new Set([
   'market-overview','market-purchase','market-student-card','market-deposits','market-deposit-request','market-usage',
@@ -123,6 +125,15 @@ export default async function handler(req,res) {
           'market-announced':()=>announceJg82Assignments(db,input.date),
           'market-deposit-queue':async()=>({requests:await marketDeposits(db)}),
           'market-deposit-review':()=>decideMarketDeposit(db,input),
+          'market-teacher-overview':async()=>{
+            const [summary,totals] = await Promise.all([
+              jg82TeacherMarketSummary(db),
+              identity.listStudentPins().then(students=>jg82ClassBalances(db,students)),
+            ]);
+            return {...summary,...totals};
+          },
+          'market-teacher-history':()=>jg82TeacherMarketHistory(db,input.depositsOnly===true),
+          'market-teacher-catalog':()=>jg82TeacherMarketCatalog(db),
         };
         const result = await operations[action]();
         return res.status(200).json(result);

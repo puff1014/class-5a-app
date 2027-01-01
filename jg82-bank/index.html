@@ -6,10 +6,11 @@
   <title>知識銀行｜JG82 六甲</title>
   <link rel="stylesheet" href="./bank.css">
   <link rel="stylesheet" href="./student-layout.css">
+  <link rel="stylesheet" href="./v16-frame.css">
   <script type="module" src="./bank.js"></script>
 </head>
 <body class="bank-student">
-<header class="bar">
+<header class="bar"><div class="shell bar-inner">
   <div class="brand">
     <svg class="bank-mark" viewBox="0 0 24 24" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
       <path d="M3 10h18L12 4 3 10Z" fill="#eac470" stroke="#966422"/>
@@ -17,22 +18,33 @@
       <path d="M3 21h18" stroke="#3984a2" stroke-width="2"/>
       <circle cx="12" cy="7.9" r=".9" fill="#fff4cd"/>
     </svg>
-    <div><h1>知識銀行 <span>JG82 六甲</span></h1><p>學如富賈在博收，仰取俯拾無遺籌。 <cite>——蘇軾〈代書答梁先〉</cite></p></div>
+    <div>
+      <h1 class="brandline" aria-label="知識銀行｜JG82 六甲">知識銀行<span class="class-id">JG82 六甲</span></h1>
+      <div class="brand-meta">
+        <time class="version" datetime="2026-12-14">12.14.26</time>
+        <p class="motto">學如富賈在博收，仰取俯拾無遺籌。<cite>——蘇軾〈代書答梁先〉</cite></p>
+      </div>
+    </div>
   </div>
-  <div class="student-header-tools">
-    <div class="student-calendar" aria-hidden="true"><time id="student-date"></time><time id="student-clock"></time></div>
-    <button type="button" id="logout" hidden>登出</button>
+  <div class="toolbar-meta">
+      <span id="academic-term"></span>
+
+    </div><div class="bar-right">
+    <div class="calendar"><time id="school-date"></time><time id="school-clock"></time></div>
+    <button type="button" class="logout" id="logout" hidden>登出</button>
   </div>
-</header>
-<nav class="student-bank-nav" id="bank-nav" aria-label="知識銀行學生功能" hidden>
-  <div class="student-bank-tabs">
-    <button type="button" id="bank-tab-home" data-bank-view="home" aria-controls="workspace"><span data-bank-icon="bank"></span>我的銀行</button>
-    <button type="button" id="open-market" data-bank-view="catalog" aria-controls="market-workspace"><span data-bank-icon="shop"></span>獎勵商店</button>
-    <button type="button" id="bank-tab-rewards" data-bank-view="cards" aria-controls="market-workspace"><span data-bank-icon="gift"></span>我的獎勵</button>
-    <button type="button" id="bank-tab-history" data-bank-view="history" aria-controls="bank-transactions"><span data-bank-icon="history"></span>交易紀錄</button>
+</div></header>
+<nav class="toolbar" id="bank-nav" aria-label="知識銀行功能" hidden>
+  <div class="shell toolbar-inner">
+  <div class="grid" id="actions">
+    <button class="tile home" type="button" id="bank-tab-home" data-bank-view="home" aria-controls="workspace"><span class="icon" data-bank-icon="bank"></span><span>我的銀行</span></button>
+    <button class="tile shop" type="button" id="open-market" data-bank-view="catalog" aria-controls="market-workspace"><span class="icon" data-bank-icon="shop"></span><span>獎勵商店</span></button>
+    <button class="tile gift" type="button" id="bank-tab-rewards" data-bank-view="cards" aria-controls="market-workspace"><span class="icon" data-bank-icon="gift"></span><span>我的獎勵</span></button>
+    <button class="tile history" type="button" id="bank-tab-history" data-bank-view="history" aria-controls="bank-transactions"><span class="icon" data-bank-icon="history"></span><span>交易紀錄</span></button>
   </div>
+</div>
 </nav>
-<main>
+<main class="shell wrap" id="bank-pages">
   <svg class="student-medal-source" aria-hidden="true" width="0" height="0"><defs><image id="student-medals" width="1921" height="819"/></defs></svg>
   <p id="message" class="alert" role="alert" hidden></p>
   <p id="result" class="result" role="status" hidden></p>
@@ -52,62 +64,56 @@
       </form>
     </div>
   </section>
-  <section class="panels student-dashboard" id="workspace" aria-labelledby="student-title" hidden>
-    <section class="panel passbook-panel student-passbook">
-      <div class="section-head student-passbook-title">
-        <h2 id="student-title" tabindex="-1">我的存簿</h2>
-        <button id="refresh" type="button">更新存簿</button>
-      </div>
-      <div class="student-account-summary">
-        <dl class="balance student-funds"><dt>銀行可用餘額</dt><dd id="balance"><strong id="balance-value"></strong><span> 元</span></dd></dl>
-        <section class="student-growth" aria-labelledby="student-growth-title">
-          <div class="student-growth-overview">
-            <div id="current-medal" class="student-medal"></div>
-            <div>
-              <h3 id="student-growth-title"><span id="student-level"></span> <span id="student-level-name"></span></h3>
-              <p>本學年成長值 <strong id="growth-points"></strong></p>
-              <p id="growth-next"></p>
-            </div>
-          </div>
-          <div class="student-growth-footer">
-            <ol class="student-level-track" id="level-track" aria-label="十級成長路線"></ol>
-            <button type="button" id="open-atlas">查看成長圖鑑</button>
-          </div>
-        </section>
-      </div>
-      <section aria-labelledby="wallet-title" class="passbook-wallet">
-        <div class="section-head student-wallet-head">
-          <h3 id="wallet-title">訂正存簿</h3>
-          <div class="controls">
-            <button id="open-deposit" type="button"><span data-bank-icon="deposit"></span>集點本存入</button>
-            <button id="open-exchange" type="button"><span data-bank-icon="exchange"></span>金銀幣兌換</button>
-          </div>
-        </div>
-        <p class="market-note student-exchange-note" id="student-exchange-note" hidden>金銀幣兌換目前尚未開放。</p>
-        <dl class="wallet student-coins">
-          <div><img src="./student-art/gold.webp" alt="" width="150" height="150"><dt>金幣</dt><dd><strong id="gold"></strong> 枚</dd></div>
-          <div><img src="./student-art/silver.webp" alt="" width="150" height="150"><dt>銀幣</dt><dd><strong id="silver"></strong> 枚</dd></div>
-          <div><img src="./student-art/bronze.webp" alt="" width="150" height="150"><dt>銅幣</dt><dd><strong id="bronze"></strong> 枚</dd></div>
-        </dl>
+  <div id="workspace" aria-labelledby="student-title" hidden>
+  <section class="panel overview" aria-labelledby="student-title">
+    <div class="panel-head"><h2 id="student-title" tabindex="-1"></h2></div>
+    <div class="account-summary">
+      <section class="funds-card" aria-labelledby="funds-title">
+        <h3 id="funds-title">銀行可用餘額</h3>
+        <p class="funds-amount" id="balance"><strong id="balance-value"></strong><span>元</span></p>
       </section>
-    </section>
-    <div class="passbook-sidebar student-passbook-sidebar">
-      <section class="panel student-recent" id="bank-history-panel" aria-labelledby="history-title">
-        <div class="section-head student-side-title">
-          <h3 id="history-title"><span data-bank-icon="history"></span>最近交易</h3>
-          <button type="button" id="view-all-transactions">查看全部 <span aria-hidden="true">›</span></button>
+      <section class="growth-card" aria-labelledby="tree-label">
+        <div class="growth-overview">
+          <div class="current-medal" id="current-medal"></div>
+          <div class="growth-text">
+            <h3 id="tree-label"><span id="student-level"></span> <span id="student-level-name"></span></h3>
+            <p class="growth-total">本學年成長值 <strong id="growth-points"></strong> 點</p>
+            <p class="growth-next" id="growth-next"></p>
+          </div>
         </div>
-        <div id="exchange-history"></div>
-      </section>
-      <section class="panel student-reward-summary" aria-labelledby="reward-summary-title">
-        <div class="section-head student-side-title">
-          <h3 id="reward-summary-title"><span data-bank-icon="gift"></span>我的獎勵<span id="student-reward-count"></span></h3>
-          <button type="button" id="view-rewards">查看獎勵 <span aria-hidden="true">›</span></button>
+        <div class="growth-footer">
+          <div class="level-track" id="level-track" aria-label="十級成長路線"></div>
+          <button type="button" class="atlas-open" id="open-atlas">查看成長圖鑑</button>
         </div>
-        <div id="student-reward-preview" class="student-reward-ticket"></div>
       </section>
     </div>
+    <div class="wallet">
+      <div class="wallet-head">
+        <h3>訂正存簿</h3>
+        <div class="wallet-controls">
+          <button type="button" class="deposit" id="open-deposit"><span data-bank-icon="deposit"></span>集點本存入</button>
+          <button type="button" class="swap" id="open-exchange"><span data-bank-icon="exchange"></span>金銀幣兌換</button>
+        </div>
+      </div>
+      <p class="market-note" id="student-exchange-note" hidden>金銀幣兌換目前尚未開放。</p>
+      <div class="coins" id="coins">
+        <div class="coin coin--gold"><img src="./student-art/gold.webp" alt="" width="150" height="150"><div><span>金幣</span><strong id="gold"></strong><small>枚</small></div></div>
+        <div class="coin coin--silver"><img src="./student-art/silver.webp" alt="" width="150" height="150"><div><span>銀幣</span><strong id="silver"></strong><small>枚</small></div></div>
+        <div class="coin coin--bronze"><img src="./student-art/bronze.webp" alt="" width="150" height="150"><div><span>銅幣</span><strong id="bronze"></strong><small>枚</small></div></div>
+      </div>
+    </div>
   </section>
+  <div class="summary">
+    <section class="panel" aria-labelledby="recent-title">
+      <div class="panel-head"><h2 id="recent-title"><span class="section-icon" data-bank-icon="history" aria-hidden="true"></span>最近交易</h2><button type="button" class="text-button" id="view-all-transactions">查看全部</button></div>
+      <ul class="home-list" id="exchange-history"></ul>
+    </section>
+    <section class="panel" aria-labelledby="reward-title">
+      <div class="panel-head"><h2 id="reward-title"><span class="section-icon" data-bank-icon="gift" aria-hidden="true"></span><span>我的獎勵<span id="student-reward-count"></span></span></h2><button type="button" class="text-button" id="view-rewards">查看獎勵</button></div>
+      <ul class="home-list" id="home-rewards"><li class="home-row" id="student-reward-preview"></li></ul>
+    </section>
+  </div>
+  </div>
   <section class="panel student-transaction-page" id="bank-transactions" aria-labelledby="bank-transactions-title" hidden>
     <div class="section-head">
       <h2 id="bank-transactions-title" tabindex="-1">交易紀錄</h2>

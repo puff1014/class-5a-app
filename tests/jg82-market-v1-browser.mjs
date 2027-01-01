@@ -24,7 +24,7 @@ const browser = await chromium.launch({
   executablePath:process.env.JG82_QA_CHROMIUM,headless:true,args:['--no-sandbox','--disable-dev-shm-usage'],
 });
 
-async function context(width=1440,height=900) {
+async function context(width=1600,height=900) {
   const result = await browser.newContext({
     viewport:{width,height},deviceScaleFactor:1,locale:'zh-TW',timezoneId:'Asia/Taipei',
   });
@@ -106,9 +106,11 @@ async function originalTeacherDesign(page) {
   const navBounds = await nav.boundingBox();
   const overviewBounds = await page.locator('#teacher-market-overview').boundingBox();
   assert.ok(navBounds && overviewBounds && navBounds.x+navBounds.width<=overviewBounds.x,'Teacher navigation is the left sidebar.');
-  for (const label of ['管理總覽','儲蓄管理','獎勵核銷','系統設定']) {
-    assert.ok(await nav.getByRole('button',{name:label,exact:true}).isVisible(),'Teacher sidebar exposes '+label);
-  }
+  assert.deepEqual(await nav.getByRole('button').allTextContents(),['管理總覽','儲蓄管理','商店管理','獎勵核銷','交易管理','系統設定']);
+  assert.equal(await page.locator('.teacher-shortcuts button:visible').count(),5);
+  assert.deepEqual(await page.locator('#teacher-overview-summary dt').allTextContents(),
+    ['銀行可用餘額','金銀幣可兌換金額','尚未使用獎勵','待審核申請']);
+  assert.equal(await page.locator('#teacher-overview-summary dd').nth(1).textContent(),'300 元');
 }
 
 try {
@@ -125,6 +127,14 @@ try {
   assert.ok(!(await student.getByText('森林市集',{exact:true}).first().isVisible()));
   await capture(student,'JG82-知識銀行-登入首頁');
   await studentLogin(student);
+  const teacherReadStatus = await student.evaluate(async()=>{
+    const response = await fetch('/api/jg82-bank',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({action:'market-teacher-overview'}),
+    });
+    return response.status;
+  });
+  assert.equal(teacherReadStatus,403,'A student session cannot read the class overview.');
   assert.match(await student.locator('#student-title').textContent(),/測試學生 1/);
   assert.deepEqual(await student.locator('#gold,#silver,#bronze').allTextContents(),['2','7','35']);
   assert.match(await student.locator('#student-level').textContent(),/10/);
@@ -191,8 +201,13 @@ try {
   });
   await teacherLogin(teacher);
   await originalTeacherDesign(teacher);
-  await teacher.locator('#teacher-overview-deposits tbody tr').filter({hasText:'45 元'}).waitFor();
+  await teacher.locator('#teacher-overview-deposits .review-row').filter({hasText:'45 元'}).waitFor();
   await capture(teacher,'JG82-知識銀行-教師登入後');
+  await teacher.locator('#teacher-overview-display').click();
+  await teacher.locator('#teacher-display .teacher-display-card').first().waitFor();
+  assert.equal(await teacher.locator('#teacher-display .teacher-display-card').count(),15);
+  await teacher.locator('#teacher-close-display').click();
+  await overviewReady(teacher);
   await teacher.locator('#teacher-overview-reward-link').click();
   await requestsReady(teacher);
   await teacher.locator('#teacher-market-cards li').filter({hasText:'午休自主10分鐘卡'}).waitFor();
@@ -223,11 +238,17 @@ try {
   await workQueue.getByText('目前無進行中的同學',{exact:true}).waitFor();
   await teacherTab(teacher,'overview').click();
   await overviewReady(teacher);
-  const row = teacher.locator('#teacher-overview-deposits tr').filter({hasText:'45 元'});
+  const row = teacher.locator('#teacher-overview-deposits .review-row').filter({hasText:'45 元'});
   await row.getByRole('button',{name:/審核.*測試學生 1/}).click();
   await teacher.getByLabel('審核結果').selectOption('approved');
   await teacher.getByRole('dialog').getByRole('button',{name:'確認',exact:true}).click();
   await teacher.locator('#teacher-overview-deposits').getByText('目前沒有待審核的存入申請。').waitFor();
+  await teacher.locator('#teacher-overview-processed').click();
+  await teacher.locator('#teacher-overview-deposits .review-row').getByText('已存入',{exact:true}).waitFor();
+  await teacherTab(teacher,'history').click();
+  await teacher.locator('#teacher-market-ledger').getByText('優先通行卡',{exact:true}).waitFor();
+  await teacherTab(teacher,'overview').click();
+  await overviewReady(teacher);
   await teacher.locator('#teacher-overview-deposit-link').click();
   await teacher.locator('#teacher-market-deposits').getByText('目前沒有待審核的存入申請。').waitFor();
   await student.getByRole('button',{name:'更新市集',exact:true}).click();
@@ -249,7 +270,8 @@ try {
   await teacherTab(teacher,'catalog').click();
   await teacher.locator('#check-market-catalog').click();
   await teacher.locator('#market-catalog-result').getByText('目前使用的獎勵卡與正式版本一致。',{exact:true}).waitFor();
-  await teacherTab(teacher,'calendar').click();
+  await teacher.locator('#teacher-pin-open').click();
+  await teacher.locator('#teacher-settings-nav [data-market-tab="calendar"]').click();
   await teacher.getByLabel('115 學年度・上學期').waitFor();
   assert.equal(await teacher.getByLabel('115 學年度・上學期').inputValue(),'2027-01-29');
   await teacher.locator('#teacher-pin-open').click();

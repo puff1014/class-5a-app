@@ -88,15 +88,34 @@ function requestTime(value) {
   return Number.isFinite(date.getTime()) ? taipeiTime.format(date) : '';
 }
 
+function teacherTable(labels) {
+  const table = marketElement('table',null,'teacher-review-table');
+  const headings = table.createTHead().insertRow();
+  for (const label of labels) {
+    const cell = marketElement('th',label);
+    cell.scope = 'col';
+    headings.append(cell);
+  }
+  table.createTBody();
+  return table;
+}
+
 function createTeacherMarket(request,studentLabel) {
   const root = byId('teacher-market');
-  const nav = byId('teacher-workspace-nav');
+  const workspace = byId('teacher-page');
   const status = byId('teacher-market-status');
   const cards = byId('teacher-market-cards');
   const deposits = byId('teacher-market-deposits');
   const overviewDeposits = byId('teacher-overview-deposits');
   const overviewSummary = byId('teacher-overview-summary');
-  const overviewDepositCount = byId('teacher-overview-deposit-count');
+  const overviewNote = byId('teacher-overview-note');
+  const pendingButton = byId('teacher-overview-pending');
+  const processedButton = byId('teacher-overview-processed');
+  const display = byId('teacher-display');
+  const displayStatus = byId('teacher-display-status');
+  const displayCards = byId('teacher-display-cards');
+  const catalogStock = byId('teacher-catalog-stock');
+  const ledger = byId('teacher-market-ledger');
   const quota = byId('teacher-market-quota');
   const priority = byId('teacher-market-priority');
   const useDate = byId('teacher-market-date');
@@ -104,7 +123,7 @@ function createTeacherMarket(request,studentLabel) {
   const panels = {
     overview:byId('teacher-market-overview'),requests:byId('teacher-market-requests'),
     deposits:byId('teacher-market-deposit-panel'),catalog:byId('teacher-market-catalog'),
-    calendar:byId('teacher-market-calendar-panel'),
+    calendar:byId('teacher-market-calendar-panel'),history:byId('teacher-market-history'),
   };
   const confirm = marketElement('dialog');
   confirm.setAttribute('aria-labelledby','teacher-market-confirm-title');
@@ -130,15 +149,42 @@ function createTeacherMarket(request,studentLabel) {
   let working = false;
   let calendarState;
   let scheduleTarget;
+  let overview;
+  let displayRevision = 0;
   useDate.value = taipeiDate.format(new Date());
 
-  const person = id=>roster.get(id)??(id==null?'未指定學生':id+' 號');
+  const person = id=>roster.has(id)?studentLabel(roster.get(id)):(id==null?'未指定學生':id+' 號');
   const reloadCurrent = ()=>activate(tab);
   byId('teacher-market-refresh').onclick = reloadCurrent;
-  byId('teacher-overview-refresh').onclick = reloadCurrent;
   useDate.onchange = reloadCurrent;
-  byId('teacher-overview-deposit-link').onclick = ()=>nav.querySelector('[data-market-tab="deposits"]').click();
-  byId('teacher-overview-reward-link').onclick = ()=>nav.querySelector('[data-market-tab="requests"]').click();
+  const clickTab = key=>workspace.querySelector('[data-market-tab="'+key+'"]').click();
+  byId('teacher-overview-deposit-link').onclick = ()=>clickTab('deposits');
+  byId('teacher-overview-reward-link').onclick = ()=>{
+    useDate.value = taipeiDate.format(new Date());
+    clickTab('requests');
+  };
+  byId('teacher-overview-catalog-link').onclick = ()=>clickTab('catalog');
+  byId('teacher-overview-pin-link').onclick = ()=>byId('teacher-pin-open').click();
+  byId('teacher-close-display').onclick = ()=>display.close();
+  byId('teacher-overview-display').onclick = async ()=>{
+    const current = ++displayRevision;
+    displayCards.replaceChildren();
+    displayStatus.textContent = '讀取中…';
+    display.showModal();
+    try {
+      const {items} = await request('market-teacher-catalog');
+      if (!display.open || current!==displayRevision) return;
+      displayStatus.textContent = items.length ? '' : '目前沒有上架商品。';
+      displayCards.replaceChildren(...items.map(item=>{
+        const tile = marketElement('article',null,'teacher-display-card');
+        tile.append(marketElement('h3',item.name),marketElement('p',money(item.price)),
+          marketElement('p','Lv.'+item.minLevel+' 開放・本月剩 '+item.remaining+' 張'));
+        return tile;
+      }));
+    } catch (error) {
+      if (display.open && current===displayRevision) displayStatus.textContent = error.message;
+    }
+  };
 
   function ask(title,text,fields,change) {
     if (working) return;
@@ -196,46 +242,120 @@ function createTeacherMarket(request,studentLabel) {
     if (!requests.length) deposits.append(marketElement('li','目前沒有待審核的存入申請。','empty'));
   }
 
-  function renderOverview(depositRequests,cardRequests) {
-    overviewDepositCount.textContent = depositRequests ? '待審核 '+depositRequests.length+' 筆' : '讀取失敗';
-    if (depositRequests?.length) {
-      const table = marketElement('table',null,'teacher-review-table');
-      table.setAttribute('aria-labelledby','teacher-overview-review-title');
-      const labels = marketElement('tr');
-      for (const name of ['學生','申請時間','申請金額','狀態','審核']) {
-        const label = marketElement('th',name);
-        label.scope = 'col';
-        labels.append(label);
-      }
-      table.createTHead().append(labels);
-      const body = table.createTBody();
-      for (const item of depositRequests) {
-        const row = body.insertRow();
-        row.insertCell().textContent = person(item.studentId);
-        row.insertCell().textContent = requestTime(item.createdAt);
-        row.insertCell().append(marketElement('strong',item.amount.toLocaleString('zh-TW')+' 元'));
-        row.insertCell().append(marketElement('span','待審核','status'));
-        const review = marketButton('審核',()=>depositReview(item),'primary');
-        review.setAttribute('aria-label','審核 '+person(item.studentId)+' 的存入');
-        row.insertCell().append(review);
-      }
-      overviewDeposits.replaceChildren(table);
-    } else {
+  function money(amount) {
+    return amount.toLocaleString('zh-TW')+' 元';
+  }
+
+  function depositStatus(status) {
+    return {pending:'待審核',approved:'已存入',returned:'已退回'}[status]??'—';
+  }
+
+  function renderOverviewDeposits(requests,processed = false) {
+    if (!requests.length) {
       overviewDeposits.replaceChildren(marketElement('p',
-        depositRequests?'目前沒有待審核的存入申請。':'無法讀取存入申請，請重新更新。','empty'));
+        processed?'目前沒有已處理的存入申請。':'目前沒有待審核的存入申請。','review-empty'));
+      return;
     }
-    const stateOf = card=>card.queueStatus??card.status;
-    const counts = [
-      ['待審核存入',depositRequests?.length,'筆'],
-      ['存入待審金額',depositRequests?.reduce((amount,item)=>amount+item.amount,0),'元'],
-      ['待審核獎勵卡',cardRequests?.filter(card=>stateOf(card)==='pending').length,'張'],
-      ['待核銷獎勵卡',cardRequests?.filter(card=>stateOf(card)==='approved').length,'張'],
+    const headings = marketElement('div',null,'review-grid review-grid-labels');
+    headings.setAttribute('aria-hidden','true');
+    headings.append(...['學生','申請日期','申請金額','狀態','審核'].map(label=>marketElement('span',label)));
+    const rows = [headings];
+    for (const item of requests) {
+      const row = marketElement('div',null,'review-grid review-row');
+      const student = roster.get(item.studentId);
+      const identity = marketElement('span',null,'review-person');
+      identity.append(marketElement('span',(student?.seat??item.studentId)+' 號'),
+        marketElement('strong',student?.name??''));
+      const date = item.createdAt ? taipeiDate.format(item.createdAt) : '—';
+      const time = marketElement('time',date);
+      if (item.createdAt) time.dateTime = date;
+      const amount = marketElement('strong',item.amount.toLocaleString('zh-TW'),'review-amount');
+      amount.append(marketElement('small',' 元'));
+      const badge = marketElement('span',depositStatus(item.status),'request-status');
+      badge.dataset.status = item.status;
+      row.append(identity,time,amount,badge);
+      if (item.status==='pending') {
+        const review = marketButton('審核',()=>depositReview(item),'review-open');
+        review.setAttribute('aria-label','審核 '+person(item.studentId)+' 的存入');
+        row.append(review);
+      } else {
+        row.append(marketElement('span','—'));
+      }
+      rows.push(row);
+    }
+    overviewDeposits.replaceChildren(...rows);
+  }
+
+  function selectDepositView(processed) {
+    pendingButton.setAttribute('aria-pressed',String(!processed));
+    processedButton.setAttribute('aria-pressed',String(processed));
+  }
+
+  pendingButton.onclick = ()=>{
+    revision++;
+    selectDepositView(false);
+    status.textContent = '';
+    renderOverviewDeposits(overview.pendingDeposits);
+  };
+  processedButton.onclick = async ()=>{
+    const current = ++revision;
+    selectDepositView(true);
+    overviewDeposits.replaceChildren(marketElement('p','讀取中…','empty'));
+    try {
+      const {processed} = await request('market-teacher-history',{depositsOnly:true});
+      if (current===revision) renderOverviewDeposits(processed,true);
+    } catch (error) {
+      if (current===revision) overviewDeposits.replaceChildren(marketElement('p',error.message,'empty'));
+    }
+  };
+
+  function renderOverview() {
+    const {pendingDeposits,processedCount,balance,convertible,unusedRewards,pendingRewards} = overview;
+    pendingButton.querySelector('span').textContent = pendingDeposits.length;
+    processedButton.querySelector('span').textContent = processedCount;
+    selectDepositView(false);
+    renderOverviewDeposits(pendingDeposits);
+    const rows = [
+      ['銀行可用餘額',money(balance)],
+      ['金銀幣可兌換金額',money(convertible)],
+      ['尚未使用獎勵',unusedRewards+' 張'],
+      ['待審核申請',pendingDeposits.length+pendingRewards+' 筆'],
     ];
-    overviewSummary.replaceChildren(...counts.map(([label,count,unit])=>{
-      const box = marketElement('div');
-      box.append(marketElement('dt',label),marketElement('dd',count==null?'無法讀取':count.toLocaleString('zh-TW')+' '+unit));
+    overviewSummary.replaceChildren(...rows.map(([label,value])=>{
+      const box = marketElement('div',null,'trial-card');
+      box.append(marketElement('dt',label),marketElement('dd',value));
       return box;
     }));
+    overviewNote.textContent = '待審核獎勵 '+pendingRewards+' 筆';
+  }
+
+  function renderLedger({processed,purchases}) {
+    const table = teacherTable(['學生','日期','項目','金額','狀態']);
+    const entries = [
+      ...processed.map(item=>({...item,name:'集點本存入',value:item.status==='approved'?money(item.amount):'—'})),
+      ...purchases.map(item=>({...item,status:'purchased',value:'−'+money(item.price)})),
+    ].sort((a,b)=>b.createdAt-a.createdAt).slice(0,30);
+    for (const item of entries) {
+      const row = table.tBodies[0].insertRow();
+      const date = item.createdAt ? taipeiDate.format(item.createdAt) : '—';
+      for (const value of [person(item.studentId),date,item.name,item.value,
+        item.status==='purchased'?'已購買':depositStatus(item.status)]) {
+        row.insertCell().textContent = value;
+      }
+    }
+    ledger.replaceChildren(entries.length?table:marketElement('p','目前沒有存入或購卡紀錄。','empty'));
+  }
+
+  function renderCatalog({month,items}) {
+    const table = teacherTable(['獎勵卡','分類','開放等級','價格','本月已售','本月剩餘']);
+    for (const item of items) {
+      const row = table.tBodies[0].insertRow();
+      for (const value of [item.name,item.category,'Lv.'+item.minLevel,money(item.price),
+        item.sold+' 張',item.remaining+'／'+item.monthlyStock+' 張']) {
+        row.insertCell().textContent = value;
+      }
+    }
+    catalogStock.replaceChildren(marketElement('p',month+' 庫存','market-note'),table);
   }
 
   const announce = byId('teacher-announced');
@@ -604,23 +724,22 @@ function createTeacherMarket(request,studentLabel) {
     const activePanel = panels[key];
     for (const [name,panel] of Object.entries(panels)) {
       panel.hidden = name!==key;
-      nav.querySelector('[data-market-tab="'+name+'"]').setAttribute('aria-pressed',String(name===key));
+      workspace.querySelector('[data-market-tab="'+name+'"]').setAttribute('aria-pressed',String(name===key));
     }
     activePanel.inert = true;
     activePanel.setAttribute('aria-busy','true');
     status.textContent = '讀取中…';
     try {
       if (key==='overview') {
-        const [depositReview,cardReview] = await Promise.allSettled([
-          request('market-deposit-queue'),
-          request('market-teacher-queue',{useDate:useDate.value||taipeiDate.format(new Date())}),
-        ]);
+        pendingButton.disabled = processedButton.disabled = true;
+        overviewDeposits.replaceChildren();
+        overviewSummary.replaceChildren();
+        overviewNote.textContent = '';
+        const result = await request('market-teacher-overview');
         if (current!==revision) return;
-        const pendingDeposits = depositReview.status==='fulfilled' ? depositReview.value.requests??[] : null;
-        const pendingCards = cardReview.status==='fulfilled' ? cardReview.value.cards??[] : null;
-        renderOverview(pendingDeposits,pendingCards);
-        if (depositReview.status==='rejected') throw depositReview.reason;
-        if (cardReview.status==='rejected') throw cardReview.reason;
+        overview = result;
+        renderOverview();
+        pendingButton.disabled = processedButton.disabled = false;
       } else if (key==='requests') {
         if (!useDate.value) {
           status.textContent = '請選擇使用日期。';
@@ -638,6 +757,13 @@ function createTeacherMarket(request,studentLabel) {
         renderDeposits(response.requests??[]);
       } else if (key==='catalog') {
         catalogResult.textContent = '';
+        const catalog = await request('market-teacher-catalog');
+        if (current!==revision) return;
+        renderCatalog(catalog);
+      } else if (key==='history') {
+        const history = await request('market-teacher-history');
+        if (current!==revision) return;
+        renderLedger(history);
       } else if (key==='calendar') {
         const [calendar,terms] = await Promise.all([request('market-calendar'),request('market-terms')]);
         if (current!==revision) return;
@@ -657,18 +783,19 @@ function createTeacherMarket(request,studentLabel) {
   return {
     get busy() {return working;},
     open(students,key) {
-      roster = new Map(students.map(student=>[student.studentId,studentLabel(student)]));
+      roster = new Map(students.map(student=>[student.studentId,student]));
       root.hidden = false;
       return activate(key);
     },
     clear() {
       revision++;
       if (confirm.open) confirm.close();
+      if (display.open) display.close();
       confirmTitle.textContent = confirmText.textContent = confirmError.textContent = '';
       confirmFields.replaceChildren();
       confirmForm.onsubmit = null;
       root.hidden = true;
-      for (const button of nav.querySelectorAll('button[data-market-tab]')) {
+      for (const button of workspace.querySelectorAll('button[data-market-tab]')) {
         button.setAttribute('aria-pressed','false');
       }
       roster.clear();
@@ -677,7 +804,13 @@ function createTeacherMarket(request,studentLabel) {
       deposits.replaceChildren();
       overviewDeposits.replaceChildren();
       overviewSummary.replaceChildren();
-      overviewDepositCount.textContent = '';
+      overviewNote.textContent = '';
+      pendingButton.querySelector('span').textContent = '';
+      processedButton.querySelector('span').textContent = '';
+      catalogStock.replaceChildren();
+      ledger.replaceChildren();
+      displayCards.replaceChildren();
+      overview = null;
       priority.replaceChildren();
       announce.hidden = true;
       quota.replaceChildren();
@@ -698,10 +831,12 @@ async function startPinManagement() {
   const save = pinForm.querySelector('[type="submit"]');
   const close = byId('close-pin');
   let selectedStudent = null;
-  const marketTabs = [...byId('teacher-workspace-nav').querySelectorAll('button[data-market-tab]')];
+  const marketTabs = [...page.querySelectorAll('button[data-market-tab]')];
   const defaultMarketTab = marketTabs.find(button=>button.dataset.marketTab==='overview');
   const pinButton = byId('teacher-pin-open');
   const pinPanel = byId('teacher-pin-settings');
+  const settingsNav = byId('teacher-settings-nav');
+  const settingsPin = byId('teacher-settings-pin');
   const title = byId('teacher-title');
   const market = createTeacherMarket(teacherMarketRequest,studentLabel);
   const {jg82BankRequest} = await import('../../src/jg82BankSession.js');
@@ -715,15 +850,22 @@ async function startPinManagement() {
 
   function showPinSettings() {
     market.clear();
+    page.dataset.section = 'settings';
     title.textContent = '系統設定';
     pinPanel.hidden = false;
+    settingsNav.hidden = false;
+    settingsPin.setAttribute('aria-pressed','true');
     pinButton.setAttribute('aria-pressed','true');
   }
 
   function showMarket(students,button) {
-    title.textContent = button.textContent;
+    const settings = button.dataset.marketTab==='calendar';
+    page.dataset.section = {overview:'home',deposits:'savings',catalog:'shop',requests:'rewards',history:'ledger',calendar:'settings'}[button.dataset.marketTab];
+    title.textContent = settings ? '系統設定' : button.textContent;
     pinPanel.hidden = true;
-    pinButton.setAttribute('aria-pressed','false');
+    settingsNav.hidden = !settings;
+    settingsPin.setAttribute('aria-pressed','false');
+    pinButton.setAttribute('aria-pressed',String(settings));
     void market.open(students,button.dataset.marketTab);
   }
 
@@ -741,6 +883,7 @@ async function startPinManagement() {
     pinButton.onclick = students ? ()=>{
       if (!market.busy) showPinSettings();
     } : null;
+    settingsPin.onclick = pinButton.onclick;
     for (const button of marketTabs) {
       button.hidden = !students || !marketOpen;
       button.onclick = button.hidden ? null : ()=>{
@@ -756,6 +899,7 @@ async function startPinManagement() {
       showMessage('pin-error');
       showMessage('pin-result');
       pinPanel.hidden = true;
+      settingsNav.hidden = true;
       pinButton.setAttribute('aria-pressed','false');
       return;
     }

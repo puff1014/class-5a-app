@@ -1,272 +1,986 @@
-@font-face {
-  font-family: "Bank Title";
-  src: url("./teacher/bank-title.woff") format("woff");
+/* Passbook and navigation from showcase/v16.html. */
+.toolbar-inner,.toolbar-meta,.grid,.wallet-head,.wallet-controls,.home-row,.coin {
+  display: flex;
+  align-items: center;
+  gap: .6em;
+}
+.toolbar-inner,.wallet-head,.home-row {
+  justify-content: space-between;
+}
+.toolbar {
+  background: #fcfdff;
+  border-bottom: 3px solid #145c46;
+}
+.toolbar-inner {
+  align-items: flex-end;
+}
+.grid {
+  gap: .5vw;
+}
+.tile {
+  font-size: 1.6vw;
+  justify-content: center;
+  padding: .5em 1.2em;
+  border-radius: 12px 12px 0 0;
+  min-height: 7.2vh;
+  color: white;
+  gap: .4em;
+}
+.tile.home {
+  background: #146049;
+}
+.tile.shop {
+  background: #2773a0;
+}
+.tile.gift {
+  background: #925181;
+}
+.tile.history {
+  background: #ad542e;
+}
+.tile[aria-current] {
+  box-shadow: inset 0 4px #edbc63;
+  padding-bottom: .72em;
+}
+.toolbar-meta {
+  align-self: center;
   font-weight: 700;
-  font-display: swap;
+  font-size: 1.38vw;
 }
-
-.bank-student {
-  --bank-paper: #eaf0f3;
-  --bank-green: #195541;
-  --bank-blue: #215470;
-  --bank-brick: #ae4921;
-  --bank-gold: #f6c34b;
-  background: var(--bank-paper);
+.toolbar-meta .tag {
+  color: #526774;
+  font-size: .8em;
+  border-left: 1px solid #afbdc3;
+  padding-left: .85em;
 }
-.bank-student .bar {padding: 8px clamp(14px, 2.05vw, 40px) 13px}
-.bank-student h1 {
-  font: 700 clamp(31px, 3.6vw, 66px)/1.13 "Bank Title", "Noto Serif CJK TC", PMingLiU, serif;
-  letter-spacing: .055em;
+.wrap {
+  flex: 1;
+  display: grid;
+  padding-block: 2.7vh 3.3vh;
 }
-.bank-student h1 span {margin-left: .35em; color: inherit}
-.bank-student main {width: min(1900px, 100%); max-width: none}
-.student-header-tools, .student-calendar {display: flex; align-items: center; gap: clamp(9px, 1vw, 20px)}
-.student-calendar {font-weight: 750; white-space: nowrap}
-#student-clock {font: 750 clamp(30px, 4.4vw, 83px)/1 Georgia, serif; color: #194f3d; font-variant-numeric: tabular-nums}
-.student-header-tools button {white-space: nowrap; background: #f7fbf8}
-.student-medal-source {position: absolute; overflow: hidden; pointer-events: none}
-
-.student-bank-nav {padding: 9px clamp(12px, 2.05vw, 40px) 0; background: #e4edef; border-bottom: 3px solid #1b5944}
-.student-bank-tabs {display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; width: min(100%, 980px)}
-.student-bank-tabs button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: .45em;
-  min-width: 0;
-  min-height: clamp(48px, 4.25vw, 72px);
-  padding: 8px 9px;
-  border: 0;
-  border-radius: 13px 13px 0 0;
-  color: #fff;
-  font-size: clamp(15px, 1.55vw, 29px);
-  font-weight: 800;
-  white-space: nowrap;
+#workspace {
+  display: grid;
+  grid-template-columns: 1.84fr 1fr;
+  gap: 2vw;
 }
-.student-bank-tabs [data-bank-view=home] {background: #16634b}
-.student-bank-tabs [data-bank-view=catalog] {background: #2469ac}
-.student-bank-tabs [data-bank-view=cards] {background: #a13e68}
-.student-bank-tabs [data-bank-view=history] {background: #6953a1}
-.student-bank-tabs [aria-current=page] {box-shadow: inset 0 4px #ffe09a; text-decoration: underline; text-underline-offset: .22em}
-.bank-student [data-bank-icon] {display: inline-flex; flex: none}
-.bank-student [data-bank-icon] svg {width: 1.1em; height: 1.1em}
-
-.student-dashboard {
-  grid-template-columns: minmax(0, 1.84fr) minmax(0, 1fr);
-  gap: clamp(14px, 2vw, 33px);
-  align-items: stretch;
-}
-.student-passbook {
+.overview {
   display: flex;
   flex-direction: column;
-  padding: 0;
-  overflow: hidden;
-  border-radius: 15px;
-  box-shadow: 0 4px 14px #22473317;
-}
-.student-passbook-title {margin: 0; padding: 12px clamp(14px, 1.6vw, 28px); min-height: 71px; background: var(--bank-green); color: #fff}
-.student-passbook-title h2 {color: #fff; overflow-wrap: anywhere}
-.student-passbook-title button {background: #f5faf5; border-color: #b8d2c3; font-size: .85em}
-.student-account-summary {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr);
-  gap: clamp(11px, 1.15vw, 19px);
-  padding: clamp(12px, 1.3vw, 23px) clamp(14px, 1.55vw, 26px);
-}
-.student-account-summary .student-funds {
-  align-content: center;
-  margin: 0;
-  min-height: clamp(155px, 14.8vw, 235px);
-  padding: 14px clamp(12px, 1.45vw, 25px);
-  border-top: 4px solid #bc8531;
-  border-radius: 13px;
-  font-weight: 760;
-}
-.student-funds dd {overflow-wrap: anywhere; line-height: 1.15}
-.student-funds dd strong {
-  font: 750 clamp(33px, 4.5vw, 80px)/1.03 Georgia, serif;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -.055em;
-}
-.student-growth {
-  display: grid;
-  min-width: 0;
-  align-content: center;
-  gap: clamp(8px, 1vw, 16px);
-  padding: clamp(12px, 1.15vw, 19px);
-  background: #ebf3ee;
-  border: 1px solid #c9dad0;
-  border-top: 4px solid #51806c;
-  border-radius: 13px;
-}
-.student-growth-overview {display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: clamp(10px, 1.05vw, 18px)}
-.student-growth-overview h3 {margin: 0 0 4px; color: #184b39; font-size: clamp(18px, 1.55vw, 29px); overflow-wrap: anywhere}
-.student-growth-overview p {margin: 2px 0 0; color: #315a49; font-size: .87em; overflow-wrap: anywhere}
-.student-medal {width: clamp(70px, 8.5vw, 148px)}
-.student-badge-art {display: block; width: 100%; aspect-ratio: 1; clip-path: ellipse(50% 50%)}
-.student-growth-footer {display: flex; align-items: center; gap: clamp(8px, .85vw, 16px)}
-.student-growth-footer button {
-  flex: none;
-  background: #f4e4b5;
-  color: #604514;
-  border-color: #c79c53;
-  font-size: clamp(12px, 1vw, 17px);
-}
-.student-level-track {
+  background: #155844;
+  border-radius: 9px 22px 22px 9px;
+  box-shadow: 0 4px #b5c5bf,0 8px #fff,0 11px #215c49,0 15px 18px #17342b1a;
   position: relative;
-  display: grid;
-  grid-template-columns: repeat(10, minmax(0, 1fr));
-  flex: 1;
-  color: #355a4b;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
   isolation: isolate;
+  color: white;
+  padding-left: 1.9vw;
+  overflow: hidden;
 }
-.student-level-track::before {
+.overview:before {
+  content: '';
   position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 1.8vw;
+  background: linear-gradient(90deg,#113f32,#236950 42%,#0b412f 95%);
+  border-right: 1px dashed #ffffff72;
+}
+.overview:after {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 28%;
   z-index: -1;
-  top: 5px;
-  right: 5%;
-  left: 5%;
-  height: 3px;
-  content: '';
-  background: linear-gradient(90deg, #986316 var(--achieved), #9aafa6 var(--achieved));
+  background: repeating-linear-gradient(128deg,transparent 0 7px,#b7e4c311 7px 8px);
+  mask-image: linear-gradient(90deg,transparent,#000);
 }
-.student-level-track li {text-align: center; font-size: clamp(10px, .85vw, 16px)}
-.student-level-track li::before {
-  display: block;
-  width: 11px;
-  height: 11px;
-  margin: 0 auto 2px;
-  border: 2px solid #768e83;
-  border-radius: 50%;
-  background: #edf5f2;
-  content: '';
+.overview .panel-head {
+  margin: 0 2.2vw;
+  padding: 2.4vh 0 1.8vh;
+  border-bottom: 1px solid #ffffff4a;
 }
-.student-level-track .achieved::before {background: #986316; border-color: #986316}
-.student-level-track [aria-current=step] {color: #70410b; font-weight: 830}
-.student-level-track [aria-current=step]::before {border-color: #edf5f2; outline: 2px solid #986316}
-
-.student-passbook .passbook-wallet {
+.overview h2 {
+  font-size: 1.36em;
+  letter-spacing: .04em;
+}
+.wallet {
+  background: #fcfdff;
+  color: var(--ink);
+  padding: 2.5vh 2vw 3vh;
   flex: 1;
-  padding: clamp(12px, 1vw, 18px) clamp(14px, 1.55vw, 26px);
-  background: #f6faf8;
-}
-.student-wallet-head h3 {margin: 0; font-weight: 820}
-.student-wallet-head button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: .45em;
-  min-height: clamp(44px, 3.95vw, 65px);
-  padding: 8px clamp(12px, 1.1vw, 19px);
-  border: 0;
-  border-radius: 11px;
-  font-size: clamp(15px, 1.45vw, 25px);
-  white-space: nowrap;
-}
-#open-deposit {color: #fff; background: var(--bank-brick)}
-#open-exchange {color: #422b08; background: var(--bank-gold)}
-.student-exchange-note {margin: 0 0 8px}
-.student-coins {gap: clamp(7px, 1.05vw, 18px); margin: 0}
-.student-coins > div {
-  display: grid;
-  grid-template-columns: auto auto;
-  grid-template-rows: auto auto;
-  place-content: center;
-  column-gap: clamp(6px, 1.2vw, 22px);
-  min-height: clamp(105px, 11.15vw, 185px);
-  min-width: 0;
-  border: 1px solid #e1d0a3;
-  border-radius: 14px;
-  color: #1b4438;
-  background: #f0e6c9;
-}
-.student-coins > div:nth-child(2) {background: #e4e9ed; border-color: #cdd7df; color: #213e38}
-.student-coins > div:nth-child(3) {background: #f0e2d7; border-color: #e1cbb9; color: #51392d}
-.student-coins img {grid-row: 1 / 3; align-self: center; width: clamp(40px, 6.2vw, 100px); height: auto}
-.student-coins dt {grid-area: 1 / 2; align-self: end; font-weight: 780}
-.student-coins dd {grid-area: 2 / 2; align-self: start; white-space: nowrap; font-size: clamp(10px, 1.1vw, 18px)}
-.student-coins dd strong {font: 750 clamp(21px, 3.4vw, 57px)/1 Georgia, serif; font-variant-numeric: tabular-nums}
-
-.student-passbook-sidebar {grid-template-rows: minmax(0, 1.5fr) minmax(0, 1fr); gap: clamp(13px, 1.45vw, 24px)}
-.student-passbook-sidebar > section {min-width: 0}
-.student-passbook-sidebar .student-side-title {margin: 0}
-.student-side-title h3 {display: inline-flex; align-items: center; gap: .45em; margin: 0; font-size: clamp(20px, 1.65vw, 30px); color: inherit}
-.student-side-title button {background: transparent; border: 0; color: inherit; padding: 4px; white-space: nowrap; font-size: .88em}
-.student-recent {
   display: flex;
   flex-direction: column;
-  padding: 0;
-  border: 2px solid #296084;
-  border-radius: 0;
-  background: #f4f9fd;
+  gap: 2.2vh;
+}
+.wallet-head h3 {
+  font-size: 1.45em;
+}
+.wallet-controls button {
+  border-radius: 10px;
+  padding: .6em .9em;
+  gap: .4em;
+  font-size: 1.03em;
+}
+.coins {
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
+  gap: 1vw;
+  flex: 1;
+}
+.coin {
+  border-radius: 14px;
+  justify-content: center;
+  gap: 1vw;
+  box-shadow: inset 0 0 0 1px #18261514;
+  padding: 1.5vh 0;
+}
+.coin--gold {
+  background: #f2e6c7;
+}
+.coin--silver {
+  background: #e6ebf0;
+}
+.coin--bronze {
+  background: #f1e2d8;
+}
+.coin img {
+  width: 6.6vw;
+}
+.coin span {
+  display: block;
+  font-weight: 700;
+  font-size: 1.13em;
+}
+.coin .symbol {
+  display: none;
+}
+.coin strong {
+  font: 750 3.6vw/1.1 system-ui;
+}
+.coin small {
+  margin-left: .3em;
+  font-weight: 700;
+}
+.summary {
+  display: grid;
+  grid-template-rows: 1.55fr 1fr;
+  gap: 2.6vh;
+}
+.summary .panel {
+  display: flex;
+  flex-direction: column;
+}
+.summary .panel:first-child {
+  background: white;
+  box-shadow: 0 3px 10px #20394814;
+  border-top: 5px solid #286e93;
+  position: relative;
   color: #234960;
 }
-.student-recent .student-side-title {padding: 11px clamp(12px, 1.45vw, 24px); min-height: 67px; color: #fff; background: var(--bank-blue)}
-#exchange-history {display: grid; flex: 1; padding: 0 clamp(12px, 1.45vw, 24px); align-content: center}
-#exchange-history:has(.student-ledger-row) {grid-auto-rows: minmax(57px, 1fr)}
-.student-ledger-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 8px 12px;
-  align-items: center;
-  border-bottom: 1px dashed #afc1cd;
-  padding: 11px 0;
+.summary .panel:first-child:after {
+  content: '';
+  position: absolute;
+  bottom: -7px;
+  left: 0;
+  right: 0;
+  height: 8px;
+  background: linear-gradient(135deg,white 50%,transparent 51%) 0 0/16px 8px,linear-gradient(225deg,white 50%,transparent 51%) 0 0/16px 8px;
 }
-.student-ledger-row:last-child {border-bottom: 0}
-.student-ledger-row time {color: #587589; white-space: nowrap; font-size: .83em}
-.student-ledger-row > span {font-weight: 780; overflow-wrap: anywhere}
-.student-ledger-row strong {white-space: nowrap}
-.student-credit {color: #126e54}
-.student-debit {color: #9c3950}
-.student-reward-summary {
+.summary .panel-head {
+  padding: 1.4vh 1.5vw .9vh;
+}
+.summary h2 {
+  font-size: 1.3em;
+  gap: .42em;
+}
+.text-button {
+  background: none;
+  font-size: .91em;
+  padding: 0 .3em;
+  gap: .4em;
+}
+.text-button:after {
+  content: '›';
+  font: 1.6em/1 system-ui;
+}
+.home-list {
+  margin: 0 1.5vw;
   display: flex;
   flex-direction: column;
-  min-height: 165px;
-  padding: 7px clamp(12px, 1.45vw, 24px) clamp(12px, 1.15vw, 20px);
-  color: #66441e;
-  border-color: #d6b582;
-  background: #f3e6cc;
-}
-.student-reward-ticket {
-  display: flex;
   flex: 1;
+}
+.home-row {
+  flex: 1;
+  border-top: 1px dashed #b7c6d1;
+  padding: .6vh 0;
+}
+.home-row>div {
+  display: flex;
+  align-items: center;
+  gap: 1vw;
+  flex-direction: row-reverse;
+}
+.home-row small {
+  color: #567389;
+  font-variant-numeric: tabular-nums;
+}
+.amount {
+  color: #127254;
+  font-weight: 800;
+  font-size: 1.09em;
+}
+.negative {
+  color: #ad402e;
+}
+.summary .panel:last-child {
+  color: #70385e;
+  background: #f3dfeb;
+  border: 1px solid #d6b5ca;
+  border-radius: 14px;
+  padding-bottom: 2vh;
+}
+.summary .panel:last-child .home-row {
+  background: #fffcff;
+  border: 0;
+  padding: 1vh 1.2vw;
+  font-size: 1.25em;
+  border-radius: 8px;
+  mask: radial-gradient(circle at left,transparent 8px,black 9px) intersect,radial-gradient(circle at right,transparent 8px,black 9px);
+}
+#home-rewards .tag {
+  font-size: .78em;
+  transform: rotate(-6deg);
+  border: 3px double;
+  padding: .26em .54em;
+  border-radius: 5px;
+  letter-spacing: .1em;
+  color: #a03b62;
+}
+@media(max-width:960px) {
+  #workspace {
+    grid-template-columns: 1fr;
+    gap: 30px;
+  }
+  .summary {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto;
+    gap: 2vw;
+  }
+  .tile {
+    font-size: 1.9vw;
+  }
+  .coin img {
+    width: 9vw;
+  }
+  .home-row>div {
+    gap: 6px;
+  }
+  .summary .panel-head {
+    padding: 10px;
+  }
+  .home-row {
+    min-height: 50px;
+  }
+}
+@media(max-width:700px) {
+  .toolbar-inner {
+    flex-direction: column-reverse;
+    gap: 7px;
+  }
+  .toolbar-meta {
+    font-size: 14px;
+  }
+  .grid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4,1fr);
+    gap: 3px;
+  }
+  .tile {
+    font-size: 3.6vw;
+    padding: 5px 0;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .overview {
+    padding-left: 3vw;
+  }
+  .overview:before {
+    width: 3vw;
+  }
+  .overview .panel-head {
+    padding: 12px 0;
+  }
+  .overview h2 {
+    font-size: 1.14em;
+  }
+  .wallet {
+    padding: 12px 8px;
+  }
+  .wallet-head {
+    flex-wrap: wrap;
+  }
+  .wallet-head h3 {
+    font-size: 1.2em;
+  }
+  .wallet-controls {
+    width: 100%;
+    gap: 5px;
+  }
+  .wallet-controls button {
+    flex: 1;
+    font-size: 3.7vw;
+    justify-content: center;
+    padding: 6px 0;
+  }
+  .coin {
+    flex-direction: column;
+    text-align: center;
+  }
+  .coin img {
+    width: 16vw;
+  }
+  .coin strong {
+    font-size: 8vw;
+  }
+  .summary {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+  .summary .panel {
+    padding-inline: 10px;
+  }
+  .summary .panel:last-child .home-row {
+    padding: 16px;
+  }
+  .wrap {
+    padding-block: 14px 22px;
+  }
+}
+.toolbar {
+  background: #e6edf0;
+  padding-top: 1vh;
+}
+.tile.home {
+  background: #16634b;
+}
+.tile.shop {
+  background: #2469ac;
+}
+.tile.gift {
+  background: #a13e68;
+}
+.tile.history {
+  background: #6953a1;
+}
+.tile[aria-current] {
+  box-shadow: inset 0 4px #ffe09a;
+}
+.tile[aria-current] span:last-child {
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
+.summary .panel:first-child {
+  border: 2px solid #296084;
+  background: #f4f9fd;
+}
+.summary .panel:first-child .panel-head {
+  background: #245979;
+  color: white;
+}
+.summary .panel:first-child:after {
+  display: none;
+}
+.summary .panel:last-child {
+  background: #f4e4c7;
+  color: #65431c;
+  border-color: #d3b179;
+}
+#home-rewards .tag {
+  color: #106047;
+}
+.toolbar-meta {
+  gap: .5em;
+}
+@media(min-width:961px) {
+  .toolbar-inner {
+    justify-content: flex-start;
+  }
+  .tile {
+    padding-inline: 1.65em;
+  }
+}
+.badge-art {
+  background-repeat: no-repeat;
+  display: block;
+}
+.atlas-open {
+  background: #f0cc77;
+  color: #28352a;
+  border-radius: 8px;
+  margin-top: 7px;
+  padding: 4px 9px;
+  min-height: 40px;
+  font-size: .85em;
+}
+.level-track {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: repeat(10,minmax(0,1fr));
+  text-align: center;
+  position: relative;
+  isolation: isolate;
+}
+.level-track::before {
+  content: '';
+  position: absolute;
+  top: 7px;
+  left: 5%;
+  right: 5%;
+  height: 3px;
+  background: linear-gradient(90deg,#f6d07c var(--progress),#a0b9ae var(--progress));
+  z-index: -1;
+}
+.level-node {
+  font-size: .72em;
+  line-height: 1.3;
+}
+.level-node i {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #195541;
+  border: 2px solid #adc6bb;
+  margin: 0 auto 3px;
+}
+.level-node.achieved i {
+  background: #f6d07c;
+  border-color: #f6d07c;
+}
+.level-node[aria-current] i {
+  background: #ffdb8c;
+  border: 2px solid #195541;
+  outline: 2px solid #ffdb8c;
+}
+.level-node[aria-current] {
+  font-weight: 900;
+  color: #ffe19b;
+}
+.badge-art {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  margin: 0 auto 5px;
+}
+.overview {
+  padding-left: 0;
+  background: #155844;
+  border-radius: 15px 15px 12px 12px;
+  overflow: visible;
+}
+.overview::before,.overview::after {
+  display: none;
+}
+.overview .panel-head {
+  border: 0;
+  padding-block: 1.25vh;
+  margin-inline: 1.55vw;
+  min-height: 3rem;
+}
+.overview .balance h3 {
+  color: #18493a;
+}
+.overview .balance {
+  padding-inline: 1.75vw;
+}
+.level-track::before {
+  background: linear-gradient(90deg,#986316 var(--progress),#9aafa6 var(--progress));
+}
+.level-node i {
+  background: #edf5f2;
+  border-color: #768e83;
+}
+.level-node.achieved i {
+  background: #986316;
+  border-color: #986316;
+}
+.level-node[aria-current] i {
+  background: #986316;
+  border-color: #edf5f2;
+  outline: 2px solid #986316;
+}
+.level-node[aria-current] {
+  color: #70410b;
+}
+.overview .wallet {
+  border-radius: 0 0 8px 8px;
+  margin-inline: 4px;
+  position: relative;
+  gap: 1.5vh;
+  padding-top: 1.8vh;
+  padding-bottom: 2vh;
+}
+.overview .wallet::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 6px;
+  background: linear-gradient(#a8bcb2,#e1eae5 55%,#f7faf8);
+  border-top: 1px dashed #739386;
+}
+.wallet-controls .swap {
+  background: var(--exchange-gold);
+  color: var(--exchange-ink);
+}
+.current-medal {
+  width: clamp(107px,12.6vw,202px);
+  max-width: 100%;
+}
+.current-medal .badge-art {
+  margin: 0;
+  width: 100%;
+  height: auto;
+  clip-path: ellipse(50% 50%);
+}
+#student-title:focus {
+  outline: none;
+}
+#student-title {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.overview {
+  background: #fff;
+  border: 1px solid #c9d9d0;
+  box-shadow: 0 4px 14px #22473317;
+}
+.overview .panel-head {
+  margin: 0;
+  padding: clamp(10px,1.1vw,20px) clamp(16px,1.65vw,30px);
+  min-height: 0;
+  border-radius: 14px 14px 0 0;
+  background: #1b5946;
+  color: #fff;
+}
+#student-title {
+  font-size: clamp(22px,2vw,38px);
+  letter-spacing: .025em;
+}
+.account-summary {
+  display: grid;
+  grid-template-columns: minmax(0,.69fr) minmax(0,1.31fr);
+  gap: clamp(10px,1.15vw,22px);
+  padding: clamp(12px,1.25vw,24px) clamp(12px,1.5vw,28px);
+}
+.funds-card,.growth-card {
+  min-width: 0;
+  border: 1px solid;
+  border-radius: 13px;
+}
+.funds-card {
+  border-color: #e6d3a8;
+  border-top: 4px solid #bd8c39;
+  background: #f9f2df;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(14px,1.45vw,29px);
+}
+.funds-card h3 {
+  color: #574326;
+  font-size: clamp(18px,1.45vw,27px);
+  font-weight: 750;
+}
+.funds-amount {
+  display: flex;
+  align-items: baseline;
+  gap: .36em;
+  white-space: nowrap;
+  font-size: clamp(19px,1.6vw,30px);
+  font-weight: 750;
+  color: #442e13;
+}
+.funds-amount strong {
+  font: 780 clamp(42px,4.8vw,91px)/1.1 system-ui;
+  letter-spacing: -.045em;
+}
+.growth-card {
+  display: grid;
+  gap: clamp(8px,.9vw,17px);
+  padding: clamp(11px,1.1vw,21px);
+  background: #edf5f0;
+  border-color: #c5d9ce;
+  border-top: 4px solid #54836c;
+}
+.growth-overview {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr);
+  gap: clamp(12px,1vw,20px);
+  align-items: center;
+}
+.growth-overview .current-medal {
+  width: clamp(86px,8.5vw,161px);
+}
+.growth-overview .current-medal .badge-art {
+  overflow: hidden;
+}
+.growth-text {
+  min-width: 0;
+  color: #1b4738;
+}
+.growth-text h3 {
+  font-size: clamp(20px,1.62vw,33px);
+  line-height: 1.22;
+  margin-bottom: .2em;
+}
+.growth-total {
+  color: #3e5a4e;
+  font-size: clamp(14px,1.15vw,21px);
+}
+.growth-total strong {
+  color: #194e3c;
+  font-weight: 850;
+}
+#growth-next {
+  margin: .35em 0 0;
+  font-size: clamp(14px,1.13vw,21px);
+}
+.growth-next strong {
+  color: #795018;
+}
+.growth-footer {
+  display: flex;
+  gap: clamp(8px,.8vw,15px);
+  align-items: center;
+}
+.growth-footer .level-track {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: #355a4b;
+}
+.growth-footer .level-node {
+  font-size: clamp(10px,.84vw,16px);
+}
+.growth-footer .level-node i {
+  width: 13px;
+  height: 13px;
+  margin-bottom: 2px;
+}
+.growth-footer .level-track::before {
+  top: 5px;
+}
+.growth-footer .atlas-open {
+  flex: none;
+  margin: 0;
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 1px solid #bb944e;
+  background: #f7e4b4;
+  color: #533b18;
+  font-size: clamp(14px,1.05vw,19px);
+}
+.overview .wallet {
+  background: #f9fbfa;
+  border-top: 1px solid #dbe7e0;
+  margin: 0;
+  padding: clamp(11px,1vw,19px) clamp(12px,1.5vw,28px);
+}
+.overview .wallet::before {
+  display: none;
+}
+.wallet-head h3 {
+  font-size: clamp(19px,1.52vw,29px);
+}
+@media(max-width:1150px) and (min-width:961px) {
+  .growth-footer {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .growth-footer .atlas-open {
+    align-self: flex-end;
+  }
+}
+@media(max-width:700px) {
+  .account-summary {
+    grid-template-columns: 1fr;
+  }
+  .funds-card {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .funds-amount strong {
+    font-size: clamp(40px,10vw,56px);
+  }
+  .growth-card {
+    gap: 9px;
+  }
+  .growth-footer .atlas-open {
+    min-height: 44px;
+  }
+}
+@media(max-width:370px) {
+  .growth-footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .growth-footer .atlas-open {
+    align-self: flex-end;
+  }
+}
+.coin-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.coin-chips span {
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  font-size: .9em;
+}
+.coin-chips [data-metal="gold"] {
+  background: #faebc4;
+  color: #6a4b15;
+}
+.coin-chips [data-metal="silver"] {
+  background: #e6eef9;
+  color: #305271;
+}
+.coin-chips [data-metal="bronze"] {
+  background: #f4e1d3;
+  color: #7b3e25;
+}
+.bank-student {
+  background: #edf1f5;
+}
+#bank-pages {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  min-width: 0;
+}
+#bank-pages.wrap {
+  padding: 2.7vh 2.05vw 3.3vh;
+}
+#bank-pages .overview, #bank-pages .summary .panel {
+  padding: 0;
+}
+#workspace .wallet {
+  display: flex;
+  flex-direction: column;
+}
+#workspace .wallet div:not(.coin) {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+}
+#workspace .wallet .coin {
+  box-shadow: inset 0 0 0 1px #18261514;
+  color: inherit;
+  padding: 1.5vh 0;
+  border-radius: 14px;
+}
+#workspace .wallet .coin--gold {
+  background: #f2e6c7;
+}
+#workspace .wallet .coin--silver {
+  background: #e6ebf0;
+}
+#workspace .wallet .coin--bronze {
+  background: #f1e2d8;
+}
+#workspace .wallet .coin img {
+  height: auto;
+}
+#workspace .overview .panel-head {
+  min-height: 3rem;
+}
+#workspace .overview .panel-head h2, #workspace .summary h2 {
+  color: inherit;
+}
+#workspace .overview .panel-head h2 {
+  line-height: 1.4;
+}
+#workspace .wallet-controls button {
+  border: 0;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+#workspace .wallet-controls .deposit {
+  background: #ae4921;
+  color: white;
+}
+#workspace .wallet-controls .swap {
+  background: #f6c34b;
+  color: #372800;
+}
+#workspace .wallet-controls button:disabled {
+  cursor: default;
+}
+#workspace .level-track {
+  padding: 0;
+  list-style: none;
+}
+#workspace .summary .panel-head, #workspace .summary h2 {
+  display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 12px;
-  padding: 12px clamp(10px, 1.25vw, 20px);
-  border-radius: 9px;
-  background: #fffcf7;
+  gap: .6em;
 }
-.student-reward-ticket strong {font-size: clamp(17px, 1.45vw, 25px); overflow-wrap: anywhere}
-.student-reward-stamp {
+#workspace .summary .panel:first-child .panel-head {
+  border-bottom: 1px dashed #b7c6d1;
+}
+#workspace .summary .panel:first-child {
+  border-radius: 0;
+}
+#workspace .summary .panel:last-child .panel-head {
+  padding-bottom: 1.1vh;
+}
+#workspace .summary .panel:last-child {
+  padding-bottom: 2vh;
+}
+#workspace .home-list {
+  padding: 0;
+  list-style: none;
+}
+#workspace .text-button {
+  display: flex;
+  align-items: center;
+  color: inherit;
+  border: 0;
+  white-space: nowrap;
+}
+#workspace #home-rewards .home-row {
+  height: 100%;
+  flex: 1;
+}
+#workspace .home-row .tag {
+  white-space: nowrap;
+}
+#workspace .amount {
+  white-space: nowrap;
+}
+#workspace .home-row time {
   flex: none;
-  color: #1c624d;
-  border: 3px double #41806f;
-  border-radius: 5px;
-  padding: 5px 8px;
-  font-size: clamp(13px, 1.15vw, 23px);
-  transform: rotate(-5deg);
+  color: #567389;
+  font-size: .83em;
+  font-variant-numeric: tabular-nums;
 }
-
-.student-transaction-page {border-color: #c8bedc; background: #faf8fd}
-.student-transaction-page h2 {color: #574486}
-#bank-transaction-history .student-ledger-row {grid-template-columns: minmax(120px, auto) minmax(0, 1fr) auto minmax(125px, auto)}
-#bank-transaction-history small {text-align: right; color: #675e75}
-#market-workspace[data-section=catalog] {border-color: #b3cde2}
-#market-workspace[data-section=catalog] #market-title {color: #235f97}
-#market-workspace[data-section=cards] {border-color: #ddbdcd; background: #fffbfd}
-#market-workspace[data-section=cards] #market-title {color: #923b62}
-#market-workspace[data-section=deposits] #market-title {color: #953e21}
-#market-workspace .market-section > h3 {display: none}
-
-.student-exchange-dialog .dialog-head {background: #f1c05b; color: #422b08}
-.student-exchange-dialog .dialog-head h2 {color: inherit}
-.student-exchange-dialog #exchange-rates {margin-bottom: 10px}
-.student-atlas {width: min(1000px, calc(100% - 28px))}
+#workspace .home-row > div {
+  min-width: 0;
+}
+#workspace .home-row > div strong {
+  overflow-wrap: anywhere;
+}
+#actions.grid {
+  display: flex;
+}
+#actions .tile {
+  display: flex;
+  align-items: center;
+  border: 0;
+}
+#actions .tile[aria-current] span:last-child {
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
+.bank-student [data-bank-icon] {
+  display: inline-flex;
+  flex: none;
+}
+.bank-student [data-bank-icon] svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+.student-medal-source {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+#workspace .current-medal svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  clip-path: ellipse(50% 50%);
+}
+#workspace .funds-amount {
+  white-space: normal;
+}
+#workspace .funds-amount strong {
+  font-variant-numeric: tabular-nums;
+}
+#bank-pages:has(#entry:not([hidden])) {
+  place-items: center;
+}
+#bank-pages > .bank-login {
+  width: min(1080px, 100%);
+}
+.student-ledger-row {
+  display: grid;
+  gap: 10px;
+  align-items: center;
+  padding: 8px;
+  border-bottom: 1px solid #d6cfe6;
+}
+.student-credit {
+  color: #127254;
+}
+.student-debit {
+  color: #ad402e;
+}
+.student-transaction-page {
+  border-color: #c8bedc;
+  background: #faf8fd;
+}
+.student-transaction-page h2 {
+  color: #574486;
+}
+#bank-transaction-history .student-ledger-row {
+  grid-template-columns: minmax(120px, auto) minmax(0, 1fr) auto minmax(125px, auto);
+}
+#bank-transaction-history small {
+  text-align: right;
+  color: #675e75;
+}
+#market-workspace[data-section=catalog] {
+  border-color: #b3cde2;
+}
+#market-workspace[data-section=catalog] #market-title {
+  color: #235f97;
+}
+#market-workspace[data-section=cards] {
+  border-color: #ddbdcd;
+  background: #fffbfd;
+}
+#market-workspace[data-section=cards] #market-title {
+  color: #923b62;
+}
+#market-workspace[data-section=deposits] #market-title {
+  color: #953e21;
+}
+#market-workspace .market-section > h3 {
+  display: none;
+}
+.student-exchange-dialog .dialog-head {
+  background: #f1c05b;
+  color: #422b08;
+}
+.student-exchange-dialog .dialog-head h2 {
+  color: inherit;
+}
+.student-exchange-dialog #exchange-rates {
+  margin-bottom: 10px;
+}
+.student-atlas {
+  width: min(1000px, calc(100% - 28px));
+}
 .student-atlas-grid {
   display: grid;
   grid-template-columns: repeat(5,minmax(0,1fr));
@@ -284,31 +998,36 @@
   border-radius: 8px;
   background: #edf5ef;
 }
-.student-atlas-grid .student-badge-art {max-width: 116px}
-.student-atlas-grid .locked .student-badge-art {filter: grayscale(1); opacity: .65}
-.student-atlas-grid [aria-current=step] {border-color: #ad8431; box-shadow: inset 0 0 0 1px #ad8431}
-
-@media (max-width: 900px) {
-  .student-calendar time:first-child {display: none}
-  .student-dashboard {grid-template-columns: 1fr}
-  .student-passbook-sidebar {grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-rows: auto}
-  .student-side-title h3 {font-size: clamp(16px, 2.4vw, 23px)}
+.student-atlas-grid .student-badge-art {
+  max-width: 116px;
 }
-@media (max-width: 570px) {
-  .bank-student .bar {gap: 8px 14px}
-  .student-calendar {display: none}
-  .student-header-tools button {min-height: 38px}
-  .student-bank-tabs {grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px}
-  .student-bank-tabs button {padding-inline: 5px; border-radius: 8px 8px 0 0; white-space: normal}
-  .student-account-summary {grid-template-columns: 1fr}
-  .student-account-summary .student-funds {min-height: 0}
-  .student-wallet-head {align-items: start}
-  .student-wallet-head .controls {display: flex; width: 100%; gap: 6px}
-  .student-wallet-head button {flex: 1; padding-inline: 5px; font-size: clamp(12px, 3.5vw, 16px)}
-  .student-coins > div {grid-template-columns: 1fr; grid-template-rows: auto auto auto; justify-items: center; min-height: 0}
-  .student-coins img,.student-coins dt,.student-coins dd {grid-area: auto}
-  .student-passbook-sidebar {grid-template-columns: 1fr}
-  #bank-transaction-history .student-ledger-row {grid-template-columns: minmax(0,1fr) auto; row-gap: 3px}
-  #bank-transaction-history .student-ledger-row time {grid-row: 2}
-  .student-atlas-grid {grid-template-columns: repeat(2,minmax(0,1fr))}
+.student-atlas-grid .locked .student-badge-art {
+  filter: grayscale(1);
+  opacity: .65;
+}
+.student-atlas-grid [aria-current=step] {
+  border-color: #ad8431;
+  box-shadow: inset 0 0 0 1px #ad8431;
+}
+@media (max-width: 700px) {
+  #actions.grid {
+    display: grid;
+    grid-template-columns: repeat(4,minmax(0,1fr));
+  }
+  #actions .tile {
+    min-width: 0;
+  }
+  #workspace .wallet-head, #workspace .wallet-controls {
+    display: flex;
+    gap: 6px;
+  }
+  #workspace .coin img {
+    width: min(16vw,85px);
+  }
+  #bank-transaction-history .student-ledger-row {
+    grid-template-columns: minmax(0,1fr) auto;
+  }
+  .student-atlas-grid {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
 }

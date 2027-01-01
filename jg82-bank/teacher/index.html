@@ -7,10 +7,12 @@
   <link rel="license" href="/jg82-bank/licenses/bank-title-OFL.txt">
   <link rel="stylesheet" href="../bank.css">
   <link rel="stylesheet" href="./teacher.css">
+  <link rel="stylesheet" href="../v16-frame.css">
+  <link rel="stylesheet" href="./v16-teacher.css">
   <script type="module" src="./teacher.js"></script>
 </head>
 <body class="teacher-shell">
-<header class="bar">
+<header class="bar"><div class="shell bar-inner">
   <div class="brand">
     <svg class="bank-mark" viewBox="0 0 24 24" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
       <path d="M3 10h18L12 4 3 10Z" fill="#eac470" stroke="#966422"/>
@@ -19,19 +21,21 @@
       <circle cx="12" cy="7.9" r=".9" fill="#fff4cd"/>
     </svg>
     <div>
-      <h1 aria-label="知識銀行｜JG82 六甲">知識銀行<span>JG82 六甲</span></h1>
+      <h1 class="brandline" aria-label="知識銀行｜JG82 六甲">知識銀行<span class="class-id">JG82 六甲</span></h1>
       <div class="brand-meta">
-        <time class="version" datetime="2027-01-01">01.01.27</time>
-        <p>學如富賈在博收，仰取俯拾無遺籌。<cite>——蘇軾〈代書答梁先〉</cite></p>
+        <time class="version" datetime="2026-12-14">12.14.26</time>
+        <p class="motto">學如富賈在博收，仰取俯拾無遺籌。<cite>——蘇軾〈代書答梁先〉</cite></p>
       </div>
     </div>
   </div>
-  <div id="academic-term"></div>
-  <div class="bar-right">
+  <div class="toolbar-meta">
+      <span id="academic-term"></span>
+
+    </div><div class="bar-right">
     <div class="calendar"><time id="school-date"></time><time id="school-clock"></time></div>
-    <button type="button" id="teacher-logout" hidden>登出</button>
+    <button type="button" class="logout" id="teacher-logout" hidden>登出</button>
   </div>
-</header>
+</div></header>
 <main>
   <p class="alert" id="page-error" role="alert" hidden></p>
   <section class="login-card" id="teacher-login" aria-labelledby="teacher-login-title" hidden>
@@ -44,22 +48,26 @@
       <a href="/jg82-bank/">返回知識銀行</a>
     </form>
   </section>
-  <section class="teacher-workspace" id="teacher-page" aria-labelledby="teacher-title" hidden>
+  <section class="teacher-page" id="teacher-page" data-section="home" aria-labelledby="teacher-title" hidden>
+  <div class="teacher-workspace">
     <aside class="teacher-sidebar">
       <nav class="teacher-nav" id="teacher-workspace-nav" aria-label="知識銀行教師功能">
         <button type="button" data-market-tab="overview" aria-controls="teacher-market-overview" aria-pressed="false" hidden>管理總覽</button>
         <button type="button" data-market-tab="deposits" aria-controls="teacher-market-deposit-panel" aria-pressed="false" hidden>儲蓄管理</button>
         <button type="button" data-market-tab="catalog" aria-controls="teacher-market-catalog" aria-pressed="false" hidden>商店管理</button>
         <button type="button" data-market-tab="requests" aria-controls="teacher-market-requests" aria-pressed="false" hidden>獎勵核銷</button>
-        <button type="button" data-market-tab="calendar" aria-controls="teacher-market-calendar-panel" aria-pressed="false" hidden>學期與上課時間</button>
-        <button id="teacher-pin-open" type="button" aria-controls="teacher-pin-settings" aria-pressed="false">系統設定</button>
+        <button type="button" data-market-tab="history" aria-controls="teacher-market-history" aria-pressed="false" hidden>交易管理</button>
+        <button id="teacher-pin-open" type="button" aria-controls="teacher-settings-nav teacher-pin-settings" aria-pressed="false">系統設定</button>
       </nav>
     </aside>
-    <div class="teacher-workspace-main">
+    <div class="teacher-main">
       <div class="teacher-heading">
         <h2 id="teacher-title" tabindex="-1">管理總覽</h2>
-        <a href="/jg82-bank/">返回知識銀行</a>
       </div>
+    <nav class="controls teacher-settings-nav" id="teacher-settings-nav" aria-label="系統設定分類" hidden>
+      <button type="button" id="teacher-settings-pin" aria-controls="teacher-pin-settings" aria-pressed="true">學生 PIN 管理</button>
+      <button type="button" data-market-tab="calendar" aria-controls="teacher-market-calendar-panel" aria-pressed="false" hidden>學期與上課時間</button>
+    </nav>
     <div class="teacher-box" id="teacher-pin-settings" hidden>
       <h3>學生 PIN 管理</h3>
       <p id="pin-help"></p>
@@ -70,24 +78,28 @@
     <section id="teacher-market" aria-labelledby="teacher-title" hidden>
       <p id="teacher-market-status" class="market-message" role="status"></p>
       <section class="teacher-market-panel" id="teacher-market-overview" hidden>
-        <div class="controls teacher-overview-tools">
-          <button class="primary" id="teacher-overview-deposit-link" type="button">集點本存入審核</button>
-          <button id="teacher-overview-reward-link" type="button">獎勵卡申請與核銷</button>
-          <button id="teacher-overview-refresh" type="button">更新總覽</button>
+        <div class="teacher-shortcuts">
+          <button class="trial-button primary" id="teacher-overview-deposit-link" type="button">存入審核</button>
+          <button class="trial-button" id="teacher-overview-reward-link" type="button">快速核銷</button>
+          <button class="trial-button" id="teacher-overview-catalog-link" type="button">商品管理</button>
+          <button class="trial-button" id="teacher-overview-pin-link" type="button">學生 PIN 管理</button>
+          <button class="trial-button" id="teacher-overview-display" type="button">教室展示</button>
         </div>
-        <div class="teacher-overview-grid">
-          <section class="teacher-box teacher-review-board" aria-labelledby="teacher-overview-review-title">
-            <header class="teacher-review-heading">
+          <section class="review-board" aria-labelledby="teacher-overview-review-title">
+            <header class="teacher-review-head">
               <h3 id="teacher-overview-review-title">集點本存入</h3>
-              <span class="status" id="teacher-overview-deposit-count"></span>
+              <div class="review-bar" aria-label="存入申請狀態">
+                <button id="teacher-overview-pending" type="button" aria-controls="teacher-overview-deposits" aria-pressed="true">待審核 <span></span></button>
+                <button id="teacher-overview-processed" type="button" aria-controls="teacher-overview-deposits" aria-pressed="false">已處理 <span></span></button>
+              </div>
             </header>
             <div id="teacher-overview-deposits"></div>
           </section>
-          <section class="teacher-box" aria-labelledby="teacher-overview-summary-title">
-            <h3 id="teacher-overview-summary-title">全班待辦</h3>
-            <dl id="teacher-overview-summary" class="teacher-overview-summary"></dl>
+          <section class="teacher-box teacher-summary teacher-summary-box" aria-labelledby="teacher-overview-summary-title">
+            <h3 id="teacher-overview-summary-title">全班摘要</h3>
+            <dl id="teacher-overview-summary" class="trial-metrics"></dl>
+            <p id="teacher-overview-note" class="teacher-overview-note"></p>
           </section>
-        </div>
       </section>
       <section class="teacher-box teacher-market-panel" id="teacher-market-requests" aria-labelledby="teacher-market-requests-title" hidden>
         <h3 id="teacher-market-requests-title">獎勵卡申請與核銷</h3>
@@ -115,6 +127,11 @@
           <button id="check-market-catalog" type="button">核對目前的獎勵卡</button>
           <span id="market-catalog-result" role="status"></span>
         </div>
+        <div class="teacher-table-scroll" id="teacher-catalog-stock"></div>
+      </section>
+      <section class="teacher-box teacher-market-panel" id="teacher-market-history" hidden>
+        <h3>最近的集點本存入與獎勵卡購買</h3>
+        <div class="teacher-table-scroll" id="teacher-market-ledger"></div>
       </section>
       <section class="teacher-box teacher-market-panel" id="teacher-market-calendar-panel" hidden>
         <h4>學期結束日</h4>
@@ -155,8 +172,19 @@
       </section>
     </section>
     </div>
+  </div>
   </section>
 </main>
+<dialog class="teacher-display" id="teacher-display" aria-labelledby="teacher-display-title">
+  <div class="dialog-head">
+    <h2 id="teacher-display-title">教室展示｜獎勵商店</h2>
+    <button type="button" id="teacher-close-display">返回管理總覽</button>
+  </div>
+  <div class="dialog-body">
+    <p id="teacher-display-status" role="status"></p>
+    <div class="teacher-display-grid" id="teacher-display-cards"></div>
+  </div>
+</dialog>
 <dialog id="pin-dialog" aria-labelledby="pin-title">
   <div class="dialog-head">
     <h2 id="pin-title"></h2>

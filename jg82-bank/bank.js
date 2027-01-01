@@ -71,10 +71,17 @@ for (const target of document.querySelectorAll('[data-bank-icon]')) {
 
 const localDay = new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',month:'long',day:'numeric',weekday:'long'});
 const localClock = new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+const taipeiIsoDate = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei'});
 function updateClock() {
   const now = new Date();
-  byId('student-date').textContent = localDay.format(now);
-  byId('student-clock').textContent = localClock.format(now);
+  const localDate = taipeiIsoDate.format(now);
+  const [year,month] = localDate.split('-').map(Number);
+  const academicYear = year - 1911 - (month < 8 ? 1 : 0);
+  byId('academic-term').textContent = academicYear+' 學年度・'+(month>=8 || month===1 ? '上學期' : '下學期');
+  byId('school-date').textContent = localDay.format(now);
+  byId('school-date').dateTime = localDate;
+  byId('school-clock').textContent = localClock.format(now);
+  byId('school-clock').dateTime = byId('school-clock').textContent;
 }
 updateClock();
 window.setInterval(updateClock,1000);
@@ -134,7 +141,7 @@ function renderGrowth() {
   const {level,growthPoints} = overview;
   byId('student-level').textContent = 'Lv.'+level;
   byId('student-level-name').textContent = levels[level-1] ?? '';
-  byId('growth-points').textContent = quantity.format(growthPoints)+' 點';
+  byId('growth-points').textContent = quantity.format(growthPoints);
   const nextPoints = growthThresholds[level];
   byId('growth-next').textContent = nextPoints!==undefined
     ? '下一級 '+levels[level]+'・還差 '+quantity.format(Math.max(0,nextPoints-growthPoints))+' 點' : '已達最高等級';
@@ -143,10 +150,11 @@ function renderGrowth() {
   medal.dataset.level = level;
   medal.replaceChildren(growthMedal(level));
   const track = byId('level-track');
-  track.style.setProperty('--achieved',((level-1)/(growthThresholds.length-1)*100)+'%');
+  track.style.setProperty('--progress',((level-1)/(growthThresholds.length-1)*100)+'%');
   track.replaceChildren(...levels.map((name,index)=>{
-    const node = document.createElement('li');
-    node.textContent = index+1;
+    const node = document.createElement('span');
+    node.className = 'level-node';
+    node.append(document.createElement('i'),String(index+1));
     node.title = 'Lv.'+(index+1)+' '+name;
     node.classList.toggle('achieved',index+1<=level);
     if (index+1===level) node.setAttribute('aria-current','step');
@@ -173,7 +181,6 @@ function renderPassbook() {
   for (const type of ['gold','silver','bronze']) {
     byId(type).textContent = quantity.format(overview.wallet[type]);
   }
-  byId('refresh').disabled = busy;
   byId('refresh-transactions').disabled = busy;
   byId('open-deposit').disabled = busy || !overview.marketOpen;
   byId('view-rewards').disabled = busy || !overview.marketOpen;
@@ -216,26 +223,33 @@ function renderLedger() {
     })),
   ].sort((a,b)=>(b.time||0)-(a.time||0));
   if (!rows.length) {
-    list.textContent = full.textContent = '目前沒有交易紀錄。';
+    const empty = document.createElement('li');
+    empty.className = 'home-row';
+    empty.textContent = '目前沒有交易紀錄。';
+    list.replaceChildren(empty);
+    full.textContent = empty.textContent;
     return;
   }
 
   function transactionRow(row,detailed) {
-    const article = document.createElement('article');
-    article.className = 'student-ledger-row';
+    const article = document.createElement(detailed?'article':'li');
+    article.className = detailed?'student-ledger-row':'home-row';
     const time = document.createElement('time');
     const formatter = detailed ? date : shortDate;
     time.textContent = Number.isFinite(row.time) ? formatter.format(row.time) : '—';
-    const details = document.createElement('span');
+    const details = document.createElement(detailed?'span':'strong');
     details.textContent = row.label;
     const amount = document.createElement('strong');
     amount.textContent = (row.amount<0?'−':'+')+money(Math.abs(row.amount));
-    amount.className = row.amount<0?'student-debit':'student-credit';
-    article.append(time,details,amount);
+    amount.className = row.amount<0?'amount negative':'amount';
     if (detailed) {
       const balance = document.createElement('small');
       balance.textContent = Number.isFinite(row.balance) ? '餘額 '+money(row.balance) : '';
-      article.append(balance);
+      article.append(time,details,amount,balance);
+    } else {
+      const entry = document.createElement('div');
+      entry.append(details,time);
+      article.append(entry,amount);
     }
     return article;
   }
@@ -262,7 +276,7 @@ function renderRewards() {
   const status = document.createElement('span');
   label.textContent = newest.name;
   status.textContent = newest.termVerified===false ? '待核對效期' : rewardStatuses[rewardState(newest)];
-  status.className = 'student-reward-stamp';
+  status.className = 'tag';
   summary.replaceChildren(label,status);
 }
 
@@ -388,7 +402,7 @@ const refreshVisibleData = () => perform(async()=>{
   await refresh();
   void refreshSummary();
 });
-byId('refresh').onclick = byId('refresh-transactions').onclick = refreshVisibleData;
+byId('refresh-transactions').onclick = refreshVisibleData;
 
 async function openMarket(section,trigger) {
   const owner = session;

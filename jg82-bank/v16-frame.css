@@ -1,0 +1,432 @@
+/* Shared title and page margins from showcase/v16.html. */
+@font-face {
+  font-family: "Bank Title";
+  src: url("./teacher/bank-title.woff") format("woff");
+  font-weight: 700;
+  font-display: swap;
+}
+:root:has(.bank-student,.teacher-shell) {
+  --ink: #193d35;
+  color: #193d35;
+  font: clamp(16px, 1.45vw, 32px)/1.4 "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+}
+body.bank-student, body.teacher-shell {
+  display: flex;
+  flex-direction: column;
+}
+.bank-student h3, .teacher-shell h3 {
+  margin: 0;
+}
+body:has(#teacher-page:not([hidden])) {
+  background: #eef3f8;
+}
+body .bar {
+  display: block;
+  padding: 0 0 4px;
+}
+.shell {
+  padding-inline: 2.05vw;
+}
+.bar-inner,.brand,.brandline,.calendar,.toolbar-meta {
+  display: flex;
+  align-items: center;
+  gap: .6em;
+}
+.bar-inner {
+  justify-content: space-between;
+}
+.bar {
+  background: #fcfdff;
+}
+.bar-inner {
+  min-height: 14.7vh;
+  padding-block: 10px;
+}
+.brand-mark {
+  text-align: center;
+  line-height: 1;
+}
+.version {
+  font-size: .73em;
+  font-weight: 800;
+}
+.brandline {
+  font: 900 3.7vw/1.2 "Noto Serif TC",serif;
+  letter-spacing: .04em;
+  color: #134f3c;
+  gap: .34em;
+}
+.class-id {
+  border-left: 2px solid #b98b49;
+  font: 750 1.65vw/1.2 system-ui;
+  padding-left: .72em;
+  letter-spacing: 0;
+}
+.motto {
+  font-size: 1.3vw;
+  margin-top: .3em;
+  color: #465b54;
+  font-weight: 600;
+}
+.motto cite {
+  font-style: normal;
+  font-size: .8em;
+  margin-left: .7em;
+}
+.calendar {
+  font-size: 1.75vw;
+  font-weight: 650;
+}
+#school-clock {
+  font: 750 4.55vw/1.1 system-ui;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.035em;
+  color: #145c46;
+}
+.toolbar-meta {
+  align-self: center;
+  font-weight: 700;
+  font-size: 1.38vw;
+}
+.toolbar-meta .tag {
+  color: #526774;
+  font-size: .8em;
+  border-left: 1px solid #afbdc3;
+  padding-left: .85em;
+}
+@media(max-width:960px) {
+  .brandline {
+    font-size: 4.4vw;
+  }
+  .motto {
+    font-size: 1.66vw;
+  }
+  .calendar {
+    flex-direction: column;
+    gap: 0;
+    font-size: 2.1vw;
+  }
+  .bar-inner {
+    min-height: 0;
+  }
+}
+@media(max-width:700px) {
+  .bar-inner {
+    display: block;
+  }
+  .brandline {
+    font-size: 8vw;
+  }
+  .class-id {
+    font-size: 4vw;
+  }
+  .motto {
+    font-size: 3.25vw;
+  }
+  .motto cite {
+    display: block;
+  }
+  .calendar {
+    flex-direction: row;
+    justify-content: space-between;
+    font-size: 4vw;
+    margin-top: 6px;
+  }
+  #school-clock {
+    font-size: 7vw;
+  }
+  .toolbar-meta {
+    font-size: 14px;
+  }
+}
+.bar {
+  background: linear-gradient(112deg,#c4dfd6,#dfebef 62%,#c7dce6);
+  border-bottom: 4px solid transparent;
+  border-image: linear-gradient(90deg,#16654d,#54a38a,#d8ab56,#407392) 1;
+}
+.bar-inner {
+  min-height: 13vh;
+}
+.calendar {
+  gap: 1vw;
+}
+.toolbar-meta {
+  gap: .5em;
+}
+@media(min-width:961px) {
+  .bar .toolbar-meta {
+    flex-direction: column;
+    align-items: flex-start;
+    font-size: 1.21vw;
+    gap: .2em;
+    border-left: 2px solid #8aada5;
+    padding-left: 1.4vw;
+  }
+  .bar .toolbar-meta .tag {
+    border: 0;
+    padding: 0;
+  }
+  .brandline {
+    font-size: 3.85vw;
+  }
+  .calendar {
+    font-size: 1.55vw;
+  }
+}
+@media(max-width:960px) {
+  .bar .toolbar-meta {
+    font-size: 14px;
+    justify-content: center;
+  }
+  .bar-inner {
+    flex-wrap: wrap;
+  }
+}
+.bar {
+  background: linear-gradient(108deg,#f6f1e3 0%,#fdfaf1 42%,#e2eee8 100%);
+  border-image: linear-gradient(90deg,#205942,#a9823d 44%,#81a69b 76%,#406c83) 1;
+}
+.bar .brand {
+  align-items: center;
+  gap: clamp(9px,1.1vw,24px);
+}
+.brand-mark {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  flex: none;
+}
+.version {
+  font-size: clamp(10px,.75vw,14px);
+  color: #476157;
+}
+.brandline {
+  font: 700 clamp(30px,3.52vw,70px)/1.12 "Bank Title","Noto Serif CJK TC","PMingLiU",serif;
+  letter-spacing: .08em;
+  color: #194f3d;
+  gap: .35em;
+}
+.brandline .class-id {
+  color: inherit;
+  font-size: clamp(12px,1.2vw,22px);
+  border-left: 1px solid #a9844b;
+  padding-left: .68em;
+  white-space: nowrap;
+}
+.motto {
+  font-size: clamp(12px,1.12vw,21px);
+  line-height: 1.45;
+}
+.motto cite {
+  white-space: nowrap;
+  margin-left: .55em;
+}
+.bar .toolbar-meta {
+  border-left-color: #b8cfc3;
+}
+.bar-right {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px,1.4vw,28px);
+}
+.logout {
+  justify-content: center;
+  min-height: 44px;
+  padding: .36em .75em;
+  white-space: nowrap;
+  background: #f7fbf8;
+  border: 1px solid #a3b9ac;
+  border-radius: 8px;
+  font-size: clamp(15px,1.06vw,20px);
+}
+@media(max-width:960px) {
+  .bar .toolbar-meta {
+    border: 0;
+  }
+  .bar-right {
+    margin-left: auto;
+  }
+}
+@media(max-width:700px) {
+  .bar-inner {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+  }
+  .bar .brand {
+    grid-column: 1/-1;
+  }
+  .bar .toolbar-meta {
+    font-size: 12px;
+    justify-self: start;
+    gap: 4px;
+  }
+  .bar-right {
+    gap: 6px;
+  }
+  .calendar {
+    font-size: 12px;
+    gap: 5px;
+    margin: 0;
+  }
+  #school-clock {
+    font-size: clamp(16px,4.5vw,25px);
+  }
+  .logout {
+    min-height: 44px;
+    padding: 3px 7px;
+    font-size: 14px;
+  }
+  .motto cite {
+    display: inline;
+    margin-left: 0;
+  }
+}
+@media(max-width:380px) {
+  .bar-right .calendar #school-date {
+    display: none;
+  }
+}
+.brand-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 7px .75em;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+.brand-meta .motto {
+  margin: 0;
+}
+.brand-meta .version {
+  font-size: clamp(12px,.95vw,17px);
+  font-weight: 750;
+  color: #68502f;
+  white-space: nowrap;
+}
+.brandline .class-id {
+  font-size: clamp(20px,1.94vw,36px);
+  font-weight: 800;
+  padding-left: .55em;
+}
+@media(max-width:700px) {
+  .brand-meta {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .brandline .class-id {
+    font-size: 20px;
+  }
+}
+@media(max-width:370px) {
+  .brandline .class-id {
+    font-size: 17px;
+  }
+}
+.bar {
+  position: relative;
+  border: 0;
+  padding-bottom: 4px;
+}
+.bar .bank-mark {
+  animation: bank-mark-breathe 3s ease-in-out infinite;
+}
+.bar::before,.bar::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  pointer-events: none;
+}
+.bar::before {
+  background: linear-gradient(90deg,
+    #205942 0%,#a9823d 16%,#81a69b 31%,#406c83 43%,#205942 50%,
+    #a9823d 66%,#81a69b 81%,#406c83 93%,#205942 100%) 0 0/200% 100%;
+  animation: header-flow 9s linear infinite;
+}
+.bar::after {
+  background: linear-gradient(100deg,transparent 20%,#ffffffa6 50%,transparent 80%) no-repeat;
+  background-size: 26% 100%;
+  opacity: .65;
+  animation: header-shimmer 3.8s ease-in-out infinite;
+}
+@media(prefers-reduced-motion:reduce) {
+  .bar .bank-mark,.bar::before,.bar::after {
+    animation: none;
+  }
+  .bar::after {
+    opacity: 0;
+  }
+}
+.bar .bank-mark {
+  animation: breathe 3s ease-in-out infinite;
+}
+@keyframes header-flow {
+  to {
+    background-position: 100% 0;
+  }
+}
+@keyframes header-shimmer {
+  from {
+    background-position: -35% 0;
+  }
+  to {
+    background-position: 140% 0;
+  }
+}
+.bar .bar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6em;
+}
+.bar .brandline {
+  display: flex;
+  align-items: center;
+}
+.bar .toolbar-meta, .bar .calendar {
+  display: flex;
+  align-items: center;
+  gap: .6em;
+}
+.bar .toolbar-meta {
+  align-items: flex-start;
+}
+.bar .calendar, .bar .toolbar-meta {
+  white-space: nowrap;
+}
+.bar .bank-mark {
+  width: clamp(38px,4.35vw,81px);
+  height: auto;
+  flex: none;
+}
+@media (min-width: 961px) {
+  body:has(#teacher-page:not([hidden])) .bar-inner {
+    min-height: 0;
+    padding-block: 8px;
+  }
+  body:has(#teacher-page:not([hidden])) .bar .brandline {
+    font-size: clamp(31px,3.45vw,66px);
+  }
+  body:has(#teacher-page:not([hidden])) #school-clock {
+    font-size: clamp(36px,4.25vw,82px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar .bank-mark {
+    animation: none;
+  }
+}
+@media (max-width: 700px) {
+  .bar .bar-inner {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    gap: 8px;
+  }
+  .bar .brandline {
+    flex-wrap: wrap;
+  }
+  .bar .bar-right {
+    min-width: 0;
+  }
+}
