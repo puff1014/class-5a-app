@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>知識銀行｜學生 PIN 管理</title>
+  <title>知識銀行｜教師管理</title>
   <link rel="license" href="/jg82-bank/licenses/bank-title-OFL.txt">
   <link rel="stylesheet" href="../bank.css">
   <link rel="stylesheet" href="./teacher.css">
@@ -44,17 +44,22 @@
       <a href="/jg82-bank/">返回知識銀行</a>
     </form>
   </section>
-  <section id="teacher-page" aria-labelledby="teacher-title" hidden>
-    <div class="teacher-heading">
-      <h2 id="teacher-title" tabindex="-1">系統設定</h2>
-      <a href="/jg82-bank/">返回知識銀行</a>
-    </div>
-    <nav class="system-nav controls" id="teacher-workspace-nav" aria-label="知識銀行教師功能">
-      <button type="button" data-market-tab="requests" aria-controls="teacher-market-requests" aria-pressed="false" hidden>獎勵卡申請與核銷</button>
-      <button type="button" data-market-tab="deposits" aria-controls="teacher-market-deposit-panel" aria-pressed="false" hidden>集點本存入審核</button>
-      <button type="button" data-market-tab="calendar" aria-controls="teacher-market-calendar-panel" aria-pressed="false" hidden>學期與上課時間</button>
-      <button id="teacher-pin-open" type="button" aria-controls="teacher-pin-settings" aria-pressed="false">學生帳戶</button>
-    </nav>
+  <section class="teacher-workspace" id="teacher-page" aria-labelledby="teacher-title" hidden>
+    <aside class="teacher-sidebar">
+      <nav class="teacher-nav" id="teacher-workspace-nav" aria-label="知識銀行教師功能">
+        <button type="button" data-market-tab="overview" aria-controls="teacher-market-overview" aria-pressed="false" hidden>管理總覽</button>
+        <button type="button" data-market-tab="deposits" aria-controls="teacher-market-deposit-panel" aria-pressed="false" hidden>儲蓄管理</button>
+        <button type="button" data-market-tab="catalog" aria-controls="teacher-market-catalog" aria-pressed="false" hidden>商店管理</button>
+        <button type="button" data-market-tab="requests" aria-controls="teacher-market-requests" aria-pressed="false" hidden>獎勵核銷</button>
+        <button type="button" data-market-tab="calendar" aria-controls="teacher-market-calendar-panel" aria-pressed="false" hidden>學期與上課時間</button>
+        <button id="teacher-pin-open" type="button" aria-controls="teacher-pin-settings" aria-pressed="false">系統設定</button>
+      </nav>
+    </aside>
+    <div class="teacher-workspace-main">
+      <div class="teacher-heading">
+        <h2 id="teacher-title" tabindex="-1">管理總覽</h2>
+        <a href="/jg82-bank/">返回知識銀行</a>
+      </div>
     <div class="teacher-box" id="teacher-pin-settings" hidden>
       <h3>學生 PIN 管理</h3>
       <p id="pin-help"></p>
@@ -62,9 +67,30 @@
       <p id="empty-roster" hidden>目前查無學生資料。</p>
       <ul class="settings-roster" id="roster"></ul>
     </div>
-    <section class="teacher-box" id="teacher-market" aria-labelledby="teacher-title" hidden>
+    <section id="teacher-market" aria-labelledby="teacher-title" hidden>
       <p id="teacher-market-status" class="market-message" role="status"></p>
-      <section class="teacher-market-panel" id="teacher-market-requests">
+      <section class="teacher-market-panel" id="teacher-market-overview" hidden>
+        <div class="controls teacher-overview-tools">
+          <button class="primary" id="teacher-overview-deposit-link" type="button">集點本存入審核</button>
+          <button id="teacher-overview-reward-link" type="button">獎勵卡申請與核銷</button>
+          <button id="teacher-overview-refresh" type="button">更新總覽</button>
+        </div>
+        <div class="teacher-overview-grid">
+          <section class="teacher-box teacher-review-board" aria-labelledby="teacher-overview-review-title">
+            <header class="teacher-review-heading">
+              <h3 id="teacher-overview-review-title">集點本存入</h3>
+              <span class="status" id="teacher-overview-deposit-count"></span>
+            </header>
+            <div id="teacher-overview-deposits"></div>
+          </section>
+          <section class="teacher-box" aria-labelledby="teacher-overview-summary-title">
+            <h3 id="teacher-overview-summary-title">全班待辦</h3>
+            <dl id="teacher-overview-summary" class="teacher-overview-summary"></dl>
+          </section>
+        </div>
+      </section>
+      <section class="teacher-box teacher-market-panel" id="teacher-market-requests" aria-labelledby="teacher-market-requests-title" hidden>
+        <h3 id="teacher-market-requests-title">獎勵卡申請與核銷</h3>
         <div class="controls market-teacher-toolbar">
           <label>使用日期<input type="date" id="teacher-market-date" required></label>
           <button type="button" id="teacher-market-refresh">更新申請與名額</button>
@@ -78,11 +104,19 @@
           <div id="teacher-market-priority" class="market-catalog"></div>
         </section>
       </section>
-      <section class="teacher-market-panel" id="teacher-market-deposit-panel" hidden>
-        <h4>待審核集點本存入</h4>
+      <section class="teacher-box teacher-market-panel" id="teacher-market-deposit-panel" aria-labelledby="teacher-market-deposit-title" hidden>
+        <h3 id="teacher-market-deposit-title">待審核集點本存入</h3>
         <ul class="teacher-market-list" id="teacher-market-deposits"></ul>
       </section>
-      <section class="teacher-market-panel" id="teacher-market-calendar-panel" hidden>
+      <section class="teacher-box teacher-market-panel" id="teacher-market-catalog" aria-labelledby="teacher-market-catalog-title" hidden>
+        <h3 id="teacher-market-catalog-title">森林市集</h3>
+        <p id="teacher-market-catalog-version"></p>
+        <div class="controls">
+          <button id="check-market-catalog" type="button">核對目前的獎勵卡</button>
+          <span id="market-catalog-result" role="status"></span>
+        </div>
+      </section>
+      <section class="teacher-box teacher-market-panel" id="teacher-market-calendar-panel" hidden>
         <h4>學期結束日</h4>
         <p class="market-note">以學校公告日期為準。購買當學期結束日仍可用卡。</p>
         <div class="market-term-forms" id="teacher-market-terms"></div>
@@ -118,14 +152,9 @@
           <div id="teacher-market-recesses" class="market-calendar-recesses"></div>
           <button class="primary" type="submit">儲存上課日與時間</button>
         </form>
-        <h4>森林市集 V1.0｜15 種獎勵卡</h4>
-        <p class="market-note">先儲存本學期結束日和作息，再核對商品。核對不會變更資料。</p>
-        <div class="controls">
-          <button id="check-market-catalog" type="button">核對 15 種獎勵卡</button>
-          <span id="market-catalog-result" role="status"></span>
-        </div>
       </section>
     </section>
+    </div>
   </section>
 </main>
 <dialog id="pin-dialog" aria-labelledby="pin-title">

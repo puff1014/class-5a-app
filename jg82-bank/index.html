@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>知識銀行｜JG82 六甲</title>
   <link rel="stylesheet" href="./bank.css">
+  <link rel="stylesheet" href="./student-layout.css">
   <script type="module" src="./bank.js"></script>
 </head>
 <body class="bank-student">
@@ -18,9 +19,21 @@
     </svg>
     <div><h1>知識銀行 <span>JG82 六甲</span></h1><p>學如富賈在博收，仰取俯拾無遺籌。 <cite>——蘇軾〈代書答梁先〉</cite></p></div>
   </div>
-  <button type="button" id="logout" hidden>登出</button>
+  <div class="student-header-tools">
+    <div class="student-calendar" aria-hidden="true"><time id="student-date"></time><time id="student-clock"></time></div>
+    <button type="button" id="logout" hidden>登出</button>
+  </div>
 </header>
+<nav class="student-bank-nav" id="bank-nav" aria-label="知識銀行學生功能" hidden>
+  <div class="student-bank-tabs">
+    <button type="button" id="bank-tab-home" data-bank-view="home" aria-controls="workspace"><span data-bank-icon="bank"></span>我的銀行</button>
+    <button type="button" id="open-market" data-bank-view="catalog" aria-controls="market-workspace"><span data-bank-icon="shop"></span>獎勵商店</button>
+    <button type="button" id="bank-tab-rewards" data-bank-view="cards" aria-controls="market-workspace"><span data-bank-icon="gift"></span>我的獎勵</button>
+    <button type="button" id="bank-tab-history" data-bank-view="history" aria-controls="bank-transactions"><span data-bank-icon="history"></span>交易紀錄</button>
+  </div>
+</nav>
 <main>
+  <svg class="student-medal-source" aria-hidden="true" width="0" height="0"><defs><image id="student-medals" width="1921" height="819"/></defs></svg>
   <p id="message" class="alert" role="alert" hidden></p>
   <p id="result" class="result" role="status" hidden></p>
   <section class="panel bank-login" id="entry" aria-labelledby="entry-title">
@@ -40,53 +53,67 @@
     </div>
   </section>
   <section class="panels student-dashboard" id="workspace" aria-labelledby="student-title" hidden>
-    <section class="panel passbook-panel">
-      <div class="section-head">
+    <section class="panel passbook-panel student-passbook">
+      <div class="section-head student-passbook-title">
         <h2 id="student-title" tabindex="-1">我的存簿</h2>
         <button id="refresh" type="button">更新存簿</button>
       </div>
-      <dl class="passbook-summary">
-        <div class="balance"><dt>銀行可用餘額</dt><dd id="balance"></dd></div>
-        <div><dt>目前等級</dt><dd id="student-level"></dd></div>
-        <div><dt>本學年累計成長值</dt><dd id="growth-points"></dd></div>
-      </dl>
+      <div class="student-account-summary">
+        <dl class="balance student-funds"><dt>銀行可用餘額</dt><dd id="balance"><strong id="balance-value"></strong><span> 元</span></dd></dl>
+        <section class="student-growth" aria-labelledby="student-growth-title">
+          <div class="student-growth-overview">
+            <div id="current-medal" class="student-medal"></div>
+            <div>
+              <h3 id="student-growth-title"><span id="student-level"></span> <span id="student-level-name"></span></h3>
+              <p>本學年成長值 <strong id="growth-points"></strong></p>
+              <p id="growth-next"></p>
+            </div>
+          </div>
+          <div class="student-growth-footer">
+            <ol class="student-level-track" id="level-track" aria-label="十級成長路線"></ol>
+            <button type="button" id="open-atlas">查看成長圖鑑</button>
+          </div>
+        </section>
+      </div>
       <section aria-labelledby="wallet-title" class="passbook-wallet">
-        <h3 id="wallet-title">訂正存簿錢幣</h3>
-        <dl class="wallet">
-          <div><dt>金幣</dt><dd><span id="gold"></span> 枚</dd></div>
-          <div><dt>銀幣</dt><dd><span id="silver"></span> 枚</dd></div>
-          <div><dt>銅幣</dt><dd><span id="bronze"></span> 枚</dd></div>
+        <div class="section-head student-wallet-head">
+          <h3 id="wallet-title">訂正存簿</h3>
+          <div class="controls">
+            <button id="open-deposit" type="button"><span data-bank-icon="deposit"></span>集點本存入</button>
+            <button id="open-exchange" type="button"><span data-bank-icon="exchange"></span>金銀幣兌換</button>
+          </div>
+        </div>
+        <p class="market-note student-exchange-note" id="student-exchange-note" hidden>金銀幣兌換目前尚未開放。</p>
+        <dl class="wallet student-coins">
+          <div><img src="./student-art/gold.webp" alt="" width="150" height="150"><dt>金幣</dt><dd><strong id="gold"></strong> 枚</dd></div>
+          <div><img src="./student-art/silver.webp" alt="" width="150" height="150"><dt>銀幣</dt><dd><strong id="silver"></strong> 枚</dd></div>
+          <div><img src="./student-art/bronze.webp" alt="" width="150" height="150"><dt>銅幣</dt><dd><strong id="bronze"></strong> 枚</dd></div>
         </dl>
       </section>
-      <section class="exchange" aria-labelledby="exchange-title" id="exchange-panel" hidden>
-        <h3 id="exchange-title">金銀幣兌換</h3>
-        <p id="exchange-rates">金幣 1 枚換 100 元，銀幣 1 枚換 10 元。銅幣留在學習拼圖。</p>
-        <form id="exchange">
-          <div class="exchange-inputs">
-            <label>兌換金幣（枚）<input name="gold" type="number" min="0" step="1" value="0" required></label>
-            <label>兌換銀幣（枚）<input name="silver" type="number" min="0" step="1" value="0" required></label>
-          </div>
-          <p class="exchange-preview" id="preview"></p>
-          <div class="controls">
-            <button type="button" id="all-coins">填入全部金銀幣</button>
-            <button class="primary" type="submit">確認兌換</button>
-          </div>
-        </form>
-      </section>
-      <div class="passbook-actions controls" id="passbook-actions" hidden>
-        <button type="button" id="open-deposit">集點本存入</button>
-      </div>
     </section>
-    <div class="passbook-sidebar">
-      <button type="button" class="market-stall" id="open-market" aria-label="進入森林市集" disabled>
-        <span class="stall-sign">森林市集</span>
-        <span class="stall-access" id="stall-access">查看獎勵卡與我的獎勵</span>
-      </button>
-      <section class="panel" id="bank-history-panel" aria-labelledby="history-title">
-        <h3 id="history-title">最近交易</h3>
+    <div class="passbook-sidebar student-passbook-sidebar">
+      <section class="panel student-recent" id="bank-history-panel" aria-labelledby="history-title">
+        <div class="section-head student-side-title">
+          <h3 id="history-title"><span data-bank-icon="history"></span>最近交易</h3>
+          <button type="button" id="view-all-transactions">查看全部 <span aria-hidden="true">›</span></button>
+        </div>
         <div id="exchange-history"></div>
       </section>
+      <section class="panel student-reward-summary" aria-labelledby="reward-summary-title">
+        <div class="section-head student-side-title">
+          <h3 id="reward-summary-title"><span data-bank-icon="gift"></span>我的獎勵<span id="student-reward-count"></span></h3>
+          <button type="button" id="view-rewards">查看獎勵 <span aria-hidden="true">›</span></button>
+        </div>
+        <div id="student-reward-preview" class="student-reward-ticket"></div>
+      </section>
     </div>
+  </section>
+  <section class="panel student-transaction-page" id="bank-transactions" aria-labelledby="bank-transactions-title" hidden>
+    <div class="section-head">
+      <h2 id="bank-transactions-title" tabindex="-1">交易紀錄</h2>
+      <button type="button" id="refresh-transactions">更新紀錄</button>
+    </div>
+    <div id="bank-transaction-history"></div>
   </section>
   <section class="panel" id="market-workspace" aria-labelledby="market-title" hidden>
     <div class="section-head">
@@ -95,6 +122,34 @@
     </div>
     <div id="market-content"></div>
   </section>
+  <dialog aria-labelledby="exchange-title" id="exchange-panel" class="student-exchange-dialog">
+    <div class="dialog-head">
+      <h2 id="exchange-title">金銀幣兌換</h2>
+      <form method="dialog"><button type="submit" id="close-exchange">關閉</button></form>
+    </div>
+    <div class="dialog-body">
+      <p id="exchange-rates">金幣 1 枚換 100 元，銀幣 1 枚換 10 元。銅幣留在學習拼圖。</p>
+      <form id="exchange">
+        <div class="exchange-inputs">
+          <label>兌換金幣（枚）<input name="gold" type="number" min="0" step="1" value="0" required></label>
+          <label>兌換銀幣（枚）<input name="silver" type="number" min="0" step="1" value="0" required></label>
+        </div>
+        <p class="exchange-preview" id="preview"></p>
+        <p class="alert" id="exchange-error" role="alert" hidden></p>
+        <div class="controls">
+          <button type="button" id="all-coins">填入全部金銀幣</button>
+          <button class="primary" type="submit">確認兌換</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+  <dialog aria-labelledby="atlas-title" id="growth-atlas" class="student-atlas">
+    <div class="dialog-head">
+      <h2 id="atlas-title">成長圖鑑</h2>
+      <form method="dialog"><button type="submit">關閉</button></form>
+    </div>
+    <ol class="dialog-body student-atlas-grid" id="atlas-grid"></ol>
+  </dialog>
 </main>
 </body>
 </html>

@@ -1,0 +1,314 @@
+@font-face {
+  font-family: "Bank Title";
+  src: url("./teacher/bank-title.woff") format("woff");
+  font-weight: 700;
+  font-display: swap;
+}
+
+.bank-student {
+  --bank-paper: #eaf0f3;
+  --bank-green: #195541;
+  --bank-blue: #215470;
+  --bank-brick: #ae4921;
+  --bank-gold: #f6c34b;
+  background: var(--bank-paper);
+}
+.bank-student .bar {padding: 8px clamp(14px, 2.05vw, 40px) 13px}
+.bank-student h1 {
+  font: 700 clamp(31px, 3.6vw, 66px)/1.13 "Bank Title", "Noto Serif CJK TC", PMingLiU, serif;
+  letter-spacing: .055em;
+}
+.bank-student h1 span {margin-left: .35em; color: inherit}
+.bank-student main {width: min(1900px, 100%); max-width: none}
+.student-header-tools, .student-calendar {display: flex; align-items: center; gap: clamp(9px, 1vw, 20px)}
+.student-calendar {font-weight: 750; white-space: nowrap}
+#student-clock {font: 750 clamp(30px, 4.4vw, 83px)/1 Georgia, serif; color: #194f3d; font-variant-numeric: tabular-nums}
+.student-header-tools button {white-space: nowrap; background: #f7fbf8}
+.student-medal-source {position: absolute; overflow: hidden; pointer-events: none}
+
+.student-bank-nav {padding: 9px clamp(12px, 2.05vw, 40px) 0; background: #e4edef; border-bottom: 3px solid #1b5944}
+.student-bank-tabs {display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; width: min(100%, 980px)}
+.student-bank-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45em;
+  min-width: 0;
+  min-height: clamp(48px, 4.25vw, 72px);
+  padding: 8px 9px;
+  border: 0;
+  border-radius: 13px 13px 0 0;
+  color: #fff;
+  font-size: clamp(15px, 1.55vw, 29px);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.student-bank-tabs [data-bank-view=home] {background: #16634b}
+.student-bank-tabs [data-bank-view=catalog] {background: #2469ac}
+.student-bank-tabs [data-bank-view=cards] {background: #a13e68}
+.student-bank-tabs [data-bank-view=history] {background: #6953a1}
+.student-bank-tabs [aria-current=page] {box-shadow: inset 0 4px #ffe09a; text-decoration: underline; text-underline-offset: .22em}
+.bank-student [data-bank-icon] {display: inline-flex; flex: none}
+.bank-student [data-bank-icon] svg {width: 1.1em; height: 1.1em}
+
+.student-dashboard {
+  grid-template-columns: minmax(0, 1.84fr) minmax(0, 1fr);
+  gap: clamp(14px, 2vw, 33px);
+  align-items: stretch;
+}
+.student-passbook {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 15px;
+  box-shadow: 0 4px 14px #22473317;
+}
+.student-passbook-title {margin: 0; padding: 12px clamp(14px, 1.6vw, 28px); min-height: 71px; background: var(--bank-green); color: #fff}
+.student-passbook-title h2 {color: #fff; overflow-wrap: anywhere}
+.student-passbook-title button {background: #f5faf5; border-color: #b8d2c3; font-size: .85em}
+.student-account-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr);
+  gap: clamp(11px, 1.15vw, 19px);
+  padding: clamp(12px, 1.3vw, 23px) clamp(14px, 1.55vw, 26px);
+}
+.student-account-summary .student-funds {
+  align-content: center;
+  margin: 0;
+  min-height: clamp(155px, 14.8vw, 235px);
+  padding: 14px clamp(12px, 1.45vw, 25px);
+  border-top: 4px solid #bc8531;
+  border-radius: 13px;
+  font-weight: 760;
+}
+.student-funds dd {overflow-wrap: anywhere; line-height: 1.15}
+.student-funds dd strong {
+  font: 750 clamp(33px, 4.5vw, 80px)/1.03 Georgia, serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.055em;
+}
+.student-growth {
+  display: grid;
+  min-width: 0;
+  align-content: center;
+  gap: clamp(8px, 1vw, 16px);
+  padding: clamp(12px, 1.15vw, 19px);
+  background: #ebf3ee;
+  border: 1px solid #c9dad0;
+  border-top: 4px solid #51806c;
+  border-radius: 13px;
+}
+.student-growth-overview {display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: clamp(10px, 1.05vw, 18px)}
+.student-growth-overview h3 {margin: 0 0 4px; color: #184b39; font-size: clamp(18px, 1.55vw, 29px); overflow-wrap: anywhere}
+.student-growth-overview p {margin: 2px 0 0; color: #315a49; font-size: .87em; overflow-wrap: anywhere}
+.student-medal {width: clamp(70px, 8.5vw, 148px)}
+.student-badge-art {display: block; width: 100%; aspect-ratio: 1; clip-path: ellipse(50% 50%)}
+.student-growth-footer {display: flex; align-items: center; gap: clamp(8px, .85vw, 16px)}
+.student-growth-footer button {
+  flex: none;
+  background: #f4e4b5;
+  color: #604514;
+  border-color: #c79c53;
+  font-size: clamp(12px, 1vw, 17px);
+}
+.student-level-track {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  flex: 1;
+  color: #355a4b;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  isolation: isolate;
+}
+.student-level-track::before {
+  position: absolute;
+  z-index: -1;
+  top: 5px;
+  right: 5%;
+  left: 5%;
+  height: 3px;
+  content: '';
+  background: linear-gradient(90deg, #986316 var(--achieved), #9aafa6 var(--achieved));
+}
+.student-level-track li {text-align: center; font-size: clamp(10px, .85vw, 16px)}
+.student-level-track li::before {
+  display: block;
+  width: 11px;
+  height: 11px;
+  margin: 0 auto 2px;
+  border: 2px solid #768e83;
+  border-radius: 50%;
+  background: #edf5f2;
+  content: '';
+}
+.student-level-track .achieved::before {background: #986316; border-color: #986316}
+.student-level-track [aria-current=step] {color: #70410b; font-weight: 830}
+.student-level-track [aria-current=step]::before {border-color: #edf5f2; outline: 2px solid #986316}
+
+.student-passbook .passbook-wallet {
+  flex: 1;
+  padding: clamp(12px, 1vw, 18px) clamp(14px, 1.55vw, 26px);
+  background: #f6faf8;
+}
+.student-wallet-head h3 {margin: 0; font-weight: 820}
+.student-wallet-head button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45em;
+  min-height: clamp(44px, 3.95vw, 65px);
+  padding: 8px clamp(12px, 1.1vw, 19px);
+  border: 0;
+  border-radius: 11px;
+  font-size: clamp(15px, 1.45vw, 25px);
+  white-space: nowrap;
+}
+#open-deposit {color: #fff; background: var(--bank-brick)}
+#open-exchange {color: #422b08; background: var(--bank-gold)}
+.student-exchange-note {margin: 0 0 8px}
+.student-coins {gap: clamp(7px, 1.05vw, 18px); margin: 0}
+.student-coins > div {
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-rows: auto auto;
+  place-content: center;
+  column-gap: clamp(6px, 1.2vw, 22px);
+  min-height: clamp(105px, 11.15vw, 185px);
+  min-width: 0;
+  border: 1px solid #e1d0a3;
+  border-radius: 14px;
+  color: #1b4438;
+  background: #f0e6c9;
+}
+.student-coins > div:nth-child(2) {background: #e4e9ed; border-color: #cdd7df; color: #213e38}
+.student-coins > div:nth-child(3) {background: #f0e2d7; border-color: #e1cbb9; color: #51392d}
+.student-coins img {grid-row: 1 / 3; align-self: center; width: clamp(40px, 6.2vw, 100px); height: auto}
+.student-coins dt {grid-area: 1 / 2; align-self: end; font-weight: 780}
+.student-coins dd {grid-area: 2 / 2; align-self: start; white-space: nowrap; font-size: clamp(10px, 1.1vw, 18px)}
+.student-coins dd strong {font: 750 clamp(21px, 3.4vw, 57px)/1 Georgia, serif; font-variant-numeric: tabular-nums}
+
+.student-passbook-sidebar {grid-template-rows: minmax(0, 1.5fr) minmax(0, 1fr); gap: clamp(13px, 1.45vw, 24px)}
+.student-passbook-sidebar > section {min-width: 0}
+.student-passbook-sidebar .student-side-title {margin: 0}
+.student-side-title h3 {display: inline-flex; align-items: center; gap: .45em; margin: 0; font-size: clamp(20px, 1.65vw, 30px); color: inherit}
+.student-side-title button {background: transparent; border: 0; color: inherit; padding: 4px; white-space: nowrap; font-size: .88em}
+.student-recent {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border: 2px solid #296084;
+  border-radius: 0;
+  background: #f4f9fd;
+  color: #234960;
+}
+.student-recent .student-side-title {padding: 11px clamp(12px, 1.45vw, 24px); min-height: 67px; color: #fff; background: var(--bank-blue)}
+#exchange-history {display: grid; flex: 1; padding: 0 clamp(12px, 1.45vw, 24px); align-content: center}
+#exchange-history:has(.student-ledger-row) {grid-auto-rows: minmax(57px, 1fr)}
+.student-ledger-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  align-items: center;
+  border-bottom: 1px dashed #afc1cd;
+  padding: 11px 0;
+}
+.student-ledger-row:last-child {border-bottom: 0}
+.student-ledger-row time {color: #587589; white-space: nowrap; font-size: .83em}
+.student-ledger-row > span {font-weight: 780; overflow-wrap: anywhere}
+.student-ledger-row strong {white-space: nowrap}
+.student-credit {color: #126e54}
+.student-debit {color: #9c3950}
+.student-reward-summary {
+  display: flex;
+  flex-direction: column;
+  min-height: 165px;
+  padding: 7px clamp(12px, 1.45vw, 24px) clamp(12px, 1.15vw, 20px);
+  color: #66441e;
+  border-color: #d6b582;
+  background: #f3e6cc;
+}
+.student-reward-ticket {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 12px clamp(10px, 1.25vw, 20px);
+  border-radius: 9px;
+  background: #fffcf7;
+}
+.student-reward-ticket strong {font-size: clamp(17px, 1.45vw, 25px); overflow-wrap: anywhere}
+.student-reward-stamp {
+  flex: none;
+  color: #1c624d;
+  border: 3px double #41806f;
+  border-radius: 5px;
+  padding: 5px 8px;
+  font-size: clamp(13px, 1.15vw, 23px);
+  transform: rotate(-5deg);
+}
+
+.student-transaction-page {border-color: #c8bedc; background: #faf8fd}
+.student-transaction-page h2 {color: #574486}
+#bank-transaction-history .student-ledger-row {grid-template-columns: minmax(120px, auto) minmax(0, 1fr) auto minmax(125px, auto)}
+#bank-transaction-history small {text-align: right; color: #675e75}
+#market-workspace[data-section=catalog] {border-color: #b3cde2}
+#market-workspace[data-section=catalog] #market-title {color: #235f97}
+#market-workspace[data-section=cards] {border-color: #ddbdcd; background: #fffbfd}
+#market-workspace[data-section=cards] #market-title {color: #923b62}
+#market-workspace[data-section=deposits] #market-title {color: #953e21}
+#market-workspace .market-section > h3 {display: none}
+
+.student-exchange-dialog .dialog-head {background: #f1c05b; color: #422b08}
+.student-exchange-dialog .dialog-head h2 {color: inherit}
+.student-exchange-dialog #exchange-rates {margin-bottom: 10px}
+.student-atlas {width: min(1000px, calc(100% - 28px))}
+.student-atlas-grid {
+  display: grid;
+  grid-template-columns: repeat(5,minmax(0,1fr));
+  gap: 12px;
+  margin: 0;
+  list-style: none;
+}
+.student-atlas-grid li {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  padding: 10px;
+  text-align: center;
+  border: 1px solid #c9dad0;
+  border-radius: 8px;
+  background: #edf5ef;
+}
+.student-atlas-grid .student-badge-art {max-width: 116px}
+.student-atlas-grid .locked .student-badge-art {filter: grayscale(1); opacity: .65}
+.student-atlas-grid [aria-current=step] {border-color: #ad8431; box-shadow: inset 0 0 0 1px #ad8431}
+
+@media (max-width: 900px) {
+  .student-calendar time:first-child {display: none}
+  .student-dashboard {grid-template-columns: 1fr}
+  .student-passbook-sidebar {grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-rows: auto}
+  .student-side-title h3 {font-size: clamp(16px, 2.4vw, 23px)}
+}
+@media (max-width: 570px) {
+  .bank-student .bar {gap: 8px 14px}
+  .student-calendar {display: none}
+  .student-header-tools button {min-height: 38px}
+  .student-bank-tabs {grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px}
+  .student-bank-tabs button {padding-inline: 5px; border-radius: 8px 8px 0 0; white-space: normal}
+  .student-account-summary {grid-template-columns: 1fr}
+  .student-account-summary .student-funds {min-height: 0}
+  .student-wallet-head {align-items: start}
+  .student-wallet-head .controls {display: flex; width: 100%; gap: 6px}
+  .student-wallet-head button {flex: 1; padding-inline: 5px; font-size: clamp(12px, 3.5vw, 16px)}
+  .student-coins > div {grid-template-columns: 1fr; grid-template-rows: auto auto auto; justify-items: center; min-height: 0}
+  .student-coins img,.student-coins dt,.student-coins dd {grid-area: auto}
+  .student-passbook-sidebar {grid-template-columns: 1fr}
+  #bank-transaction-history .student-ledger-row {grid-template-columns: minmax(0,1fr) auto; row-gap: 3px}
+  #bank-transaction-history .student-ledger-row time {grid-row: 2}
+  .student-atlas-grid {grid-template-columns: repeat(2,minmax(0,1fr))}
+}

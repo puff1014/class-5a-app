@@ -9,7 +9,7 @@ const cardStatus = {
 };
 const depositStatus = {pending:'待老師確認',approved:'已存入',returned:'已退回'};
 const marketSections = [
-  ['catalog','獎勵卡'],['cards','我的獎勵'],['deposits','集點本存入'],['history','市集交易紀錄'],
+  ['catalog','獎勵卡'],['cards','我的獎勵'],['deposits','集點本存入'],
 ];
 const pageSize = 6;
 const benefitLabels = {lunchServing:'盛菜',homeworkSubmission:'作業繳交',homeworkGrading:'作業批改'};
@@ -73,7 +73,7 @@ function emptyRow(text) {
   return element('li',text,'empty');
 }
 
-export function createMarketView(root, seat, refreshBank, expireSession) {
+export function createMarketView(root, seat, refreshBank, expireSession, updateBankSummary) {
   let revision = 0;
   let busy = false;
   let pending;
@@ -94,7 +94,6 @@ export function createMarketView(root, seat, refreshBank, expireSession) {
   pagination.setAttribute('aria-label','獎勵卡分頁');
   const cards = element('div',null,'market-catalog');
   const usageSummary = element('div',null,'market-quota');
-  const history = element('ul',null,'market-history');
   const depositHistory = element('ul',null,'market-history');
   const depositForm = element('form',null,'market-deposit-form');
   const depositAmount = element('input');
@@ -108,8 +107,6 @@ export function createMarketView(root, seat, refreshBank, expireSession) {
   const depositButton = element('button','送出存入申請','primary');
   depositButton.type = 'submit';
   depositForm.append(depositLabel,depositButton);
-  const navigation = element('nav',null,'market-tabs controls');
-  navigation.setAttribute('aria-label','森林市集');
   const refreshButton = button('更新市集',()=>perform(async()=>{},'已更新市集。'));
   const sections = new Map();
   for (const [key,label] of marketSections) {
@@ -119,15 +116,11 @@ export function createMarketView(root, seat, refreshBank, expireSession) {
     heading.id = panel.id+'-title';
     panel.setAttribute('aria-labelledby',heading.id);
     panel.append(heading);
-    const tab = button(label,()=>showSection(key));
-    tab.setAttribute('aria-controls',panel.id);
-    navigation.append(tab);
-    sections.set(key,{tab,panel});
+    sections.set(key,panel);
   }
-  sections.get('catalog').panel.append(element('p','每月 1 日零時依臺北時間開始計算新額度，已購卡片可保留至原學期結束。','market-note'),catalog,pagination);
-  sections.get('cards').panel.append(element('p','老師確認後，實際取得權益時才核銷。學期結束後，未使用的卡片會失效並留在紀錄。','market-note'),usageSummary,cards);
-  sections.get('deposits').panel.append(element('p','老師核准後才入帳，並增加累計成長值。','market-note'),depositForm,depositHistory);
-  sections.get('history').panel.append(history);
+  sections.get('catalog').append(element('p','每月 1 日零時依臺北時間開始計算新額度，已購卡片可保留至原學期結束。','market-note'),catalog,pagination);
+  sections.get('cards').append(element('p','老師確認後，實際取得權益時才核銷。學期結束後，未使用的卡片會失效並留在紀錄。','market-note'),usageSummary,cards);
+  sections.get('deposits').append(element('p','老師核准後才入帳，並增加累計成長值。','market-note'),depositForm,depositHistory);
   const modal = element('dialog');
   modal.setAttribute('aria-labelledby','market-dialog-title');
   const modalTitle = element('h3');
@@ -144,14 +137,13 @@ export function createMarketView(root, seat, refreshBank, expireSession) {
   dialogActions.append(cancel,confirm);
   dialogForm.append(dialogFields,dialogError,dialogActions);
   modal.append(modalTitle,modalText,dialogForm);
-  root.append(metrics,navigation,refreshButton,message,...[...sections.values()].map(section=>section.panel),modal);
+  root.append(metrics,refreshButton,message,...sections.values(),modal);
   showSection(currentSection);
 
   function showSection(key) {
     currentSection = key;
-    for (const [name,{panel,tab}] of sections) {
+    for (const [name,panel] of sections) {
       panel.hidden = name !== key;
-      tab.setAttribute('aria-pressed',String(name === key));
     }
   }
 
@@ -360,16 +352,7 @@ export function createMarketView(root, seat, refreshBank, expireSession) {
     renderOwned(market.cards);
     renderUsage(usage);
     renderDepositHistory(deposits.requests);
-    const names = new Map(market.catalog.map(item=>[item.id,item.name]));
-    for (const card of market.cards) names.set(card.id,card.name);
-    history.replaceChildren(...market.transactions.map(row=>{
-      const entry = element('li',null,'market-history-row');
-      entry.append(element('span',timeLabel(row.createdAt)),
-        element('strong',row.name??names.get(row.cardId)??names.get(row.productId)??row.productId),
-        element('span','−'+money.format(row.price)+' 元'));
-      return entry;
-    }));
-    if (!market.transactions.length) history.append(emptyRow('目前沒有市集交易紀錄。'));
+    updateBankSummary(market);
   }
 
   async function perform(task,notice='') {
@@ -416,10 +399,10 @@ export function createMarketView(root, seat, refreshBank, expireSession) {
   };
 
   return {
-    open(section) {
+    open(section,{refresh=true}={}) {
       if (sections.has(section)) showSection(section);
       root.hidden = false;
-      return perform(()=>{});
+      if (refresh) return perform(()=>{});
     },
     clear() {
       ++revision;
