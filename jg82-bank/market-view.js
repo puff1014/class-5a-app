@@ -379,6 +379,7 @@ export function createMarketView(root, seat, refreshBank, expireSession) {
     const current = ++revision;
     try {
       await task();
+      if (current!==revision) return;
       await refresh(current);
       if (current===revision) message.textContent = notice;
     } catch (error) {
@@ -415,7 +416,11 @@ export function createMarketView(root, seat, refreshBank, expireSession) {
   };
 
   return {
-    open() {root.hidden = false;return perform(()=>{});},
+    open(section) {
+      if (sections.has(section)) showSection(section);
+      root.hidden = false;
+      return perform(()=>{});
+    },
     clear() {
       ++revision;
       if (modal.open) modal.close();

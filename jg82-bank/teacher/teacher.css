@@ -94,7 +94,6 @@
 
 .teacher-shell .system-nav.controls {display:flex}
 #teacher-market {--task-ink:#245542;--task-pale:#eef6ef;--task-border:#c4d8ca}
-#teacher-market .market-tabs {margin-bottom:2px}
 .teacher-market-panel {display:grid;gap:9px}
 .teacher-market-panel h4 {margin-top:8px}
 .market-teacher-toolbar,.market-calendar-mode {align-items:flex-end}

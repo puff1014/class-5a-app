@@ -136,3 +136,33 @@ dialog::backdrop{background:#16352985}
 .market-section .market-item {gap:4px;padding:9px 11px}
 .market-section .market-item details {margin-block:1px}
 .market-section .market-item>button {margin-top:1px}
+
+.bank-login {width:min(540px,100%);margin:clamp(24px,6vh,70px) auto}
+.bank-entry-roles {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
+.bank-login #signin {max-width:none;margin:18px 0 0}
+.bank-entry-roles :is(button,a) {display:flex;align-items:center;justify-content:center;min-height:56px;text-align:center}
+.bank-login #initial-pin-note {margin:0;color:#4a6454;font-size:.87em}
+.bank-login #seat-label {font-weight:720}
+.student-dashboard {grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
+.passbook-panel h3,.passbook-sidebar h3 {margin:0 0 7px;color:#194e3b;font-size:1.15em}
+.passbook-summary {display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,.72fr) minmax(0,1fr);gap:8px;margin:14px 0}
+.passbook-summary>div {min-width:0;display:grid;gap:3px;align-content:center;padding:10px 12px;border-radius:9px;border:1px solid #cfddd2;background:#edf5ee}
+.passbook-summary .balance {margin:0;border-color:#e6d3a8;background:#f9f2df;color:#574326}
+.passbook-summary dt {font-size:.86em;font-weight:720}
+.passbook-summary dd {font-size:clamp(18px,2.15vw,31px);font-weight:810;line-height:1.25;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.passbook-wallet {padding-top:10px;border-top:1px solid #dbe6df}
+.passbook-actions {margin-top:12px}
+.passbook-sidebar {display:grid;gap:12px}
+.market-stall {overflow:hidden;display:grid;justify-items:center;gap:9px;padding:0 14px 15px;border:1px solid #aabdae;border-radius:14px;background:#f6f3e5;color:#194e3b}
+.market-stall::before {content:"";width:calc(100% + 28px);height:18px;background:repeating-linear-gradient(90deg,#245441 0 26px,#5d7960 26px 52px);border-bottom:2px solid #c7974e}
+.market-stall:hover:not(:disabled) {border-color:#276247;background:#f7f2dd}
+.market-stall:disabled {cursor:default}
+.stall-sign {display:block;border:1px solid #c19855;border-radius:8px;background:#215744;color:#fff6dc;padding:6px 22px;font-size:clamp(23px,2.3vw,36px);font-weight:820}
+.stall-access {font-size:.91em;font-weight:700}
+#market-workspace .section-head {margin-bottom:14px}
+@media (max-width:800px) {.student-dashboard {grid-template-columns:1fr}}
+@media (max-width:440px) {
+  .bank-entry-roles {gap:8px}
+  .passbook-summary {grid-template-columns:1fr 1fr}
+  .passbook-summary .balance {grid-column:1/-1}
+}

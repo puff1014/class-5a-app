@@ -49,24 +49,20 @@
       <h2 id="teacher-title" tabindex="-1">系統設定</h2>
       <a href="/jg82-bank/">返回知識銀行</a>
     </div>
-    <nav class="system-nav controls" aria-label="知識銀行教師功能">
-      <button id="teacher-pin-open" type="button" aria-controls="teacher-pin-settings" aria-pressed="true">學生帳戶</button>
-      <button id="teacher-market-open" type="button" aria-controls="teacher-market" aria-pressed="false" hidden>森林市集</button>
+    <nav class="system-nav controls" id="teacher-workspace-nav" aria-label="知識銀行教師功能">
+      <button type="button" data-market-tab="requests" aria-controls="teacher-market-requests" aria-pressed="false" hidden>獎勵卡申請與核銷</button>
+      <button type="button" data-market-tab="deposits" aria-controls="teacher-market-deposit-panel" aria-pressed="false" hidden>集點本存入審核</button>
+      <button type="button" data-market-tab="calendar" aria-controls="teacher-market-calendar-panel" aria-pressed="false" hidden>學期與上課時間</button>
+      <button id="teacher-pin-open" type="button" aria-controls="teacher-pin-settings" aria-pressed="false">學生帳戶</button>
     </nav>
-    <div class="teacher-box" id="teacher-pin-settings">
+    <div class="teacher-box" id="teacher-pin-settings" hidden>
       <h3>學生 PIN 管理</h3>
       <p id="pin-help"></p>
       <p id="pin-result" class="result" role="status" hidden></p>
       <p id="empty-roster" hidden>目前查無學生資料。</p>
       <ul class="settings-roster" id="roster"></ul>
     </div>
-    <section class="teacher-box" id="teacher-market" aria-labelledby="teacher-market-title" hidden>
-      <h3 id="teacher-market-title">森林市集</h3>
-      <nav class="market-tabs controls" id="teacher-market-nav" aria-label="森林市集教師功能">
-        <button type="button" data-market-tab="requests" aria-controls="teacher-market-requests">獎勵卡申請與核銷</button>
-        <button type="button" data-market-tab="deposits" aria-controls="teacher-market-deposit-panel">集點本存入審核</button>
-        <button type="button" data-market-tab="calendar" aria-controls="teacher-market-calendar-panel">學期與上課時間</button>
-      </nav>
+    <section class="teacher-box" id="teacher-market" aria-labelledby="teacher-title" hidden>
       <p id="teacher-market-status" class="market-message" role="status"></p>
       <section class="teacher-market-panel" id="teacher-market-requests">
         <div class="controls market-teacher-toolbar">

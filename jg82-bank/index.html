@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-Hant-TW">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -7,11 +7,10 @@
   <link rel="stylesheet" href="./bank.css">
   <script type="module" src="./bank.js"></script>
 </head>
-<body>
-<div id="bank-account-view">
+<body class="bank-student">
 <header class="bar">
   <div class="brand">
-    <svg class="bank-mark" viewBox="0 0 24 24" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <svg class="bank-mark" viewBox="0 0 24 24" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
       <path d="M3 10h18L12 4 3 10Z" fill="#eac470" stroke="#966422"/>
       <path d="M5 13v5m5-5v5m4-5v5m5-5v5" stroke="#268478" stroke-width="2.45"/>
       <path d="M3 21h18" stroke="#3984a2" stroke-width="2"/>
@@ -19,40 +18,49 @@
     </svg>
     <div><h1>知識銀行 <span>JG82 六甲</span></h1><p>學如富賈在博收，仰取俯拾無遺籌。 <cite>——蘇軾〈代書答梁先〉</cite></p></div>
   </div>
-  <div class="controls">
-    <a class="bank-link" id="wallet-return" href="./" hidden>返回知識銀行</a>
-    <a class="bank-link" id="teacher-entry" href="./teacher/" hidden>教師登入</a>
-    <button type="button" id="logout" hidden>登出</button>
-  </div>
+  <button type="button" id="logout" hidden>登出</button>
 </header>
 <main>
   <p id="message" class="alert" role="alert" hidden></p>
   <p id="result" class="result" role="status" hidden></p>
-  <section class="panel" id="signin" aria-labelledby="signin-title" hidden>
-    <h2 id="signin-title">學生登入</h2>
-    <p id="initial-pin-note"></p>
-    <p>選擇座號</p>
-    <div id="seats" aria-label="座號"></div>
-    <form id="login">
-      <label>四位數 PIN <input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required></label>
-      <button class="primary" type="submit">登入知識銀行</button>
-    </form>
+  <section class="panel bank-login" id="entry" aria-labelledby="entry-title">
+    <h2 id="entry-title">登入知識銀行</h2>
+    <div class="bank-entry-roles" aria-label="登入身分">
+      <button class="primary" id="student-entry" type="button" aria-controls="signin">學生登入</button>
+      <a class="bank-link" id="teacher-entry" href="./teacher/">教師登入</a>
+    </div>
+    <div id="signin" aria-labelledby="student-entry">
+      <p id="seat-label">選擇座號</p>
+      <div id="seats" role="group" aria-labelledby="seat-label"></div>
+      <form id="login">
+        <label>四位數 PIN <input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required aria-describedby="initial-pin-note"></label>
+        <p id="initial-pin-note"></p>
+        <button class="primary" type="submit" disabled>登入知識銀行</button>
+      </form>
+    </div>
   </section>
-  <section class="panels" id="workspace" aria-label="學生存簿" hidden>
-    <section class="panel">
-      <h2 id="student-title">銀行存簿</h2>
-      <div class="balance" id="bank-balance"><span>銀行可用餘額</span><strong id="balance"></strong></div>
-      <button class="primary" id="open-market" type="button" hidden>森林市集</button>
-      <section class="exchange" aria-labelledby="exchange-title">
-        <div class="section-head">
-          <h2 id="exchange-title">金銀幣兌換</h2>
-        </div>
-        <p id="exchange-rates">金幣 1 枚換 100 元，銀幣 1 枚換 10 元。銅幣留在學習拼圖。</p>
+  <section class="panels student-dashboard" id="workspace" aria-labelledby="student-title" hidden>
+    <section class="panel passbook-panel">
+      <div class="section-head">
+        <h2 id="student-title" tabindex="-1">我的存簿</h2>
+        <button id="refresh" type="button">更新存簿</button>
+      </div>
+      <dl class="passbook-summary">
+        <div class="balance"><dt>銀行可用餘額</dt><dd id="balance"></dd></div>
+        <div><dt>目前等級</dt><dd id="student-level"></dd></div>
+        <div><dt>本學年累計成長值</dt><dd id="growth-points"></dd></div>
+      </dl>
+      <section aria-labelledby="wallet-title" class="passbook-wallet">
+        <h3 id="wallet-title">訂正存簿錢幣</h3>
         <dl class="wallet">
-          <div><dt>金幣</dt><dd id="gold"></dd></div>
-          <div><dt>銀幣</dt><dd id="silver"></dd></div>
-          <div><dt>銅幣</dt><dd id="bronze"></dd></div>
+          <div><dt>金幣</dt><dd><span id="gold"></span> 枚</dd></div>
+          <div><dt>銀幣</dt><dd><span id="silver"></span> 枚</dd></div>
+          <div><dt>銅幣</dt><dd><span id="bronze"></span> 枚</dd></div>
         </dl>
+      </section>
+      <section class="exchange" aria-labelledby="exchange-title" id="exchange-panel" hidden>
+        <h3 id="exchange-title">金銀幣兌換</h3>
+        <p id="exchange-rates">金幣 1 枚換 100 元，銀幣 1 枚換 10 元。銅幣留在學習拼圖。</p>
         <form id="exchange">
           <div class="exchange-inputs">
             <label>兌換金幣（枚）<input name="gold" type="number" min="0" step="1" value="0" required></label>
@@ -65,27 +73,28 @@
           </div>
         </form>
       </section>
+      <div class="passbook-actions controls" id="passbook-actions" hidden>
+        <button type="button" id="open-deposit">集點本存入</button>
+      </div>
     </section>
-    <section class="panel" id="bank-history-panel" aria-labelledby="history-title">
-      <div class="section-head"><h2 id="history-title">兌換紀錄</h2><button id="refresh" type="button">更新</button></div>
-      <div id="exchange-history"></div>
-    </section>
-  </section>
-  <section class="panel" id="market-workspace" aria-labelledby="market-title" hidden></section>
-  <section id="student-wallet-view" aria-label="訂正存簿錢幣查詢" hidden></section>
-</main>
-</div>
-<div class="bank-showcase" id="bank-showcase" hidden>
-  <div class="bank-showcase-toolbar">
-    <p><strong>完整師生版</strong><span>示範資料</span></p>
-    <div class="controls">
-      <a id="showcase-wallet-entry" href="?view=coins" hidden>學生登入・查詢正式錢幣</a>
-      <a id="showcase-market-entry" href="?view=market" hidden>森林市集</a>
-      <a id="showcase-teacher-entry" href="./teacher/" hidden>正式教師登入・PIN 管理</a>
+    <div class="passbook-sidebar">
+      <button type="button" class="market-stall" id="open-market" aria-label="進入森林市集" disabled>
+        <span class="stall-sign">森林市集</span>
+        <span class="stall-access" id="stall-access">查看獎勵卡與我的獎勵</span>
+      </button>
+      <section class="panel" id="bank-history-panel" aria-labelledby="history-title">
+        <h3 id="history-title">最近交易</h3>
+        <div id="exchange-history"></div>
+      </section>
     </div>
-  </div>
-  <iframe id="bank-showcase-frame" title="知識銀行完整師生版示範"
-    sandbox="allow-scripts allow-forms allow-downloads allow-modals" allowfullscreen></iframe>
-</div>
+  </section>
+  <section class="panel" id="market-workspace" aria-labelledby="market-title" hidden>
+    <div class="section-head">
+      <h2 id="market-title" tabindex="-1">森林市集</h2>
+      <button id="back-to-bank" type="button">返回我的銀行</button>
+    </div>
+    <div id="market-content"></div>
+  </section>
+</main>
 </body>
 </html>

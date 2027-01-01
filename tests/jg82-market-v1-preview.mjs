@@ -28,15 +28,19 @@ const previous = new Date(new Date(date+'T12:00:00Z').getTime()-86400000).toISOS
 const timetable = {
   morningStart:'00:00',morningEnd:'11:30',servingStart:'11:50',lunchStart:'12:00',
   napStart:'12:35',napEnd:'13:15',assignmentAnnouncedAt:'00:00',dismissal:'23:59',
-  recesses:[{id:'demo-recess',start:'00:00',end:'00:55',grading:true},
+  recesses:[{id:'demo-recess',start:'09:20',end:'09:35',grading:true},
     {id:'after-lunch',start:'13:30',end:'13:50',grading:true}],
 };
 await saveJg82MarketCalendar(db,{schoolDates:[previous,date],dateOverrides:{[date]:timetable},revision:0});
 for (let id=1;id<=5;id++) {
   await db.doc('artifacts/class-5a-app/public/data/students/'+id).set({name:'測試學生 '+id});
-  await db.doc('jg82_bank_accounts/115-'+id).set({studentId:String(id),balance:10000,growthPoints:id===1?5700:2300});
+  await db.doc('jg82_bank_accounts/115-'+id).set({studentId:String(id),balance:id===2?2870:10000,growthPoints:id===1?5700:2300});
 }
+const wallet = id=>db.doc('artifacts/class-5a-app/public/data/student_bank/'+id);
+await wallet(1).set({years:{115:{gold:2,silver:7,bronze:35}}});
+await wallet(2).set({years:{115:{gold:1,silver:3,bronze:26}}});
 await identity.setStudentPin({seat:'01',studentId:'1',pin:'6187'});
+await identity.setStudentPin({seat:'02',studentId:'2',pin:'7351'});
 await auth.createUser({uid:teacherUid,email:'market-v1-teacher@demo-jg82-bank.invalid',password:'emulator-v1-only'});
 
 const nap = await purchaseJg82Reward(db,'2',{
@@ -44,6 +48,7 @@ const nap = await purchaseJg82Reward(db,'2',{
 },{now:new Date(date+'T08:00:00+08:00')});
 await changeJg82Card(db,{role:'student',studentId:'2'},
   {cardId:nap.cardId,operation:'request',useDate:date},new Date(date+'T08:01:00+08:00'));
+await root.collection('cards').doc('old-owned-card').update({status:'used'});
 await purchaseJg82Reward(db,'1',{
   productId:'recitation-retry',expectedPrice:100,requestKey:'00000000-0000-4000-8000-000000000003',
 });

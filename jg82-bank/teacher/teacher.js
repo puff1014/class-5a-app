@@ -90,7 +90,7 @@ function requestTime(value) {
 
 function createTeacherMarket(request,studentLabel) {
   const root = byId('teacher-market');
-  const nav = byId('teacher-market-nav');
+  const nav = byId('teacher-workspace-nav');
   const status = byId('teacher-market-status');
   const cards = byId('teacher-market-cards');
   const deposits = byId('teacher-market-deposits');
@@ -132,10 +132,6 @@ function createTeacherMarket(request,studentLabel) {
   const reloadCurrent = ()=>activate(tab);
   byId('teacher-market-refresh').onclick = reloadCurrent;
   useDate.onchange = reloadCurrent;
-  nav.onclick = event=>{
-    const button = event.target.closest('button[data-market-tab]');
-    if (button && !working) void activate(button.dataset.marketTab);
-  };
 
   function ask(title,text,fields,change) {
     if (working) return;
@@ -585,10 +581,13 @@ function createTeacherMarket(request,studentLabel) {
   async function activate(key) {
     tab = key;
     const current = ++revision;
+    const activePanel = panels[key];
     for (const [name,panel] of Object.entries(panels)) {
       panel.hidden = name!==key;
       nav.querySelector('[data-market-tab="'+name+'"]').setAttribute('aria-pressed',String(name===key));
     }
+    activePanel.inert = true;
+    activePanel.setAttribute('aria-busy','true');
     status.textContent = '讀取中…';
     try {
       if (key==='requests') {
@@ -614,19 +613,32 @@ function createTeacherMarket(request,studentLabel) {
       status.textContent = '';
     } catch (error) {
       if (current===revision) status.textContent = error.message;
+    } finally {
+      if (current===revision) {
+        activePanel.inert = false;
+        activePanel.removeAttribute('aria-busy');
+      }
     }
   }
 
   return {
-    open(students) {
+    get busy() {return working;},
+    open(students,key) {
       roster = new Map(students.map(student=>[student.studentId,studentLabel(student)]));
       root.hidden = false;
-      return activate(tab);
+      return activate(key);
     },
     clear() {
       revision++;
       if (confirm.open) confirm.close();
+      confirmTitle.textContent = confirmText.textContent = confirmError.textContent = '';
+      confirmFields.replaceChildren();
+      confirmForm.onsubmit = null;
       root.hidden = true;
+      for (const button of nav.querySelectorAll('button[data-market-tab]')) {
+        button.setAttribute('aria-pressed','false');
+      }
+      roster.clear();
       catalogResult.textContent = '';
       cards.replaceChildren();
       deposits.replaceChildren();
@@ -650,13 +662,14 @@ async function startPinManagement() {
   const save = pinForm.querySelector('[type="submit"]');
   const close = byId('close-pin');
   let selectedStudent = null;
-  const marketButton = byId('teacher-market-open');
+  const marketTabs = [...byId('teacher-workspace-nav').querySelectorAll('button[data-market-tab]')];
+  const defaultMarketTab = marketTabs.find(button=>button.dataset.marketTab==='requests');
   const pinButton = byId('teacher-pin-open');
   const pinPanel = byId('teacher-pin-settings');
+  const title = byId('teacher-title');
   const market = createTeacherMarket(teacherMarketRequest,studentLabel);
-  marketButton.hidden = true;
   const {jg82BankRequest} = await import('../../src/jg82BankSession.js');
-  void jg82BankRequest('market-status').then(({open})=>{marketButton.hidden=!open;}).catch(()=>{});
+  const marketAvailability = jg82BankRequest('market-status').then(({open})=>open === true).catch(()=>false);
 
   byId('pin-help').textContent = '學生可先用 '+JG82_INITIAL_PIN+' 查幣數。老師為該座號設定四位數個人 PIN 後，初始碼就會失效。';
 
@@ -666,9 +679,16 @@ async function startPinManagement() {
 
   function showPinSettings() {
     market.clear();
+    title.textContent = '學生帳戶';
     pinPanel.hidden = false;
     pinButton.setAttribute('aria-pressed','true');
-    marketButton.setAttribute('aria-pressed','false');
+  }
+
+  function showMarket(students,button) {
+    title.textContent = button.textContent;
+    pinPanel.hidden = true;
+    pinButton.setAttribute('aria-pressed','false');
+    void market.open(students,button.dataset.marketTab);
   }
 
   function setStudentStatus(node,configured) {
@@ -676,20 +696,37 @@ async function startPinManagement() {
     node.classList.toggle('pending',!configured);
   }
 
-  function showPage(students) {
+  function showPage(students, marketOpen = false) {
     const roster = byId('roster');
     roster.replaceChildren();
     loginSection.hidden = Boolean(students);
     page.hidden = logout.hidden = !students;
-    showPinSettings();
-    pinButton.onclick = students ? showPinSettings : null;
-    marketButton.onclick = students ? ()=>{
+    pinButton.onclick = students ? ()=>{
+      if (!market.busy) showPinSettings();
+    } : null;
+    for (const button of marketTabs) {
+      button.hidden = !students || !marketOpen;
+      button.onclick = button.hidden ? null : ()=>{
+        if (!market.busy) showMarket(students,button);
+      };
+    }
+    if (!students) {
+      market.clear();
+      if (dialog.open) dialog.close();
+      selectedStudent = null;
+      pinForm.reset();
+      byId('pin-title').textContent = '';
+      showMessage('pin-error');
+      showMessage('pin-result');
       pinPanel.hidden = true;
       pinButton.setAttribute('aria-pressed','false');
-      marketButton.setAttribute('aria-pressed','true');
-      void market.open(students);
-    } : null;
-    if (!students) return;
+      return;
+    }
+
+    if (marketOpen) {
+      market.clear();
+      showMarket(students,defaultMarketTab);
+    } else showPinSettings();
 
     byId('empty-roster').hidden = students.length !== 0;
     for (const student of students) {
@@ -731,8 +768,8 @@ async function startPinManagement() {
     showMessage('page-error');
     try {
       const students = await loginTeacher(signin.elements.email.value.trim(),signin.elements.password.value);
-      showPage(students);
-      byId('teacher-title').focus();
+      showPage(students, await marketAvailability);
+      title.focus();
     } catch (error) {
       showMessage('page-error',error.message);
     } finally {
@@ -745,7 +782,6 @@ async function startPinManagement() {
     showMessage('page-error');
     try {
       await logoutTeacher();
-      showMessage('pin-result');
       showPage(null);
       signin.elements.email.focus();
     } catch {
@@ -789,12 +825,22 @@ async function startPinManagement() {
     }
   };
 
-  try {
-    showPage(await loadTeacherPinRoster());
-  } catch (error) {
-    showPage(null);
-    showMessage('page-error',error.message);
+  async function restoreSession() {
+    showMessage('page-error');
+    try {
+      const students = await loadTeacherPinRoster();
+      showPage(students, Boolean(students) && await marketAvailability);
+    } catch (error) {
+      showPage(null);
+      showMessage('page-error',error.message);
+    }
   }
+  window.addEventListener('pageshow',event=>{
+    if (!event.persisted) return;
+    page.hidden = true;
+    void restoreSession();
+  });
+  await restoreSession();
 }
 
 startClock();

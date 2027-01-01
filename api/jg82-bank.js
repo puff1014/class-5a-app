@@ -1,9 +1,8 @@
-import { publishApproved115Catalog } from '../lib/jg82-market-115-release.js';
 import { BankError, bankOverview, convertWalletCoins, initializeAccount, manageWallet, readWalletCounts } from '../lib/jg82-bank.js';
 import { Jg82IdentityError } from '../lib/jg82-identity.mjs';
 import {
   auditJg82Market, changeJg82Card, changeJg82MarketQueue, decideMarketDeposit, importJg82Market,
-  jg82MarketIsOpen, jg82MarketOverview, jg82MarketQueue, jg82MarketTerms, jg82MarketUsage, marketDeposits,
+  jg82BankLevel, jg82MarketIsOpen, jg82MarketOverview, jg82MarketQueue, jg82MarketTerms, jg82MarketUsage, marketDeposits,
   purchaseJg82Reward, reconcileJg82MarketApproval, requestMarketDeposit, setJg82MarketTerm,
 } from '../lib/jg82-market.js';
 import { jg82MarketCalendar, saveJg82MarketCalendar, announceJg82Assignments } from '../lib/jg82-market-v1-school-days.js';
@@ -26,18 +25,13 @@ const serverErrors = {
   'request-key-conflict':409,
 };
 
-// Deploy-time, server-owned catalogue reconciliation. No endpoint accepts a deployment
-// flag, a migration payload, or a user-selected project. Keep all account routes independent.
-const approvedCatalogReady = (async () => {
-  if (process.env.VERCEL_ENV!=='production' || process.env.VITE_CLASS_SITE==='jg83') return true;
-  const service=getJg82Server();
-  if (!service || service.preview) return false;
-  await publishApproved115Catalog(service.db);
-  return true;
-})().catch(error=>{
-  console.error('JG82 catalogue release not completed',error.code??error.name);
-  return false;
-});
+const studentPurposes = ['bank',marketPurpose,walletViewPurpose];
+
+async function revokeStudentSessions(req,identity,purposes) {
+  const existing = purposes.filter(purpose=>readSessionToken(req,purpose));
+  await Promise.all(existing.map(purpose=>identity.revokeSession(readSessionToken(req,purpose),purpose)));
+  return existing;
+}
 
 export default async function handler(req,res) {
   const input = readJg82Request(req,res);
@@ -47,27 +41,28 @@ export default async function handler(req,res) {
     if (!service) return res.status(503).json({error:'service-unavailable'});
     const {db,identity} = service;
     const {action} = input;
-    if (typeof action==='string' && action.startsWith('market-') && !(await approvedCatalogReady)) {
-      throw new BankError('market-release-conflict',409);
-    }
     if (action==='market-status') {
       return res.status(200).json(await reconcileJg82MarketApproval(db));
     }
     if (action === 'market-login' || action === 'login') {
       const market = action==='market-login';
-      if (market ? !await jg82MarketIsOpen(db) : !service.walletReady) {
-        return res.status(503).json({error:market?'market-not-open':'service-unavailable'});
+      if (market && !await jg82MarketIsOpen(db)) {
+        return res.status(503).json({error:'market-not-open'});
       }
       const purpose = market ? marketPurpose : 'bank';
       const session = await identity.login(input,purpose);
+      let previousPurposes;
       try {
         await initializeAccount(db,session.studentId);
-        await identity.revokeSession(readSessionToken(req,purpose),purpose);
+        previousPurposes = await revokeStudentSessions(req,identity,market?[purpose]:studentPurposes);
       } catch (error) {
         await identity.revokeSession(session.token,purpose);
         throw error;
       }
       setSessionCookie(res,session.token,Math.max(0,Math.floor((session.expiresAt-Date.now())/1000)),purpose);
+      for (const previous of previousPurposes) {
+        if (previous!==purpose) setSessionCookie(res,'',0,previous);
+      }
       return res.status(200).json({studentId:session.studentId,seat:session.seat});
     }
     if (action === 'market-session') {
@@ -102,12 +97,16 @@ export default async function handler(req,res) {
     }
     if (action === 'logout' || action === 'market-logout') {
       const purpose = action==='market-logout' ? marketPurpose : 'bank';
-      await identity.revokeSession(readSessionToken(req,purpose),purpose);
+      const previous = await revokeStudentSessions(req,identity,purpose==='bank'?studentPurposes:[purpose]);
       setSessionCookie(res,'',0,purpose);
+      for (const other of previous) {
+        if (other!==purpose) setSessionCookie(res,'',0,other);
+      }
       return res.status(200).json({ok:true});
     }
     if (studentMarketActions.has(action) || teacherMarketActions.has(action)) {
-      const actor = await getJg82Actor(req,service,marketPurpose) ?? await getJg82Actor(req,service);
+      const purpose = !readSessionToken(req) && readSessionToken(req,marketPurpose) ? marketPurpose : 'bank';
+      const actor = await getJg82Actor(req,service,purpose);
       if (!actor) return res.status(401).json({error:'pin-required'});
       if (teacherMarketActions.has(action)) {
         if (actor.role !== 'teacher') return res.status(403).json({error:'teacher-required'});
@@ -141,7 +140,7 @@ export default async function handler(req,res) {
       const result = await operations[action]();
       return res.status(200).json(result);
     }
-    const actor = await getJg82Actor(req,service);
+    const actor = await getJg82Actor(req,service,'bank',{includeStudentName:action==='overview'});
     if (action === 'session') {
       const student = actor?.role === 'student' ? actor : null;
       return res.status(200).json({studentId:student?.studentId ?? null,seat:student?.seat ?? null});
@@ -161,8 +160,12 @@ export default async function handler(req,res) {
     }
     if (actor.role !== 'student') return res.status(403).json({error:'student-required'});
     if (input.studentId !== actor.studentId) return res.status(403).json({error:'wrong-seat'});
+    if (action === 'overview') {
+      const [account,marketOpen] = await Promise.all([bankOverview(db,actor.studentId),jg82MarketIsOpen(db)]);
+      return res.status(200).json({...account,studentName:actor.studentName??'',level:jg82BankLevel(account.growthPoints),
+        marketOpen,walletReady:service.walletReady});
+    }
     if (!service.walletReady) return res.status(503).json({error:'service-unavailable'});
-    if (action === 'overview') return res.status(200).json(await bankOverview(db,actor.studentId));
     if (action === 'redeem') {
       const receipt = await redeemCoins(db,actor.studentId,input,service.preview);
       return res.status(200).json(receipt);
