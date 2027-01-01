@@ -30,6 +30,614 @@ function startClock() {
   setInterval(tick,1000);
 }
 
+const taipeiDate = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei'});
+const taipeiTime = new Intl.DateTimeFormat('zh-TW',{
+  timeZone:'Asia/Taipei',dateStyle:'short',timeStyle:'short',
+});
+const taipeiClock = new Intl.DateTimeFormat('zh-TW',{
+  timeZone:'Asia/Taipei',timeStyle:'short',
+});
+const benefitLabels = {
+  lunchServing:'盛菜',homeworkSubmission:'作業繳交',homeworkGrading:'作業批改',recitation:'背誦練習',
+};
+const teacherCardStatus = {
+  available:'可使用',pending:'待審核',approved:'已核准・待使用',
+  active:'使用中',used:'已使用',expired:'已失效','term-unverified':'待核對購買學期',
+};
+const schoolTimes = {
+  morningStart:'晨光時間開始',morningEnd:'晨光時間結束',servingStart:'盛菜開始',
+  lunchStart:'午餐開始',napStart:'午休開始',napEnd:'午休結束',
+  assignmentAnnouncedAt:'公布作業',dismissal:'放學',
+};
+
+function marketElement(tag,text,className) {
+  const node = document.createElement(tag);
+  if (text != null) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function marketButton(label,action,className) {
+  const node = marketElement('button',label,className);
+  node.type = 'button';
+  node.onclick = action;
+  return node;
+}
+
+function marketLabel(text,control) {
+  const label = marketElement('label',text);
+  label.append(control);
+  return label;
+}
+
+function marketSelect(name,choices,selected = '') {
+  const select = marketElement('select');
+  select.name = name;
+  for (const [value,label] of choices) {
+    const option = marketElement('option',label);
+    option.value = value;
+    select.append(option);
+  }
+  if (selected && choices.some(([value])=>value===selected)) select.value = selected;
+  return select;
+}
+
+function requestTime(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? taipeiTime.format(date) : '';
+}
+
+function createTeacherMarket(request,studentLabel) {
+  const root = byId('teacher-market');
+  const nav = byId('teacher-market-nav');
+  const status = byId('teacher-market-status');
+  const cards = byId('teacher-market-cards');
+  const deposits = byId('teacher-market-deposits');
+  const quota = byId('teacher-market-quota');
+  const priority = byId('teacher-market-priority');
+  const useDate = byId('teacher-market-date');
+  const calendarForm = byId('teacher-market-calendar-form');
+  const panels = {
+    requests:byId('teacher-market-requests'),deposits:byId('teacher-market-deposit-panel'),
+    calendar:byId('teacher-market-calendar-panel'),
+  };
+  const confirm = marketElement('dialog');
+  confirm.setAttribute('aria-labelledby','teacher-market-confirm-title');
+  const confirmTitle = marketElement('h3');
+  confirmTitle.id = 'teacher-market-confirm-title';
+  const confirmText = marketElement('p');
+  const confirmForm = marketElement('form',null,'market-dialog-fields');
+  const confirmFields = marketElement('div',null,'market-dialog-fields');
+  const confirmError = marketElement('p',null,'form-error');
+  confirmError.setAttribute('role','alert');
+  const submitConfirmation = marketElement('button','確認','primary');
+  submitConfirmation.type = 'submit';
+  const dismissConfirmation = marketButton('取消',()=>confirm.close());
+  const confirmActions = marketElement('div',null,'controls');
+  confirmActions.append(dismissConfirmation,submitConfirmation);
+  confirmForm.append(confirmFields,confirmError,confirmActions);
+  confirm.append(confirmTitle,confirmText,confirmForm);
+  root.append(confirm);
+  let tab = 'requests';
+  let revision = 0;
+  let roster = new Map();
+  let schoolDay;
+  let working = false;
+  let calendarState;
+  let scheduleTarget;
+  useDate.value = taipeiDate.format(new Date());
+
+  const person = id=>roster.get(id)??(id==null?'未指定學生':id+' 號');
+  const reloadCurrent = ()=>activate(tab);
+  byId('teacher-market-refresh').onclick = reloadCurrent;
+  useDate.onchange = reloadCurrent;
+  nav.onclick = event=>{
+    const button = event.target.closest('button[data-market-tab]');
+    if (button && !working) void activate(button.dataset.marketTab);
+  };
+
+  function ask(title,text,fields,change) {
+    if (working) return;
+    confirmTitle.textContent = title;
+    confirmText.textContent = text;
+    confirmError.textContent = '';
+    confirmFields.replaceChildren(...fields);
+    confirmForm.onsubmit = async event=>{
+      event.preventDefault();
+      if (working || !confirmForm.reportValidity()) return;
+      working = true;
+      submitConfirmation.disabled = dismissConfirmation.disabled = true;
+      try {
+        await change(new FormData(confirmForm));
+        confirm.close();
+        await reloadCurrent();
+        status.textContent = '已儲存。';
+      } catch (error) {
+        confirmError.textContent = error.message;
+      } finally {
+        working = false;
+        submitConfirmation.disabled = dismissConfirmation.disabled = false;
+      }
+    };
+    confirm.showModal();
+  }
+  confirm.addEventListener('cancel',event=>{if (working) event.preventDefault();});
+
+  function renderDeposits(requests) {
+    deposits.replaceChildren(...requests.map(item=>{
+      const row = marketElement('li');
+      const title = person(item.studentId)+'　'+item.amount.toLocaleString('zh-TW')+' 元';
+      const controls = marketElement('div',null,'controls');
+      for (const [decision,label] of [['approved','核准存入'],['returned','退回存入']]) {
+        controls.append(marketButton(label,()=>ask(label+'｜'+title,
+          decision==='approved'?'核准後會同時增加銀行餘額與累計成長值。':'請確認這筆存入申請需要退回。',
+          [],()=>request('market-deposit-review',{requestId:item.id,decision})),decision==='approved'?'primary':null));
+      }
+      row.append(marketElement('strong',title),marketElement('p',requestTime(item.createdAt),'market-note'),controls);
+      return row;
+    }));
+    if (!requests.length) deposits.append(marketElement('li','目前沒有待審核的存入申請。','empty'));
+  }
+
+  const announce = byId('teacher-announced');
+  announce.onclick = () => {
+    if (!schoolDay?.isToday || schoolDay.date!==useDate.value || schoolDay.assignmentAnnouncedAt) return;
+    const day=schoolDay.date;
+    ask('確認今天已公布作業？','只會記錄今天的時間，供少寫、免寫作業卡申請。',[],async()=>{
+      await request('market-announced',{date:day});
+    });
+  };
+
+  function renderQuota(summary) {
+    announce.hidden=!schoolDay?.isToday || Boolean(schoolDay.assignmentAnnouncedAt);
+    quota.replaceChildren();
+    if (!schoolDay) {
+      quota.append(marketElement('p','這一天的上課時段尚待確認。','market-note'));
+    }
+    const labels = {nap:'個人午休', 'lunch-music':'午餐點歌','lunch-first':'午餐自選先開動'};
+    for (const [id,label] of Object.entries(labels)) {
+      const entry = summary?.[id];
+      if (!entry) continue;
+      const box = marketElement('div');
+      const reserved = entry.reserved ?? entry.reservedCount ?? 0;
+      const used = entry.used ?? entry.usedCount ?? 0;
+      const limit = entry.limit ?? entry.dailyClassLimit ?? entry.capacity;
+      const remaining = entry.remaining ?? Math.max(0,limit-reserved-used);
+      box.append(marketElement('strong',label+'　剩餘 '+remaining+'／'+limit+' 人'),
+        marketElement('small','已保留 '+reserved+'・已使用 '+used));
+      if (Number.isFinite(entry.productRemaining?.['nap-video'])) {
+        box.append(marketElement('small','影音探索剩 '+entry.productRemaining['nap-video']+' 人（含在個人午休名額）'));
+      }
+      quota.append(box);
+    }
+  }
+
+  function recessChoices() {
+    const periods = schoolDay?.recesses ?? schoolDay?.schedule?.recesses ?? [];
+    return periods.map(({id,start,end,grading})=>[id,start+'–'+end+(grading?'・開放批改':'')]);
+  }
+
+  function cardActions(card) {
+    const state = card.queueStatus ?? card.status;
+    if (state==='pending') return [['approve','核准並保留席位'],['return','退回申請']];
+    if (state==='approved') return [['use','確認實際使用'],['return','取消這次保留']];
+    if (card.canRequestAgain) return [['request','登記下一次使用']];
+    if (state==='available' && card.application?.mode==='on_site' && card.termVerified!==false) {
+      return [['request','登記現場申請']];
+    }
+    return [];
+  }
+
+  function cardOperation(card,operation,label) {
+    const data = {cardId:card.id,operation,useDate:card.scheduledDate??useDate.value};
+    const fields = [];
+    if (card.description) fields.push(marketElement('p',card.description,'market-note'));
+    if (card.application?.when) fields.push(marketElement('p',card.application.when,'market-note'));
+    const product = card.application?.productKey??card.productId;
+    const benefits = card.application?.use?.priorityFor ?? ({
+      'serving-first':['lunchServing'],'lunch-first-start':['lunchServing'],
+    })[product] ?? [];
+    const choices = benefits.filter(key=>benefitLabels[key]).map(key=>[key,benefitLabels[key]]);
+    if (choices.length && operation!=='return') {
+      fields.push(marketLabel('本次權益',marketSelect('benefit',choices,card.benefit)));
+    }
+    const periods = recessChoices();
+    if ((product==='recitation-retry' || product==='priority-review')
+      && operation!=='return') {
+      const select = marketSelect('recessId',[['','請選擇'],...periods],card.recessId);
+      select.required = product==='recitation-retry' || operation==='use';
+      fields.push(marketLabel('下課時段',select));
+    }
+    const confirmation = marketElement('input');
+    confirmation.type = 'checkbox';
+    confirmation.name = 'contextConfirmed';
+    confirmation.required = true;
+    if (operation!=='return') {
+      const confirmations = {
+        use:'學生已實際取得這次權益，且目前符合卡片規則。',
+        request:'已確認學生當場出示，並符合本次申請的條件。',
+        approve:'已核對本次申請的使用日期、時段和卡片規則。',
+      };
+      const prompt = confirmations[operation];
+      const line = marketLabel(prompt,confirmation);
+      line.classList.add('market-grade-choice');
+      fields.push(line);
+    }
+    ask(label+'｜'+card.name,
+      operation==='use' ? '請在學生實際開始使用時確認。'
+        : operation==='return' ? '退回未用申請會釋放保留的名額，卡片保留原有效期限。'
+          : person(card.studentId)+'　預計使用 '+data.useDate,
+      fields,form=>{
+        for (const key of ['benefit','recessId']) {
+          if (form.get(key)) data[key] = form.get(key);
+          else if (card[key]) data[key] = card[key];
+        }
+        if (form.has('contextConfirmed')) data.contextConfirmed = true;
+        return request('market-teacher-card',data);
+      });
+  }
+
+  function renderCards(items) {
+    const urgency = {pending:0,approved:1,active:2,available:3};
+    const status = card=>card.queueStatus ?? (card.activeToday?'active':card.status);
+    const ordered = [...items].sort((first,second)=>(urgency[status(first)]??4)-(urgency[status(second)]??4));
+    cards.replaceChildren(...ordered.map(card=>{
+      const row = marketElement('li');
+      const heading = marketElement('div',null,'market-label-line');
+      const state = card.queueStatus ?? (card.activeToday?'active':card.termVerified===false?'term-unverified':card.status);
+      heading.append(marketElement('strong',person(card.studentId)+'　'+card.name),
+        marketElement('span',teacherCardStatus[state]??state,'status '+state));
+      row.append(heading);
+      const dateText = card.scheduledDate ? '使用日 '+card.scheduledDate : '';
+      const requested = requestTime(card.requestedAt);
+      const order = card.benefit ? '權益 '+(benefitLabels[card.benefit]??card.benefit) : '';
+      row.append(marketElement('p',[dateText,requested?'申請 '+requested:'',order].filter(Boolean).join('　'),'market-note'));
+      if (card.description) {
+        const details = marketElement('details',null,'market-rules');
+        details.append(marketElement('summary','查閱用卡條件'),marketElement('p',card.description));
+        if (card.application?.when) details.append(marketElement('p',card.application.when));
+        row.append(details);
+      } else if (card.application?.when) {
+        row.append(marketElement('p',card.application.when,'market-note'));
+      }
+      if (card.semesterEndDate) row.append(marketElement('p','有效至 '+card.semesterEndDate,'market-note'));
+      if (card.activeToday && Number.isFinite(card.activationEndsAt)) {
+        const time = taipeiClock.format(card.activationEndsAt);
+        row.append(marketElement('p',card.canRequestAgain
+          ? '一日卡已啟用，今日 '+time+' 前可再次依規則使用。'
+          : '已啟用，預計 '+time+' 結束。','market-note'));
+      }
+      const controls = marketElement('div',null,'controls');
+      for (const [operation,label] of cardActions(card)) {
+        controls.append(marketButton(label,()=>cardOperation(card,operation,label),operation==='return'?null:'primary'));
+      }
+      row.append(controls);
+      return row;
+    }));
+    if (!items.length) cards.append(marketElement('li','這一天沒有待處理的獎勵卡。','empty'));
+  }
+
+  function queueOperation(benefit,operation,label,entry,recessId) {
+    const data = {benefit,operation,useDate:useDate.value};
+    const fields = [];
+    const options = [...roster].map(([id,name])=>[id,name]);
+    if (operation==='queue-regular' || operation.startsWith('recitation-') && operation!=='recitation-bell') {
+      const people = marketSelect('studentId',[['','請選擇'],...options],entry?.studentId);
+      people.required = true;
+      fields.push(marketLabel('學生',people));
+    }
+    if (benefit==='recitation' || benefit==='homeworkSubmission' || benefit==='homeworkGrading') {
+      const periods = marketSelect('recessId',[['','請選擇'],...recessChoices()],recessId??entry?.recessId);
+      periods.required = benefit==='recitation';
+      fields.push(marketLabel('下課時段',periods));
+    }
+    ask(label,benefitLabels[benefit]+'　'+data.useDate,fields,form=>{
+      for (const key of ['studentId','recessId']) if (form.get(key)) data[key] = form.get(key);
+      if (operation==='queue-complete' && entry?.studentId) data.studentId = entry.studentId;
+      if (['queue-complete','recitation-complete','recitation-failed'].includes(operation)
+        && entry?.turnId && data.studentId===entry.studentId) data.turnId = entry.turnId;
+      data.contextConfirmed = true;
+      return request('market-teacher-event',data);
+    });
+  }
+
+  function renderPriority(queues) {
+    const benefits = Object.entries(benefitLabels).filter(([key])=>key!=='recitation');
+    const recesses = recessChoices();
+    for (const [id,time] of recesses) benefits.push(['recitation','背誦練習 '+time,id]);
+    if (!recesses.length) benefits.push(['recitation','背誦練習']);
+    priority.replaceChildren(...benefits.map(([benefit,label,recessId])=>{
+      const box = marketElement('article',null,'market-item');
+      const key = recessId?'recitation--'+recessId:benefit;
+      const queue = queues?.[key] ?? {};
+      const current = queue.inProgress ?? queue.active;
+      const waiting = queue.waiting ?? queue.entries ?? [];
+      const name = entry=>person(entry?.studentId ?? entry?.id ?? entry);
+      box.append(marketElement('h4',label),marketElement('p',current?'進行中　'+name(current):'目前無進行中的同學','market-note'));
+      const list = marketElement('ol',null,'market-history');
+      for (const entry of waiting) {
+        list.append(marketElement('li',name(entry)+(entry.cardName?'　'+entry.cardName:'')+
+          (entry.status==='approved'?'・已核准':'')));
+      }
+      if (waiting.length) box.append(list);
+      const controls = marketElement('div',null,'controls');
+      const choices = current && benefit!=='recitation' ? [['queue-complete','完成當次']] :
+        !current ? [['queue-start-regular','開始下一位一般順位']] : [];
+      if (benefit==='recitation') choices.push(
+        ['recitation-failed','記錄未通過'],['recitation-complete','記錄背誦完成'],
+        ['recitation-practiced','確認回座練習'],['recitation-bell','記錄上課鐘響'],
+      );
+      choices.push(['queue-regular','加入一般順位']);
+      for (const [operation,text] of choices) {
+        controls.append(marketButton(text,()=>queueOperation(benefit,operation,text,current,recessId)));
+      }
+      box.append(controls);
+      return box;
+    }));
+  }
+
+  function scheduleKey() {
+    return calendarForm.elements.scheduleScope.value === 'override'
+      ? {scope:'dateOverrides',key:calendarForm.elements.overrideDate.value}
+      : {scope:'weekly',key:calendarForm.elements.weekday.value};
+  }
+
+  function addRecess(value={}) {
+    const row = marketElement('div',null,'market-recess-entry');
+    const id = marketElement('input');
+    id.name = 'recessId';
+    id.required = true;
+    id.pattern = '[a-zA-Z0-9_\\-]{1,30}';
+    const used = [...calendarForm.querySelectorAll('[name=recessId]')].map(field=>field.value);
+    const availableId = Array.from({length:12},(_,index)=>'recess-'+(index+1)).find(key=>!used.includes(key));
+    id.value = value.id??availableId??'';
+    id.maxLength = 30;
+    const start = marketElement('input');
+    start.name = 'recessStart';
+    start.type = 'time';
+    start.required = true;
+    start.value = value.start??'';
+    const end = marketElement('input');
+    end.name = 'recessEnd';
+    end.type = 'time';
+    end.required = true;
+    end.value = value.end??'';
+    const grading = marketElement('input');
+    grading.type = 'checkbox';
+    grading.name = 'recessGrading';
+    grading.checked = value.grading===true;
+    const checkbox = marketLabel('開放優先批改',grading);
+    checkbox.className = 'market-grade-choice';
+    row.append(marketLabel('時段代碼',id),marketLabel('開始',start),marketLabel('結束',end),
+      checkbox,marketButton('移除',()=>{scheduleDirty = true; row.remove();}));
+    byId('teacher-market-recesses').append(row);
+  }
+
+  function rememberSchedule() {
+    if (!calendarState || !scheduleTarget?.key) return;
+    const scope = calendarState[scheduleTarget.scope];
+    const values = Object.fromEntries(Object.keys(schoolTimes).map(key=>[key,calendarForm.elements[key].value]));
+    const recesses = [...calendarForm.querySelectorAll('.market-recess-entry')].map(row=>({
+      id:row.querySelector('[name=recessId]').value.trim(),
+      start:row.querySelector('[name=recessStart]').value,
+      end:row.querySelector('[name=recessEnd]').value,
+      grading:row.querySelector('[name=recessGrading]').checked,
+    }));
+    if (Object.values(values).some(Boolean) || recesses.length || scope[scheduleTarget.key]) {
+      scope[scheduleTarget.key] = {...values,recesses};
+    }
+  }
+
+  function displaySchedule() {
+    if (!calendarState) return;
+    scheduleTarget = scheduleKey();
+    const {scope,key} = scheduleTarget;
+    const override = scope==='dateOverrides';
+    byId('teacher-market-week-label').hidden = override;
+    byId('teacher-market-override-label').hidden = !override;
+    byId('teacher-market-override-remove').hidden = !override || !key || !calendarState[scope][key];
+    const day = calendarState[scope][key] ?? {};
+    for (const field of Object.keys(schoolTimes)) calendarForm.elements[field].value = day[field]??'';
+    byId('teacher-market-recesses').replaceChildren();
+    (day.recesses??[]).forEach(addRecess);
+    byId('teacher-market-calendar-times').inert = !key;
+    byId('teacher-market-add-recess').disabled = !key;
+  }
+
+  function renderCalendar(calendar,terms) {
+    scheduleDirty = false;
+    calendarState = {
+      revision:calendar.revision??0,weekly:structuredClone(calendar.weekly??{}),
+      dateOverrides:structuredClone(calendar.dateOverrides??{}),
+    };
+    calendarForm.elements.schoolDates.value = (calendar.schoolDates??[]).join('\n');
+    byId('teacher-market-calendar-times').replaceChildren(...Object.entries(schoolTimes).map(([key,label])=>{
+      const input = marketElement('input');
+      input.type = 'time';
+      input.name = key;
+      return marketLabel(label,input);
+    }));
+    displaySchedule();
+    byId('teacher-market-terms').replaceChildren(...(terms.terms??[]).map(term=>{
+      const form = marketElement('form');
+      const input = marketElement('input');
+      input.type = 'date';
+      input.required = true;
+      if (term.startDate) input.min = term.startDate;
+      input.defaultValue = term.endDate??'';
+      const label = (term.academicYear??terms.academicYear)+' 學年度・'+(term.semesterId==='S1'?'上學期':'下學期');
+      const button = marketElement('button','儲存結束日','primary');
+      button.type = 'submit';
+      form.append(marketLabel(label,input),button);
+      form.onsubmit = async event=>{
+        event.preventDefault();
+        button.disabled = true;
+        try {
+          const submitted = input.value;
+          await request('market-terms-save',{semesterId:term.semesterId,endDate:submitted});
+          input.defaultValue = submitted;
+          status.textContent = label+'結束日已儲存。';
+        } catch (error) {
+          status.textContent = error.message;
+        } finally {
+          button.disabled = false;
+        }
+      };
+      return form;
+    }));
+  }
+
+  for (const field of ['scheduleScope','weekday','overrideDate']) {
+    calendarForm.elements[field].onchange = ()=>{
+      rememberSchedule();
+      displaySchedule();
+    };
+  }
+  byId('teacher-market-add-recess').onclick = ()=>{ scheduleDirty = true; addRecess(); };
+  byId('teacher-market-override-remove').onclick = ()=>{
+    scheduleDirty = true;
+    delete calendarState.dateOverrides[scheduleTarget.key];
+    displaySchedule();
+  };
+  calendarForm.onsubmit = async event=>{
+    event.preventDefault();
+    const submit = event.submitter;
+    if (submit.disabled) return;
+    rememberSchedule();
+    const schoolDates = [...new Set(calendarForm.elements.schoolDates.value.trim().split(/\s+/).filter(Boolean))].sort();
+    submit.disabled = true;
+    try {
+      const dateOverrides = Object.fromEntries(Object.entries(calendarState.dateOverrides)
+        .filter(([date])=>schoolDates.includes(date)));
+      const result = await request('market-calendar-save',{...calendarState,dateOverrides,schoolDates});
+      scheduleDirty = false;
+      calendarState.revision = result.revision;
+      calendarState.dateOverrides = structuredClone(result.dateOverrides);
+      status.textContent = '上課日與時間已儲存。';
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      submit.disabled = false;
+    }
+  };
+
+  // Deliberate, authenticated migration only. Viewing the teacher panel never imports products.
+  const catalogCheck = byId('check-market-catalog');
+  const catalogResult = byId('market-catalog-result');
+  let scheduleDirty = false;
+  calendarForm.addEventListener('input',event=>{
+    if (!['scheduleScope','weekday','overrideDate'].includes(event.target.name)) scheduleDirty = true;
+  });
+  const settingsDirty = ()=>scheduleDirty || [...byId('teacher-market-terms').querySelectorAll('input')].some(i=>i.value!==i.defaultValue);
+  catalogCheck.onclick = async () => {
+    if (working || catalogCheck.disabled || tab!=='calendar') return;
+    const ticket = revision;
+    catalogCheck.disabled = true;
+    catalogResult.textContent = '核對中…';
+    try {
+      const audit = await request('market-audit');
+      if (ticket!==revision) return;
+      const count = key=>audit.mapping.filter(item=>item.operation===key).length;
+      if (audit.conflicts.length || audit.unknownProducts.length || audit.catalogVersion!=='2027-01-01') {
+        throw new Error('商品資料有差異，請先核對。未匯入。');
+      }
+      if (audit.fromCatalogVersion===audit.catalogVersion && count('unchanged')===19) {
+        catalogResult.textContent = '已是 V1.0，15 種卡片，無須再匯入。';
+        return;
+      }
+      if (audit.fromCatalogVersion!=='2026-12-17' || audit.mapping.length!==19
+          || count('update')!==8 || count('create')!==7 || count('archive')!==4) {
+        throw new Error('原版商品與預期不符，未匯入。');
+      }
+      if (settingsDirty()) throw new Error('請先儲存學期和作息設定，再核對。');
+      const [calendar,terms] = await Promise.all([request('market-calendar'),request('market-terms')]);
+      if (ticket!==revision) return;
+      const now = taipeiDate.format(new Date());
+      const term = terms.terms.find(row=>row.startDate<=now && row.endDate && row.endDate>=now);
+      if (!term) throw new Error('請先儲存本學期結束日。');
+      const dates = calendar.schoolDates.filter(date=>date>=now && date<=term.endDate);
+      if (!dates.length) throw new Error('請先儲存本學期的上課日與作息。');
+      for (const date of dates) {
+        const weekday = new Date(date+'T12:00:00Z').getUTCDay();
+        const day = calendar.dateOverrides[date]??calendar.weekly[weekday];
+        if (!day?.dismissal || !day.morningStart || !day.morningEnd || !day.recesses?.length) {
+          throw new Error('請先確認 '+date+' 的晨光、下課時段和放學時間。');
+        }
+      }
+      if (working || settingsDirty()) throw new Error('請先儲存作息並重新核對。');
+      catalogResult.textContent = '核對完成：沿用 8 種、新增 7 種、下架 4 種。';
+      ask('更新六甲森林市集？',
+        '本學期最後用卡日：'+term.endDate+'。更新後共 15 種、每月限售 82 張，符合資格就能購買，不另設開賣日。原有帳款、已購卡及交易紀錄保留。',
+        [marketElement('p','沿用 8 種、新增 7 種、下架 4 種。取消就不會修改。','market-note')],
+        async ()=>{
+          if (ticket!==revision || tab!=='calendar' || settingsDirty()) throw new Error('設定已有變動，請重新核對。');
+          const result = await request('market-import',{checksum:audit.checksum});
+          catalogResult.textContent = result.changed ? '已更新為 V1.0，共 15 種卡片。' : '已是 V1.0，未重複匯入。';
+        });
+    } catch (error) {
+      if (ticket===revision) catalogResult.textContent = error.message;
+    } finally {
+      catalogCheck.disabled = false;
+    }
+  };
+
+  async function activate(key) {
+    tab = key;
+    const current = ++revision;
+    for (const [name,panel] of Object.entries(panels)) {
+      panel.hidden = name!==key;
+      nav.querySelector('[data-market-tab="'+name+'"]').setAttribute('aria-pressed',String(name===key));
+    }
+    status.textContent = '讀取中…';
+    try {
+      if (key==='requests') {
+        if (!useDate.value) {
+          status.textContent = '請選擇使用日期。';
+          return;
+        }
+        const response = await request('market-teacher-queue',{useDate:useDate.value});
+        if (current!==revision) return;
+        schoolDay = response.schoolDay;
+        renderQuota(response.quota);
+        renderCards((response.cards??[]).filter(card=>!card.scheduledDate||card.scheduledDate===useDate.value));
+        renderPriority(response.priority);
+      } else if (key==='deposits') {
+        const response = await request('market-deposit-queue');
+        if (current!==revision) return;
+        renderDeposits(response.requests??[]);
+      } else {
+        const [calendar,terms] = await Promise.all([request('market-calendar'),request('market-terms')]);
+        if (current!==revision) return;
+        renderCalendar(calendar,terms);
+      }
+      status.textContent = '';
+    } catch (error) {
+      if (current===revision) status.textContent = error.message;
+    }
+  }
+
+  return {
+    open(students) {
+      roster = new Map(students.map(student=>[student.studentId,studentLabel(student)]));
+      root.hidden = false;
+      return activate(tab);
+    },
+    clear() {
+      revision++;
+      if (confirm.open) confirm.close();
+      root.hidden = true;
+      catalogResult.textContent = '';
+      cards.replaceChildren();
+      deposits.replaceChildren();
+      priority.replaceChildren();
+      announce.hidden = true;
+      quota.replaceChildren();
+      status.textContent = '';
+    },
+  };
+}
+
 async function startPinManagement() {
   const {loadTeacherPinRoster, loginTeacher, saveTeacherPin, logoutTeacher, teacherMarketRequest} = await import('../teacher-auth.js');
   const signin = byId('teacher-signin');
@@ -42,12 +650,10 @@ async function startPinManagement() {
   const save = pinForm.querySelector('[type="submit"]');
   const close = byId('close-pin');
   let selectedStudent = null;
-  let marketRevision = 0;
   const marketButton = byId('teacher-market-open');
-  const marketPanel = byId('teacher-market');
-  const marketCards = byId('teacher-market-cards');
-  const marketDeposits = byId('teacher-market-deposits');
-  const marketStatus = byId('teacher-market-status');
+  const pinButton = byId('teacher-pin-open');
+  const pinPanel = byId('teacher-pin-settings');
+  const market = createTeacherMarket(teacherMarketRequest,studentLabel);
   marketButton.hidden = true;
   const {jg82BankRequest} = await import('../../src/jg82BankSession.js');
   void jg82BankRequest('market-status').then(({open})=>{marketButton.hidden=!open;}).catch(()=>{});
@@ -58,66 +664,11 @@ async function startPinManagement() {
     return student.name ? student.seat+' 號 '+student.name : student.seat+' 號';
   }
 
-  async function renderMarket(students,change) {
-    marketPanel.hidden = false;
-    const revision = ++marketRevision;
-    try {
-      if (change) await teacherMarketRequest(change.action,change.data);
-      const [{cards},{requests}] = await Promise.all([
-        teacherMarketRequest('market-teacher-queue'),teacherMarketRequest('market-deposit-queue'),
-      ]);
-      if (revision!==marketRevision) return;
-      marketStatus.textContent = cards.length ? '' : '目前沒有待處理的卡片。';
-      const roster = new Map(students.map(student=>[student.studentId,studentLabel(student)]));
-      marketDeposits.replaceChildren(...requests.map(request=>{
-        const row = document.createElement('li');
-        const label = document.createElement('strong');
-        label.textContent = (roster.get(request.studentId)??request.studentId+' 號')+'　'+request.amount.toLocaleString('zh-TW')+' 元';
-        const actions = document.createElement('div');
-        actions.className = 'settings-student-actions';
-        for (const [decision,title] of [['approved','核准存入'],['returned','退回存入']]) {
-          const button = document.createElement('button');
-          button.type = 'button';
-          button.textContent = title;
-          button.onclick = ()=>{
-            for (const item of actions.children) item.disabled = true;
-            void renderMarket(students,{action:'market-deposit-review',data:{requestId:request.id,decision}})
-              .finally(()=>{for (const item of actions.children) item.disabled = false;});
-          };
-          actions.append(button);
-        }
-        row.append(label,actions);
-        return row;
-      }));
-      marketCards.replaceChildren(...cards.map(card=>{
-        const row = document.createElement('li');
-        const label = document.createElement('div');
-        const name = document.createElement('strong');
-        name.textContent = (roster.get(card.studentId)??card.studentId+' 號')+'　'+card.name;
-        const timing = document.createElement('p');
-        timing.textContent = card.application?.when ?? '';
-        label.append(name,timing);
-        const buttons = document.createElement('div');
-        buttons.className = 'settings-student-actions';
-        const actions = card.status==='pending' ? [['approve','核准'],['return','退回']] :
-          card.status==='approved' ? [['use','確認已使用'],['return','退回']] : [['use','確認已使用']];
-        for (const [operation,title] of actions) {
-          const button = document.createElement('button');
-          button.type = 'button';
-          button.textContent = title;
-          button.onclick = ()=>{
-            for (const item of buttons.children) item.disabled = true;
-            void renderMarket(students,{action:'market-teacher-card',data:{cardId:card.id,operation}})
-              .finally(()=>{for (const item of buttons.children) item.disabled = false;});
-          };
-          buttons.append(button);
-        }
-        row.append(label,buttons);
-        return row;
-      }));
-    } catch (error) {
-      if (revision===marketRevision) marketStatus.textContent = error.message;
-    }
+  function showPinSettings() {
+    market.clear();
+    pinPanel.hidden = false;
+    pinButton.setAttribute('aria-pressed','true');
+    marketButton.setAttribute('aria-pressed','false');
   }
 
   function setStudentStatus(node,configured) {
@@ -130,11 +681,14 @@ async function startPinManagement() {
     roster.replaceChildren();
     loginSection.hidden = Boolean(students);
     page.hidden = logout.hidden = !students;
-    marketRevision++;
-    marketPanel.hidden = true;
-    marketCards.replaceChildren();
-    marketDeposits.replaceChildren();
-    marketButton.onclick = students ? ()=>renderMarket(students) : null;
+    showPinSettings();
+    pinButton.onclick = students ? showPinSettings : null;
+    marketButton.onclick = students ? ()=>{
+      pinPanel.hidden = true;
+      pinButton.setAttribute('aria-pressed','false');
+      marketButton.setAttribute('aria-pressed','true');
+      void market.open(students);
+    } : null;
     if (!students) return;
 
     byId('empty-roster').hidden = students.length !== 0;

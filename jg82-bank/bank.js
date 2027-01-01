@@ -178,7 +178,12 @@ async function openMarket() {
     heading.id = 'market-title';
     heading.textContent = '森林市集';
     marketHost.append(heading);
-    marketView = createMarketView(marketHost,session.seat,marketOnly ? async()=>{} : ()=>perform(refresh));
+    marketView = createMarketView(marketHost,session.seat,marketOnly ? async()=>{} : ()=>perform(refresh),message=>{
+      session = overview = attempt = null;
+      exchange.reset();
+      render();
+      notice('message',message);
+    });
   }
   await marketView.open();
   marketHost.scrollIntoView({block:'start'});

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "2026-12-17",
+  "catalogVersion": "2027-01-01",
   "classId": "JG82",
   "className": "六年甲班",
   "catalogName": "森林市集｜獎勵卡",
@@ -47,240 +47,942 @@
       "name": "知識森林"
     }
   ],
+  "policyVersion": "1.0",
   "rules": {
-    "levelUnlock": "學生等級達到商品 minLevel 即取得購買資格，已開放商品在升級後仍可購買。消費後等級保留。",
+    "timeZone": "Asia/Taipei",
+    "levelUnlock": "以正式累計存入的成長值決定等級。達到商品開放等級且可用餘額足夠、全班與個人當月均有剩餘額度時才可購買。升級保留先前商品的購買資格，消費不使等級下降。",
+    "growth": {
+      "source": "growthPoints",
+      "levelThresholds": "existing_bank_settings",
+      "minLevelField": "minLevel",
+      "balanceField": "balance",
+      "deductGrowthOnPurchase": false,
+      "retainUnlockedLevels": true
+    },
     "purchaseLimits": {
       "classField": "monthlyStock",
       "perStudentField": "monthlyLimit",
       "period": "calendar_month",
-      "timeZone": "Asia/Taipei"
+      "timeZone": "Asia/Taipei",
+      "perProduct": true,
+      "basis": "purchase_date",
+      "resetDayOfMonth": 1,
+      "resetAtLocal": "00:00",
+      "resetScope": "new_calendar_month_counters_only",
+      "resetOwnedCards": false,
+      "stockFieldPurpose": "initial_stock_for_new_products_only",
+      "note": "以臺北時間每月1日零時起分商品計算全班與個人購買數量。跨月只啟用新月份額度，保留已購卡片與歷史紀錄。購買與使用分開計算。"
     },
-    "usage": "購買後在「我的獎勵」出示。老師確認後，實際使用時才標記「已使用」。當天排不上可留到下次。",
+    "usage": "購買後在「我的獎勵」出示或提出申請。老師確認且實際取得權益才核銷。每張僅啟用一次，當日型卡片啟用後依規則使用至當日放學。未使用的卡片可跨月，購買當學期結束後失效。",
+    "validity": {
+      "policy": "purchase_semester_end",
+      "timeZone": "Asia/Taipei",
+      "appliesTo": "all_products",
+      "anchor": "purchased",
+      "semesterKey": [
+        "academicYear",
+        "semesterId"
+      ],
+      "semesterEndSource": "school_semester_calendar",
+      "endDateInclusive": true,
+      "expiresAtExclusive": "local_midnight_after_semester_end_date",
+      "carryAcrossMonths": true,
+      "carryAcrossSemesters": false,
+      "unusedStatuses": [
+        "available",
+        "pending",
+        "approved"
+      ],
+      "expiredStatus": "expired",
+      "keepHistory": true,
+      "checkAt": [
+        "list",
+        "request",
+        "approve",
+        "activate",
+        "use"
+      ],
+      "rejectUseDateOutsidePurchaseSemester": true,
+      "extendOnLevelUp": false,
+      "extendOnReimport": false,
+      "extendOnReschedule": false,
+      "extendOnApproval": false,
+      "note": "以購買日對應的學年及學期為準。學期結束日當日仍有效，臺北時間隔日00:00起未使用、待審核及核准未用的卡片均失效。留存歷史，不能改用匯入日、月底、下一學期開學日或學年末計算。"
+    },
+    "activation": {
+      "ownerOnly": true,
+      "transferable": false,
+      "resaleAllowed": false,
+      "exchangeAllowed": false,
+      "realMoneyAllowed": false,
+      "teacherConfirmationRequired": true,
+      "maxActivationsPerCard": 1,
+      "consumeOn": "first_actual_benefit",
+      "consumeOnRequest": false,
+      "consumeOnApproval": false,
+      "onUnused": "retain_until_original_expiry",
+      "dayPass": {
+        "startsAt": "first_actual_benefit",
+        "endsAt": "same_school_day_dismissal",
+        "consumeOnce": true,
+        "reuseWithoutSecondCharge": true,
+        "carryToNextDay": false
+      },
+      "rescheduling": "名額已滿、順位衝突、鐘響、課程安排、學校活動或安全考量導致未使用，均不核銷。未用的當次申請若取消或改日，釋放原時段預留名額，卡片仍受原學期效期限制。已啟用的一日卡不重複扣卡或扣款。",
+      "previousSchoolDay": "以前一個實際上課日為準，跳過假日及停課日。申請日期與指定使用日期分開判定。"
+    },
     "usageGroups": {
       "nap": {
-        "dailyClassLimit": 2,
+        "dailyClassLimit": 3,
         "dailyPerStudentLimit": 1,
-        "note": "三種午休卡共用名額。早上先確認 20 分鐘和整段午休，有空位再受理 10 分鐘卡。"
+        "productIds": [
+          "nap-10",
+          "nap-20",
+          "nap-full",
+          "nap-video"
+        ],
+        "dailyProductLimits": {
+          "nap-video": 1
+        },
+        "unit": "distinct_students",
+        "deadlineLocal": "12:30",
+        "beforeDeadlineExclusive": true,
+        "note": "午休自主10分鐘、20分鐘、整段及午休影音探索四種卡每日合計最多3人，每人當天限用其中1張。影音探索每天至多1人，已含在3人內。全班影片欣賞另計。"
       },
       "lunch-music": {
-        "dailyClassLimit": 1
+        "dailyClassLimit": 1,
+        "productIds": [
+          "music"
+        ],
+        "unit": "distinct_students",
+        "note": "每天限1位同學點歌，可選數首歌曲。"
+      },
+      "lunch-first": {
+        "dailyClassLimit": 1,
+        "productIds": [
+          "lunch-first-start"
+        ],
+        "unit": "distinct_students",
+        "note": "每天限1人使用午餐自選先開動卡。"
       }
-    }
+    },
+    "dailyQuota": {
+      "timeZone": "Asia/Taipei",
+      "dateBasis": "scheduled_use_date",
+      "pendingCountsAsUse": false,
+      "reserveOnApproval": true,
+      "reserveAndUsedShareCapacity": true,
+      "releaseUnconsumedReservation": true,
+      "countReservationOnlyOnceOnUse": true,
+      "note": "以實際使用日計額。申請不等於使用。核准時保留席位，不得超額核准。實際啟用時轉為已使用，不能重複計數。"
+    },
+    "nap": {
+      "autonomousProductIds": [
+        "nap-10",
+        "nap-20",
+        "nap-full"
+      ],
+      "allowedActivities": [
+        "reading",
+        "homework"
+      ],
+      "seat": "own_seat",
+      "quietRequired": true,
+      "forbiddenActivities": [
+        "tablet",
+        "chatting",
+        "other_entertainment"
+      ],
+      "individualVideoProductId": "nap-video",
+      "independentClassVideoProductId": "nap-class-video",
+      "classVideoConsumesIndividualQuota": false,
+      "forceSleep": false,
+      "preserveRestForEveryone": true,
+      "note": "午休自主卡限原座位安靜閱讀或寫作業，時間從午休開始起算，結束後恢復班級作息。無須強迫入睡。影音探索採獨立活動規則，但共用3人名額。全班影片不占個人午休名額，尊重不觀看及休息的選擇。"
+    },
+    "priority": {
+      "rankBy": "product_minLevel_desc",
+      "tieBreak": "request_time_asc",
+      "sameBenefitOnly": true,
+      "rankByStudentLevel": false,
+      "rankByBalance": false,
+      "preserveApproved": true,
+      "interruptInProgress": false,
+      "maxConsecutivePriorityTurnsWhenOthersWaiting": 1,
+      "minInterveningOtherTurns": 1,
+      "orderBeforeRegularQueue": {
+        "lunchServing": [
+          "lunch-first-start",
+          "priority-pass",
+          "serving-first"
+        ],
+        "homeworkSubmission": [
+          "priority-review",
+          "priority-pass"
+        ],
+        "homeworkGrading": [
+          "priority-review"
+        ]
+      },
+      "regularQueueFollows": true,
+      "recitationIndependent": true,
+      "noPriorityForBuffetSelection": true,
+      "rules": [
+        "只有尚未核准且權益相同的申請相遇時，才按卡片開放等級由高到低排序。同級依提出使用的先後，不以學生本人等級或餘額排序。",
+        "已核准的順位及名額保留。正在盛菜、繳交或接受批改的同學先完成當次流程。",
+        "有其他人等候時，持卡者不得連續占用優先順位，至少讓另一位同學完成一次後才可再次優先。",
+        "盛菜依序為午餐自選先開動卡、優先通行卡、優先盛菜卡、一般隊伍。自助餐卡只提供自選菜色。未能取得第一順位的單次優先盛菜卡不核銷。",
+        "繳交作業依序為優先批改作業卡、優先通行卡、一般隊伍。只有優先批改作業卡可優先批改。背誦再挑戰不適用上述順位。",
+        "所有優先權仍受申請時間、每日名額及使用次數限制。其他同學在期限內已交件，單因等候批改逾時，仍依原交件時點認定，保留原有準時與獎勵資格。正確性與訂正仍按原標準判定。"
+      ]
+    },
+    "safeguards": {
+      "schoolMealProceduresFirst": true,
+      "equalMealPortions": true,
+      "dietaryNeedsWithoutCard": true,
+      "preserveNormalRest": true,
+      "preserveTimelySubmissionAndRewards": true,
+      "noAutomaticGradeCredit": true,
+      "assignmentRequiresTeacherApproval": true,
+      "excludeAssessmentsFromHomeworkWaivers": true,
+      "mediaMustBeAgeAppropriate": true,
+      "classPlaybackRequiresRights": true,
+      "accessibleSeatNeedsFirst": true,
+      "note": "必要協助與特殊需求優先。用餐須遵守學校供餐及衛生程序，保障每人份量。優先權不妨礙他人原有的學習、準時認定、用餐、休息與獎勵。"
+    },
+    "charter": [
+      "森林市集鼓勵自主學習，培養責任感與理財觀念。",
+      "知識銀行使用班級虛擬貨幣，不接受真實金錢交易。",
+      "獎勵卡限本人使用，不得轉讓、轉售、交換或私下交易。",
+      "請依每張卡標示的申請時間、使用方式及期限使用。可跨月保留，購買當學期結束後未使用的卡片失效。",
+      "使用獎勵卡時，請尊重他人，遵守班級秩序及學校規定。",
+      "任何獎勵卡都不得影響其他同學的學習、休息、用餐、健康及原有獎勵權益。",
+      "遇到課程安排、學校活動、安全考量或其他特殊狀況，老師可以調整使用時間。尚未實際使用的卡片在原有效期限內保留。",
+      "特殊學習需求、身體不適、飲食禁忌、過敏及其他必要協助，無須購卡即可提出。",
+      "努力讓我們擁有更多選擇，自律讓我們懂得珍惜選擇。"
+    ]
+  },
+  "migration": {
+    "fromCatalogVersion": "2026-12-17",
+    "scope": "JG82_forest_market_only",
+    "mode": "audit_then_merge",
+    "identity": {
+      "keepExistingDocumentId": true,
+      "nameComparison": "NFKC_ignore_whitespace",
+      "onConflict": "stop_and_report",
+      "newIdPolicy": "use_config_id_if_free",
+      "matchOfficialIdsBeforeImport": true
+    },
+    "updateExisting": [
+      {
+        "id": "serving-first",
+        "previousName": "打菜先選卡"
+      },
+      {
+        "id": "lunch",
+        "previousName": "自助餐卡"
+      },
+      {
+        "id": "nap-10",
+        "previousName": "午休自主 10 分鐘卡"
+      },
+      {
+        "id": "music",
+        "previousName": "午餐點歌卡"
+      },
+      {
+        "id": "nap-20",
+        "previousName": "午休自主 20 分鐘卡"
+      },
+      {
+        "id": "one-fewer-copy",
+        "previousName": "少寫一遍卡"
+      },
+      {
+        "id": "nap-full",
+        "previousName": "整段午休自主卡"
+      },
+      {
+        "id": "skip-one-assignment",
+        "previousName": "免寫一項作業卡"
+      }
+    ],
+    "newProductIds": [
+      "recitation-retry",
+      "priority-pass",
+      "lunch-first-start",
+      "priority-review",
+      "seat-choice-day",
+      "nap-video",
+      "nap-class-video"
+    ],
+    "retireOnly": [
+      {
+        "id": "individual-submission",
+        "previousName": "不用等別人卡"
+      },
+      {
+        "id": "recess-choice",
+        "previousName": "下課自主卡"
+      },
+      {
+        "id": "skip-penalty-writing",
+        "previousName": "免罰寫卡"
+      },
+      {
+        "id": "skip-class-consequence",
+        "previousName": "免處罰卡"
+      }
+    ],
+    "retirementFields": {
+      "live": false,
+      "archived": true
+    },
+    "deleteDocuments": false,
+    "resetStockOnUpdate": false,
+    "preserve": [
+      "cards",
+      "transactions",
+      "monthlySales",
+      "studentMonthlySales",
+      "dailyUse",
+      "depositRequests",
+      "accounts",
+      "balance",
+      "growthPoints",
+      "originalPurchaseDate",
+      "historicalProductSnapshot",
+      "existingStock",
+      "marketSwitch"
+    ],
+    "idempotent": true,
+    "unknownProducts": "report_without_changes",
+    "note": "先核對正式資料中的名稱與文件 ID。舊版8項沿用原 ID，含打菜先選卡更名及兩張午休卡的空白差異。新增7項，重匯時亦沿用第一次對應。僅下架對照確認的4項舊商品，保留已購卡片、交易、當月已售及個人限購紀錄。舊卡不換成新卡，不回寫原有價格、名稱或購買日。"
   },
   "importNotes": [
-    "products 採用網站預覽版可辨識的 id、name、price、stock、monthlyLimit、active，並補充分類、最低等級、全班月限售及使用規則。",
-    "stock 是新商品首次建檔時的期初庫存。monthlyStock 才是每月全班限售上限。更新已存在的商品時保留當月已售數量、交易紀錄與已購卡片，避免重新匯入重置庫存。",
-    "接入既有商品時核對同名商品與正式商品 ID，有既有紀錄則沿用正式 ID，避免重複建檔。商品資格由正式程式依 minLevel、可用餘額和限量檢查。",
-    "本檔用於 JG82 六甲商品設定。正式專案需核對實際匯入或初始化入口，再對應新增欄位。"
+    "沿用 JG82 schemaVersion 1。products 內只有15種開放商品，active 對應 live，monthlyLimit 對應 limit，stock 只供新商品建立時使用。",
+    "application.mode 沿用既有四種申請流程。精確時機看 application.window、label、when。午休卡走 same_day_morning 申請流程，截止仍為當天12:30前。每張卡的使用次數、時間與限制在 application.use。",
+    "識別碼為設定檔的商品 ID。若正式文件 ID 不同，應保留正式 ID，供優先順位、名額及歷史對照使用。舊版依名稱新增的行為須先處理更名與空白差異，避免重複建檔。不得以首次啟用模式重設資料。",
+    "效期以 rules.validity 為準。購買時記下實際學年、學期與到期界線，舊卡依原購買日期核對。無法查明校方學期結束日或原學期時列入待核對，不得猜日期、清空資料或預設永久有效。",
+    "午休影音探索及全班影片欣賞均已開放。前者同時受 nap 每日總額及 dailyProductLimits 子上限約束，後者不參與 nap。",
+    "共用規則供前後端共同判讀。規則與商品設定一同載入，若原程式尚未執行新增規則，須先完成支援與測試再上線。"
   ],
   "products": [
     {
-      "id": "serving-first",
-      "name": "打菜先選卡",
-      "category": "生活",
+      "id": "recitation-retry",
+      "sortOrder": 1,
+      "name": "背誦再挑戰卡",
+      "category": "學習挑戰",
       "minLevel": 1,
-      "price": 160,
-      "stock": 8,
-      "monthlyStock": 8,
+      "price": 100,
+      "stock": 20,
+      "monthlyStock": 20,
       "monthlyLimit": 2,
       "active": true,
+      "expiry": "未使用可跨月保留，購買當學期結束後失效",
       "application": {
         "mode": "on_site",
-        "label": "當場出示",
-        "when": "午餐時，該道菜開始分配前出示。"
+        "label": "背誦未通過時當場提出",
+        "when": "於當次背誦練習未通過時，向老師出示。",
+        "window": {
+          "event": "immediately_after_unsuccessful_recitation"
+        },
+        "productKey": "recitation-retry",
+        "validityPolicy": "purchase_semester_end",
+        "use": {
+          "activationLimit": 1,
+          "type": "single",
+          "period": "current_recess",
+          "uses": 1,
+          "extraAttempts": 1,
+          "maxPerStudentPerRecess": 1,
+          "waitForOthers": 1,
+          "otherMustPass": false,
+          "ifNoQueue": "practice_once_at_own_seat",
+          "retryFailure": "next_period",
+          "ifBellBeforeRetry": "retain_card",
+          "canCombineWithPriority": false,
+          "regularRetry": "next_period",
+          "eligible": "teacher_assigned_recitation_practice",
+          "examples": [
+            "成語",
+            "課文",
+            "古詩",
+            "英語單字",
+            "英語句型",
+            "其他指定背誦練習"
+          ],
+          "excludeFormalAssessment": true
+        }
       },
-      "description": "從同一道菜中優先挑選自己的一份。已分配完的菜色，下次再用。"
+      "description": "當節下課再試一次。先讓下一位同學背完，無論對方是否通過，接著就輪到你。無人排隊時，先回座位完整練習一遍。不能連續用卡或用其他優先卡跳過等待。再沒通過就等下一節。若上課鐘響還沒輪到，保留卡片。適用老師指定的背誦練習，不適用正式評量。"
     },
     {
-      "id": "lunch",
-      "name": "自助餐卡",
+      "id": "serving-first",
+      "sortOrder": 2,
+      "name": "優先盛菜卡",
       "category": "生活",
-      "minLevel": 1,
-      "price": 220,
-      "stock": 8,
-      "monthlyStock": 8,
-      "monthlyLimit": 2,
+      "minLevel": 2,
+      "price": 100,
+      "stock": 10,
+      "monthlyStock": 10,
+      "monthlyLimit": 1,
       "active": true,
+      "expiry": "未使用可跨月保留，購買當學期結束後失效",
       "application": {
         "mode": "on_site",
-        "label": "當場出示",
-        "when": "午餐時，輪到自己取餐前出示。"
+        "label": "當天中午用餐前",
+        "when": "在老師宣布可以開始盛菜以前出示。",
+        "window": {
+          "event": "before_lunch_serving",
+          "dayOffset": 0
+        },
+        "productKey": "serving-first",
+        "validityPolicy": "purchase_semester_end",
+        "use": {
+          "activationLimit": 1,
+          "type": "single",
+          "period": "one_lunch",
+          "uses": 1,
+          "firstToServe": true,
+          "wholeMeal": true,
+          "samePortion": true,
+          "chooseDishes": false,
+          "mayStartEarly": false
+        }
       },
-      "description": "當餐從現有菜色自選要吃哪些菜。"
+      "description": "一張限一餐。可第一個盛取整餐飯菜，份量和大家相同，仍須等待全班開動。未取得第一順位就保留卡片。"
     },
     {
       "id": "nap-10",
-      "name": "午休自主 10 分鐘卡",
+      "sortOrder": 3,
+      "name": "午休自主10分鐘卡",
       "category": "時間自主",
-      "minLevel": 1,
+      "minLevel": 2,
       "price": 200,
-      "stock": 6,
-      "monthlyStock": 6,
+      "stock": 8,
+      "monthlyStock": 8,
       "monthlyLimit": 2,
       "active": true,
+      "expiry": "未使用可跨月保留，購買當學期結束後失效",
       "application": {
-        "mode": "on_site",
-        "label": "當場出示",
-        "when": "午休開始前出示，當天尚有名額即可使用。"
+        "mode": "same_day_morning",
+        "label": "當天12:30前申請",
+        "when": "在使用當天12:30前提出，先確認個人午休共同名額。",
+        "window": {
+          "event": "same_day_before_time",
+          "dayOffset": 0,
+          "beforeLocal": "12:30",
+          "exclusive": true
+        },
+        "productKey": "nap-10",
+        "validityPolicy": "purchase_semester_end",
+        "use": {
+          "activationLimit": 1,
+          "type": "single",
+          "period": "nap_start",
+          "uses": 1,
+          "startEvent": "nap_start",
+          "allowedActivities": [
+            "reading",
+            "homework"
+          ],
+          "seat": "own_seat",
+          "quietRequired": true,
+          "durationMinutes": 10
+        }
       },
-      "description": "從午休開始算，前 10 分鐘可在教室做安靜的個人活動，時間到回到全班作息。",
+      "description": "一張用一次。從午休開始算前10分鐘，可在原座位安靜閱讀或寫作業。不得使用平板、聊天或從事其他娛樂活動。時間到恢復班級作息。",
       "usageGroup": "nap"
     },
     {
-      "id": "individual-submission",
-      "name": "不用等別人卡",
-      "category": "作業與班級處理",
-      "minLevel": 2,
-      "price": 300,
-      "stock": 6,
-      "monthlyStock": 6,
+      "id": "lunch",
+      "sortOrder": 4,
+      "name": "自助餐卡",
+      "category": "生活",
+      "minLevel": 3,
+      "price": 200,
+      "stock": 8,
+      "monthlyStock": 8,
       "monthlyLimit": 2,
       "active": true,
+      "expiry": "未使用可跨月保留，購買當學期結束後失效",
       "application": {
         "mode": "on_site",
-        "label": "當場出示",
-        "when": "自己完成作業後，連同卡片一起交給老師。"
+        "label": "當天中午用餐前",
+        "when": "在老師宣布可以開始盛菜以前出示。",
+        "window": {
+          "event": "before_lunch_serving",
+          "dayOffset": 0
+        },
+        "productKey": "lunch",
+        "validityPolicy": "purchase_semester_end",
+        "use": {
+          "activationLimit": 1,
+          "type": "single",
+          "period": "one_lunch",
+          "uses": 1,
+          "firstToServe": false,
+          "samePortion": true,
+          "chooseDishes": true,
+          "mayOmitDishes": true,
+          "mayStartEarly": false
+        }
       },
-      "description": "原本要和同學一起繳交的作業，可以先交自己完成的那份。"
+      "description": "一張限一餐。可自選想吃的飯菜，不想吃的菜可以完全不盛。適量取餐，份量與大家相同，照常排隊並等待全班開動。"
     },
     {
       "id": "music",
+      "sortOrder": 5,
       "name": "午餐點歌卡",
       "category": "生活",
       "minLevel": 3,
-      "price": 280,
-      "stock": 6,
-      "monthlyStock": 6,
-      "monthlyLimit": 1,
-      "active": true,
-      "application": {
-        "mode": "same_day_morning",
-        "label": "當天早上申請",
-        "when": "在使用當天的晨光時間提出並選好歌單。"
-      },
-      "description": "從班上現有歌單選一份，從午餐開動播放到 12:20。",
-      "usageGroup": "lunch-music"
-    },
-    {
-      "id": "nap-20",
-      "name": "午休自主 20 分鐘卡",
-      "category": "時間自主",
-      "minLevel": 4,
-      "price": 350,
-      "stock": 4,
-      "monthlyStock": 4,
-      "monthlyLimit": 1,
-      "active": true,
-      "application": {
-        "mode": "same_day_morning",
-        "label": "當天早上申請",
-        "when": "在使用當天的晨光時間提出，先確認名額。"
-      },
-      "description": "從午休開始算，前 20 分鐘可在教室做安靜的個人活動，時間到回到全班作息。",
-      "usageGroup": "nap"
-    },
-    {
-      "id": "recess-choice",
-      "name": "下課自主卡",
-      "category": "時間自主",
-      "minLevel": 5,
-      "price": 320,
-      "stock": 10,
-      "monthlyStock": 10,
-      "monthlyLimit": 2,
-      "active": true,
-      "application": {
-        "mode": "previous_school_day",
-        "label": "前一個上課日申請",
-        "when": "在前一個上課日先告知老師想用在哪一節下課。"
-      },
-      "description": "經老師確認班級安排後，可在指定的一個下課自行決定活動，留在教室或到平常開放的區域玩。"
-    },
-    {
-      "id": "one-fewer-copy",
-      "name": "少寫一遍卡",
-      "category": "作業與班級處理",
-      "minLevel": 6,
-      "price": 400,
-      "stock": 4,
-      "monthlyStock": 4,
-      "monthlyLimit": 1,
-      "active": true,
-      "application": {
-        "mode": "after_assignment_before_dismissal",
-        "label": "作業公布後、當天放學前提出",
-        "when": "作業公布後至當天放學前出示，確認適用的作業。"
-      },
-      "description": "一項指定的重複書寫作業少寫一遍，例如三遍改成兩遍。"
-    },
-    {
-      "id": "nap-full",
-      "name": "整段午休自主卡",
-      "category": "時間自主",
-      "minLevel": 7,
-      "price": 650,
-      "stock": 2,
-      "monthlyStock": 2,
-      "monthlyLimit": 1,
-      "active": true,
-      "application": {
-        "mode": "same_day_morning",
-        "label": "當天早上申請",
-        "when": "在使用當天的晨光時間提出，先確認名額。"
-      },
-      "description": "當天整段午休可在教室做安靜的個人活動。",
-      "usageGroup": "nap"
-    },
-    {
-      "id": "skip-penalty-writing",
-      "name": "免罰寫卡",
-      "category": "作業與班級處理",
-      "minLevel": 8,
-      "price": 630,
+      "price": 250,
       "stock": 3,
       "monthlyStock": 3,
       "monthlyLimit": 1,
       "active": true,
+      "expiry": "未使用可跨月保留，購買當學期結束後失效",
       "application": {
-        "mode": "on_site",
-        "label": "當場出示",
-        "when": "知道罰寫內容後、開始寫之前出示。"
+        "mode": "same_day_morning",
+        "label": "當天晨光時間申請",
+        "when": "當天晨光時間向老師提出想播放的歌曲。",
+        "window": {
+          "event": "morning_activity",
+          "dayOffset": 0
+        },
+        "productKey": "music",
+        "validityPolicy": "purchase_semester_end",
+        "use": {
+          "activationLimit": 1,
+          "type": "single",
+          "period": "one_lunch",
+          "uses": 1,
+          "startEvent": "lunch_start",
+          "endLocal": "12:20",
+          "multipleSongsAllowed": true,
+          "ageAppropriate": true,
+          "playbackRightsRequired": true,
+          "dailyClassLimit": 1
+        }
       },
-      "description": "免除一次指定罰寫。應補交、訂正或補救的事項依原約定完成。"
+      "description": "一張限一餐，每天限1人。可選擇數首適齡且具公開播放授權的歌曲，從午餐開動播放至12:20。音量以不影響用餐為原則。",
+      "usageGroup": "lunch-music"
     },
     {
-      "id": "skip-one-assignment",
-      "name": "免寫一項作業卡",
+      "id": "priority-pass",
+      "sortOrder": 6,
+      "name": "優先通行卡",
       "category": "作業與班級處理",
-      "minLevel": 9,
-      "price": 1000,
+      "minLevel": 4,
+      "price": 350,
+      "stock": 6,
+      "monthlyStock": 6,
+      "monthlyLimit": 1,
+      "active": true,
+      "expiry": "未使用可跨月保留，購買當學期結束後失效",
+      "application": {
+        "mode": "on_site",
+        "label": "當天首次使用前提出",
+        "when": "在當天第一次需要優先繳作業或盛菜前出示。",
+        "window": {
+          "event": "before_first_use",
+          "dayOffset": 0
+        },
+        "productKey": "priority-pass",
+        "validityPolicy": "purchase_semester_end",
+        "use": {
+          "activationLimit": 1,
+          "type": "day_pass",
+          "period": "same_school_day",
+          "unlimitedUses": true,
+          "endEvent": "dismissal",
+          "priorityFor": [
+            "homeworkSubmission",
+            "lunchServing"
+          ],
+          "mayInterrupt": false,
+          "mayStartEarly": false,
+          "maySkipRecitationWait": false,
+          "allowBackToBackWhenQueueing": false
+        }
+      },
+      "description": "一張限當天，啟用後至放學不限次數。繳交作業及中午盛菜時，可依順位優先輪到你。不可打斷進行中的流程，有人等候時不可連續占用順位。不含優先批改、先開動或背誦免等待。"
+    },
+    {
+      "id": "nap-20",
+      "sortOrder": 7,
+      "name": "午休自主20分鐘卡",
+      "category": "時間自主",
+      "minLevel": 4,
+      "price": 360,
+      "stock": 4,
+      "monthlyStock": 4,
+      "monthlyLimit": 1,
+      "active": true,
+      "expiry": "未使用可跨月保留，購買當學期結束後失效",
+      "application": {
+        "mode": "same_day_morning",
+        "label": "當天12:30前申請",
+        "when": "在使用當天12:30前提出，先確認個人午休共同名額。",
+        "window": {
+          "event": "same_day_before_time",
+          "dayOffset": 0,
+          "beforeLocal": "12:30",
+          "exclusive": true
+        },
+        "productKey": "nap-20",
+        "validityPolicy": "purchase_semester_end",
+        "use": {
+          "activationLimit": 1,
+          "type": "single",
+          "period": "nap_start",
+          "uses": 1,
+          "startEvent": "nap_start",
+          "allowedActivities": [
+            "reading",
+            "homework"
+          ],
+          "seat": "own_seat",
+          "quietRequired": true,
+          "durationMinutes": 20
+        }
+      },
+      "description": "一張用一次。從午休開始算前20分鐘，可在原座位安靜閱讀或寫作業。不得使用平板、聊天或從事其他娛樂活動。時間到恢復班級作息。",
+      "usageGroup": "nap"
+    },
+    {
+      "id": "lunch-first-start",
+      "sortOrder": 8,
+      "name": "午餐自選先開動卡",
+      "category": "生活",
+      "minLevel": 5,
+      "price": 350,
+      "stock": 5,
+      "monthlyStock": 5,
+      "monthlyLimit": 1,
+      "active": true,
+      "expiry": "未使用可跨月保留，購買當學期結束後失效",
+      "application": {
+        "mode": "same_day_morning",
+        "label": "當天晨光時間申請",
+        "when": "當天晨光時間提出，讓老師安排當日用餐順序。",
+        "window": {
+          "event": "morning_activity",
+          "dayOffset": 0
+        },
+        "productKey": "lunch-first-start",
+        "validityPolicy": "purchase_semester_end",
+        "use": {
+          "activationLimit": 1,
+          "type": "single",
+          "period": "one_lunch",
+          "uses": 1,
+          "dailyClassLimit": 1,
+          "schoolMealProceduresFirst": true,
+          "firstToServe": true,
+          "wholeMeal": true,
+          "samePortion": true,
+          "chooseDishes": true,
+          "mayOmitDishes": true,
+          "mayStartEarly": true
+        }
+      },
+      "description": "一張限一餐，每天限1人。完成供餐與衛生準備後，可第一個盛取整餐飯菜、自選菜色，盛好回座位即可先開動。份量與大家相同。",
+      "usageGroup": "lunch-first"
+    },
+    {
+      "id": "priority-review",
+      "sortOrder": 9,
+      "name": "優先批改作業卡",
+      "category": "作業與班級處理",
+      "minLevel": 5,
+      "price": 420,
+      "stock": 3,
+      "monthlyStock": 3,
+      "monthlyLimit": 1,
+      "active": true,
+      "expiry": "未使用可跨月保留，購買當學期結束後失效",
+      "application": {
+        "mode": "same_day_morning",
+        "label": "當天早上申請",
+        "when": "當天早上向老師提出，限老師原本開放批改的下課時段使用。",
+        "window": {
+          "event": "same_day_morning",
+          "dayOffset": 0
+        },
+        "productKey": "priority-review",
+        "validityPolicy": "purchase_semester_end",
+        "use": {
+          "activationLimit": 1,
+          "type": "day_pass",
+          "period": "same_school_day",
+          "endEvent": "dismissal",
+          "priorityFor": [
+            "homeworkSubmission",
+            "homeworkGrading"
+          ],
+          "maxPerStudentPerRecess": 2,
+          "teacherOpenPeriodsOnly": true,
+          "selfCheckRequired": true,
+          "reviseBeforeResubmission": true,
+          "allowBackToBackWhenQueueing": false
+        }
+      },
+      "description": "一張限當天至放學，每節下課最多優先2次，順位高於優先通行卡。先自行檢查，再優先繳交及接受批改。被退回時，先重新思考和訂正再送。不得連續占用順位，也不得影響別人的準時認定或獎勵。"
+    },
+    {
+      "id": "one-fewer-copy",
+      "sortOrder": 10,
+      "name": "少寫一遍卡",
+      "category": "作業與班級處理",
+      "minLevel": 6,
+      "price": 500,
+      "stock": 6,
+      "monthlyStock": 6,
+      "monthlyLimit": 1,
+      "active": true,
+      "expiry": "未使用可跨月保留，購買當學期結束後失效",
+      "application": {
+        "mode": "after_assignment_before_dismissal",
+        "label": "作業公布後至當天放學前",
+        "when": "公布當天作業後，放學前與老師確認適用的作業。",
+        "window": {
+          "event": "after_assignment_before_dismissal",
+          "opensAtEvent": "assignment_announced",
+          "closesAtEvent": "dismissal",
+          "dayOffset": 0
+        },
+        "productKey": "one-fewer-copy",
+        "validityPolicy": "purchase_semester_end",
+        "use": {
+          "activationLimit": 1,
+          "type": "single",
+          "period": "one_announced_assignment",
+          "uses": 1,
+          "assignmentCount": 1,
+          "copiesRemoved": 1,
+          "eligible": "teacher_approved_repetitive_writing",
+          "excludeAssessments": true
+        }
+      },
+      "description": "一張限當天指定的1項重複書寫練習，經老師確認後少寫1遍，例如3遍改為2遍。不適用於評量。"
+    },
+    {
+      "id": "nap-full",
+      "sortOrder": 11,
+      "name": "整段午休自主卡",
+      "category": "時間自主",
+      "minLevel": 7,
+      "price": 750,
       "stock": 2,
       "monthlyStock": 2,
       "monthlyLimit": 1,
       "active": true,
+      "expiry": "未使用可跨月保留，購買當學期結束後失效",
       "application": {
-        "mode": "after_assignment_before_dismissal",
-        "label": "作業公布後、當天放學前提出",
-        "when": "作業公布後至當天放學前出示，確認適用的作業。"
+        "mode": "same_day_morning",
+        "label": "當天12:30前申請",
+        "when": "在使用當天12:30前提出，先確認個人午休共同名額。",
+        "window": {
+          "event": "same_day_before_time",
+          "dayOffset": 0,
+          "beforeLocal": "12:30",
+          "exclusive": true
+        },
+        "productKey": "nap-full",
+        "validityPolicy": "purchase_semester_end",
+        "use": {
+          "activationLimit": 1,
+          "type": "single",
+          "period": "full_nap",
+          "uses": 1,
+          "startEvent": "nap_start",
+          "allowedActivities": [
+            "reading",
+            "homework"
+          ],
+          "seat": "own_seat",
+          "quietRequired": true,
+          "endEvent": "nap_end"
+        }
       },
-      "description": "從老師當天開放用卡的導師作業中免寫一整項，由老師在原作業表標記「免交」。"
+      "description": "一張用一次。整段午休，可在原座位安靜閱讀或寫作業。不得使用平板、聊天或從事其他娛樂活動。時間到恢復班級作息。",
+      "usageGroup": "nap"
     },
     {
-      "id": "skip-class-consequence",
-      "name": "免處罰卡",
+      "id": "seat-choice-day",
+      "sortOrder": 12,
+      "name": "自選座位卡（一日）",
+      "category": "生活",
+      "minLevel": 8,
+      "price": 800,
+      "stock": 2,
+      "monthlyStock": 2,
+      "monthlyLimit": 1,
+      "active": true,
+      "expiry": "未使用可跨月保留，購買當學期結束後失效",
+      "application": {
+        "mode": "previous_school_day",
+        "label": "前一個上課日申請",
+        "when": "前一個上課日與老師商量，確認要使用的空位與日期。",
+        "window": {
+          "event": "previous_school_day",
+          "schoolDayOffset": -1
+        },
+        "productKey": "seat-choice-day",
+        "validityPolicy": "purchase_semester_end",
+        "use": {
+          "activationLimit": 1,
+          "type": "single",
+          "period": "one_school_day",
+          "uses": 1,
+          "endEvent": "dismissal",
+          "vacantSeatOnly": true,
+          "displaceOthers": false,
+          "teacherAgreement": true
+        }
+      },
+      "description": "一張限指定的1個上課日。選擇經老師同意、無人使用的空位，不要求同學換位或讓座。優先保留特殊需求座位，隔一個上課日恢復原座。"
+    },
+    {
+      "id": "nap-video",
+      "sortOrder": 13,
+      "name": "午休影音探索卡",
+      "category": "時間自主",
+      "minLevel": 8,
+      "price": 1000,
+      "stock": 3,
+      "monthlyStock": 3,
+      "monthlyLimit": 1,
+      "active": true,
+      "expiry": "未使用可跨月保留，購買當學期結束後失效",
+      "application": {
+        "mode": "same_day_morning",
+        "label": "當天12:30前申請",
+        "when": "在使用當天12:30前提出，先確認個人午休共同名額。",
+        "window": {
+          "event": "same_day_before_time",
+          "dayOffset": 0,
+          "beforeLocal": "12:30",
+          "exclusive": true
+        },
+        "productKey": "nap-video",
+        "validityPolicy": "purchase_semester_end",
+        "use": {
+          "activationLimit": 1,
+          "type": "single",
+          "period": "nap_start",
+          "uses": 1,
+          "startEvent": "nap_start",
+          "durationMinutes": 20,
+          "dailyClassLimit": 1,
+          "device": "school_tablet",
+          "seat": "own_seat",
+          "content": "teacher_allowed_age_appropriate_video",
+          "audio": [
+            "headphones",
+            "muted"
+          ],
+          "forbidden": [
+            "games",
+            "live_streams",
+            "social_chat",
+            "age_inappropriate_content"
+          ],
+          "countsTowardSharedQuota": true
+        }
+      },
+      "description": "午休開始後前20分鐘，可在座位用學校平板，從老師允許的平台或頻道自選適齡影片。使用耳機或靜音，禁止遊戲、直播及社群聊天。每天限1人，已包含在午休共同3人名額內。",
+      "usageGroup": "nap"
+    },
+    {
+      "id": "skip-one-assignment",
+      "sortOrder": 14,
+      "name": "免寫一項作業卡",
       "category": "作業與班級處理",
-      "minLevel": 10,
-      "price": 1500,
+      "minLevel": 9,
+      "price": 2000,
       "stock": 1,
       "monthlyStock": 1,
       "monthlyLimit": 1,
       "active": true,
+      "expiry": "未使用可跨月保留，購買當學期結束後失效",
       "application": {
-        "mode": "on_site",
-        "label": "當場出示",
-        "when": "知道處理方式後、執行前出示。"
+        "mode": "after_assignment_before_dismissal",
+        "label": "公布作業時討論，當天15:00前提出",
+        "when": "老師公布作業時一起確認哪些作業適用，當天15:00前提出要免寫的1項。",
+        "window": {
+          "event": "after_assignment_before_time",
+          "opensAtEvent": "assignment_announced",
+          "discussAt": "assignment_announced",
+          "dayOffset": 0,
+          "beforeLocal": "15:00",
+          "exclusive": true
+        },
+        "productKey": "skip-one-assignment",
+        "validityPolicy": "purchase_semester_end",
+        "use": {
+          "activationLimit": 1,
+          "type": "single",
+          "period": "one_announced_assignment",
+          "uses": 1,
+          "assignmentCount": 1,
+          "eligible": "teacher_approved_current_non_assessed_assignment",
+          "excluded": [
+            "assessments",
+            "required_corrections",
+            "overdue_assignments"
+          ]
+        }
       },
-      "description": "免除一次老師事先列為可用卡的班級處罰。歸還、道歉或修復等事項依原約定完成。"
+      "description": "一張只能免寫老師當天同意的1項非評量作業。不包含正式評量、必要訂正及先前積欠的作業。"
+    },
+    {
+      "id": "nap-class-video",
+      "sortOrder": 15,
+      "name": "午休全班影片欣賞卡",
+      "category": "時間自主",
+      "minLevel": 10,
+      "price": 3800,
+      "stock": 1,
+      "monthlyStock": 1,
+      "monthlyLimit": 1,
+      "active": true,
+      "expiry": "未使用可跨月保留，購買當學期結束後失效",
+      "application": {
+        "mode": "previous_school_day",
+        "label": "前一個上課日申請",
+        "when": "前一個上課日由持卡者提出影片，請老師確認內容、公開播放授權及使用日期。",
+        "window": {
+          "event": "previous_school_day",
+          "schoolDayOffset": -1
+        },
+        "productKey": "nap-class-video",
+        "validityPolicy": "purchase_semester_end",
+        "use": {
+          "activationLimit": 1,
+          "type": "single",
+          "period": "nap_start",
+          "uses": 1,
+          "startEvent": "nap_start",
+          "durationMinutes": 20,
+          "audience": "whole_class",
+          "teacherApprovalOfContent": true,
+          "playbackRightsRequired": true,
+          "viewingOptional": true,
+          "preserveRest": true,
+          "countsTowardSharedQuota": false
+        }
+      },
+      "description": "一張限一次，午休開始後前20分鐘全班可一起欣賞。影片須適齡並具有適當的公開播放授權。不強迫觀看，須讓想休息的同學能安靜休息。無法兼顧時改期，未使用不扣卡。不占個人午休名額。"
     }
-  ]
+  ],
+  "summary": {
+    "products": 15,
+    "activeProducts": 15,
+    "levels": 10,
+    "monthlyClassTotal": 82,
+    "individualNapMonthlyTotal": 17
+  }
 }

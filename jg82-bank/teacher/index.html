@@ -21,7 +21,7 @@
     <div>
       <h1 aria-label="知識銀行｜JG82 六甲">知識銀行<span>JG82 六甲</span></h1>
       <div class="brand-meta">
-        <time class="version" datetime="2026-12-15">12.15.26</time>
+        <time class="version" datetime="2027-01-01">01.01.27</time>
         <p>學如富賈在博收，仰取俯拾無遺籌。<cite>——蘇軾〈代書答梁先〉</cite></p>
       </div>
     </div>
@@ -49,8 +49,11 @@
       <h2 id="teacher-title" tabindex="-1">系統設定</h2>
       <a href="/jg82-bank/">返回知識銀行</a>
     </div>
-    <div class="system-nav"><span>學生帳戶</span><button id="teacher-market-open" type="button" hidden>森林市集核銷</button></div>
-    <div class="teacher-box">
+    <nav class="system-nav controls" aria-label="知識銀行教師功能">
+      <button id="teacher-pin-open" type="button" aria-controls="teacher-pin-settings" aria-pressed="true">學生帳戶</button>
+      <button id="teacher-market-open" type="button" aria-controls="teacher-market" aria-pressed="false" hidden>森林市集</button>
+    </nav>
+    <div class="teacher-box" id="teacher-pin-settings">
       <h3>學生 PIN 管理</h3>
       <p id="pin-help"></p>
       <p id="pin-result" class="result" role="status" hidden></p>
@@ -58,12 +61,74 @@
       <ul class="settings-roster" id="roster"></ul>
     </div>
     <section class="teacher-box" id="teacher-market" aria-labelledby="teacher-market-title" hidden>
-      <h3 id="teacher-market-title">森林市集核銷</h3>
-      <p id="teacher-market-status" role="status"></p>
-      <h4>待審核集點本存入</h4>
-      <ul class="settings-roster" id="teacher-market-deposits"></ul>
-      <h4>獎勵卡申請與核銷</h4>
-      <ul class="settings-roster" id="teacher-market-cards"></ul>
+      <h3 id="teacher-market-title">森林市集</h3>
+      <nav class="market-tabs controls" id="teacher-market-nav" aria-label="森林市集教師功能">
+        <button type="button" data-market-tab="requests" aria-controls="teacher-market-requests">獎勵卡申請與核銷</button>
+        <button type="button" data-market-tab="deposits" aria-controls="teacher-market-deposit-panel">集點本存入審核</button>
+        <button type="button" data-market-tab="calendar" aria-controls="teacher-market-calendar-panel">學期與上課時間</button>
+      </nav>
+      <p id="teacher-market-status" class="market-message" role="status"></p>
+      <section class="teacher-market-panel" id="teacher-market-requests">
+        <div class="controls market-teacher-toolbar">
+          <label>使用日期<input type="date" id="teacher-market-date" required></label>
+          <button type="button" id="teacher-market-refresh">更新申請與名額</button>
+          <button type="button" id="teacher-announced" hidden>今日作業已公布</button>
+        </div>
+        <div id="teacher-market-quota" class="market-quota"></div>
+        <ul class="teacher-market-list" id="teacher-market-cards"></ul>
+        <section aria-labelledby="teacher-market-priority-title">
+          <h4 id="teacher-market-priority-title">使用順位</h4>
+          <p class="market-note">已核准與進行中的順位保留。尚未核准且權益相同時，先按卡片開放等級，再依申請時間。</p>
+          <div id="teacher-market-priority" class="market-catalog"></div>
+        </section>
+      </section>
+      <section class="teacher-market-panel" id="teacher-market-deposit-panel" hidden>
+        <h4>待審核集點本存入</h4>
+        <ul class="teacher-market-list" id="teacher-market-deposits"></ul>
+      </section>
+      <section class="teacher-market-panel" id="teacher-market-calendar-panel" hidden>
+        <h4>學期結束日</h4>
+        <p class="market-note">以學校公告日期為準。購買當學期結束日仍可用卡。</p>
+        <div class="market-term-forms" id="teacher-market-terms"></div>
+        <h4>上課日與使用時間</h4>
+        <form class="market-calendar-form" id="teacher-market-calendar-form">
+          <label>本學期實際上課日期（每列一個，YYYY-MM-DD）
+            <textarea name="schoolDates" rows="5" spellcheck="false"></textarea>
+          </label>
+          <div class="controls market-calendar-mode">
+            <label>編輯範圍
+              <select name="scheduleScope">
+                <option value="weekly">每週課表</option>
+                <option value="override">指定日期</option>
+              </select>
+            </label>
+            <label id="teacher-market-week-label">星期
+              <select name="weekday">
+                <option value="1">一</option><option value="2">二</option><option value="3">三</option>
+                <option value="4">四</option><option value="5">五</option><option value="6">六</option>
+                <option value="0">日</option>
+              </select>
+            </label>
+            <label id="teacher-market-override-label" hidden>日期
+              <input type="date" name="overrideDate">
+            </label>
+            <button type="button" id="teacher-market-override-remove" hidden>沿用每週課表</button>
+          </div>
+          <div class="market-calendar-times" id="teacher-market-calendar-times"></div>
+          <div class="controls">
+            <h5>下課時段</h5>
+            <button type="button" id="teacher-market-add-recess">新增下課時段</button>
+          </div>
+          <div id="teacher-market-recesses" class="market-calendar-recesses"></div>
+          <button class="primary" type="submit">儲存上課日與時間</button>
+        </form>
+        <h4>森林市集 V1.0｜15 種獎勵卡</h4>
+        <p class="market-note">先儲存本學期結束日和作息，再核對商品。核對不會變更資料。</p>
+        <div class="controls">
+          <button id="check-market-catalog" type="button">核對 15 種獎勵卡</button>
+          <span id="market-catalog-result" role="status"></span>
+        </div>
+      </section>
     </section>
   </section>
 </main>

@@ -1,14 +1,21 @@
+import { publishApproved115Catalog } from '../lib/jg82-market-115-release.js';
 import { BankError, bankOverview, convertWalletCoins, initializeAccount, manageWallet, readWalletCounts } from '../lib/jg82-bank.js';
 import { Jg82IdentityError } from '../lib/jg82-identity.mjs';
-import { auditJg82Market, changeJg82Card, decideMarketDeposit, importJg82Market, jg82MarketIsOpen, jg82MarketOverview, jg82MarketQueue, marketDeposits, purchaseJg82Reward, reconcileJg82MarketApproval, requestMarketDeposit } from '../lib/jg82-market.js';
+import {
+  auditJg82Market, changeJg82Card, changeJg82MarketQueue, decideMarketDeposit, importJg82Market,
+  jg82MarketIsOpen, jg82MarketOverview, jg82MarketQueue, jg82MarketTerms, jg82MarketUsage, marketDeposits,
+  purchaseJg82Reward, reconcileJg82MarketApproval, requestMarketDeposit, setJg82MarketTerm,
+} from '../lib/jg82-market.js';
+import { jg82MarketCalendar, saveJg82MarketCalendar, announceJg82Assignments } from '../lib/jg82-market-v1-school-days.js';
 import { redeemCoins } from '../lib/jg82-redeem.js';
 import { getJg82Actor, getJg82Server, marketPurpose, readJg82Request, readSessionToken, setSessionCookie, walletViewPurpose } from '../lib/jg82-server.js';
 
 const teacherMarketActions = new Set([
   'market-audit','market-import','market-teacher-card','market-teacher-queue','market-deposit-queue','market-deposit-review',
+  'market-terms','market-terms-save','market-calendar','market-calendar-save','market-teacher-event','market-announced',
 ]);
 const studentMarketActions = new Set([
-  'market-overview','market-purchase','market-student-card','market-deposits','market-deposit-request',
+  'market-overview','market-purchase','market-student-card','market-deposits','market-deposit-request','market-usage',
 ]);
 
 const serverErrors = {
@@ -19,6 +26,19 @@ const serverErrors = {
   'request-key-conflict':409,
 };
 
+// Deploy-time, server-owned catalogue reconciliation. No endpoint accepts a deployment
+// flag, a migration payload, or a user-selected project. Keep all account routes independent.
+const approvedCatalogReady = (async () => {
+  if (process.env.VERCEL_ENV!=='production' || process.env.VITE_CLASS_SITE==='jg83') return true;
+  const service=getJg82Server();
+  if (!service || service.preview) return false;
+  await publishApproved115Catalog(service.db);
+  return true;
+})().catch(error=>{
+  console.error('JG82 catalogue release not completed',error.code??error.name);
+  return false;
+});
+
 export default async function handler(req,res) {
   const input = readJg82Request(req,res);
   if (!input) return;
@@ -27,9 +47,11 @@ export default async function handler(req,res) {
     if (!service) return res.status(503).json({error:'service-unavailable'});
     const {db,identity} = service;
     const {action} = input;
+    if (typeof action==='string' && action.startsWith('market-') && !(await approvedCatalogReady)) {
+      throw new BankError('market-release-conflict',409);
+    }
     if (action==='market-status') {
-      const open = await reconcileJg82MarketApproval(db);
-      return res.status(200).json({open});
+      return res.status(200).json(await reconcileJg82MarketApproval(db));
     }
     if (action === 'market-login' || action === 'login') {
       const market = action==='market-login';
@@ -93,7 +115,13 @@ export default async function handler(req,res) {
           'market-audit':()=>auditJg82Market(db),
           'market-import':()=>importJg82Market(db,input),
           'market-teacher-card':()=>changeJg82Card(db,actor,input),
-          'market-teacher-queue':async()=>({cards:await jg82MarketQueue(db)}),
+          'market-teacher-queue':()=>jg82MarketQueue(db,{useDate:input.useDate??input.date,state:true}),
+          'market-teacher-event':()=>changeJg82MarketQueue(db,input),
+          'market-terms':()=>jg82MarketTerms(db),
+          'market-terms-save':()=>setJg82MarketTerm(db,input),
+          'market-calendar':()=>jg82MarketCalendar(db),
+          'market-calendar-save':()=>saveJg82MarketCalendar(db,input),
+          'market-announced':()=>announceJg82Assignments(db,input.date),
           'market-deposit-queue':async()=>({requests:await marketDeposits(db)}),
           'market-deposit-review':()=>decideMarketDeposit(db,input),
         };
@@ -108,6 +136,7 @@ export default async function handler(req,res) {
         'market-student-card':()=>changeJg82Card(db,actor,input),
         'market-deposits':async()=>({requests:await marketDeposits(db,actor.studentId)}),
         'market-deposit-request':()=>requestMarketDeposit(db,actor.studentId,input),
+        'market-usage':()=>jg82MarketUsage(db,{useDate:input.useDate??input.date},actor.studentId),
       };
       const result = await operations[action]();
       return res.status(200).json(result);

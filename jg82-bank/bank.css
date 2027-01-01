@@ -86,3 +86,53 @@ dialog::backdrop{background:#16352985}
 .market-history{padding-inline-start:1.7em}
 #market-workspace dialog{width:min(480px,calc(100% - 36px));border:1px solid #97b6a6;border-radius:12px;padding:22px;color:#194e3b}
 #market-workspace dialog::backdrop{background:#193f3566}
+
+#market-workspace > h2 {margin-bottom:14px}
+.market-metrics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.market-metrics div {padding:9px 12px;border:1px solid #cfddd2;border-radius:8px;background:#edf5ee}
+.market-metrics div:first-child {border-color:#e6d3a8;background:#f9f2df;color:#574326}
+.market-metrics dt {font-size:.85em;font-weight:720}
+.market-metrics dd {font-size:clamp(20px,2vw,30px);font-weight:800;font-variant-numeric:tabular-nums}
+.market-tabs {display:inline-flex;vertical-align:middle;margin:0 9px 0 0}
+.market-message {min-height:1.45em;margin:6px 0;color:#5f4631;font-weight:700}
+.market-section h3,.teacher-market-panel h4 {margin:0 0 7px;color:#194e3b;font-size:1.13em}
+.market-note {font-size:.88em;color:#4a6454;overflow-wrap:anywhere}
+.market-section>.market-note {margin-bottom:10px}
+.market-item {grid-auto-rows:min-content;gap:7px}
+.market-item-heading {display:flex;align-items:flex-start;gap:6px 12px;justify-content:space-between;flex-wrap:wrap}
+.market-item-heading h4 {font-size:1.14em}
+.market-price {color:#764812;white-space:nowrap}
+.market-item button {justify-self:start}
+.market-item button:disabled {cursor:default}
+.market-rules summary {cursor:pointer;font-weight:740;color:#205940}
+.market-rules p {margin-top:5px;padding:5px 8px;background:#fff;border-radius:5px}
+.market-pager {justify-content:center;margin-top:12px}
+.market-pager button:disabled {cursor:default}
+.market-history {padding:0;margin:8px 0 0;list-style:none}
+.market-history-row {display:flex;gap:7px 18px;align-items:center;flex-wrap:wrap;border-top:1px solid #dce9df;padding:9px 0}
+.market-deposit-form {display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.market-deposit-form label {width:min(300px,100%)}
+.market-dialog-fields {display:grid;gap:6px}
+#market-workspace dialog :is(form,p) {margin-top:10px}
+#market-workspace dialog .form-error {color:#8e3027}
+#market-workspace dialog .form-error:empty {display:none}
+#market-workspace dialog .controls {justify-content:flex-end}
+.market-show-card {border:1px solid #bda373;border-radius:8px;padding:8px;background:#fff8e4}
+.status:is(.active,.used,.approved) {color:#235841;background:#e3f1e8}
+.status:is(.expired,.term-unverified) {color:#733e35;background:#f8e9e3}
+.market-quota {display:flex;gap:7px;flex-wrap:wrap;margin:8px 0 12px}
+.market-quota>div {padding:7px 10px;border:1px solid #c6dbcd;border-radius:7px;background:#edf5ee}
+.market-quota small {display:block;color:#4a6454}
+@media (max-width:660px) {
+  .market-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .market-tabs {margin-bottom:4px}
+}
+.market-dialog-fields label select {min-height:44px;padding:5px;border-radius:6px;border:1px solid #a7bdb0;background:white;color:inherit;font:inherit}
+.market-section .market-catalog {grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:880px) {.market-section .market-catalog {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px) {.market-section .market-catalog {grid-template-columns:1fr}}
+.market-message:empty {min-height:0;margin-block:4px}
+#market-catalog>h3 {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.market-section .market-item {gap:4px;padding:9px 11px}
+.market-section .market-item details {margin-block:1px}
+.market-section .market-item>button {margin-top:1px}

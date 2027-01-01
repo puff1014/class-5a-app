@@ -202,6 +202,7 @@ test('JG82 PIN, student correction, teacher settlement, currency exchange and ru
   assert.equal((await call('pin-roster',{},studentHeaders)).status,403);
   assert.equal((await call('market-audit',{},studentHeaders)).status,403);
   assert.equal((await call('market-import',{},studentHeaders)).status,403);
+  assert.equal((await call('market-announced',{},studentHeaders)).status,403);
   assert.equal((await call('market-overview',{studentId:'2'},studentHeaders)).status,403);
   assert.equal((await call('market-overview',{},teacherHeaders)).status,403);
   assert.equal((await call('set-pin',{seat:'01',studentId:'1',pin:'8365'},studentHeaders)).status,403);
@@ -215,7 +216,11 @@ test('JG82 PIN, student correction, teacher settlement, currency exchange and ru
   const settle = await call('settle',{date,issueRewards:true,expectedWinners:['2']},teacherHeaders,'/api/jg82-correction');
   assert.equal(settle.status,200,JSON.stringify(settle.data));
   assert.deepEqual(settle.data.awardedStudentIds,['2']);
-  assert.equal((await wallet('2').get()).get('years.115.silver'),4);
+  // Standard green check: +1 silver and +50 bronze; the old rule was +2 silver.
+  const paidYear = (await wallet('2').get()).get('years.115');
+  assert.equal(paidYear.silver,3);
+  assert.equal(paidYear.bronze,61);
+  assert.deepEqual((await settlement.get()).get('homeworkRewards.2'),{silver:1,bronze:50});
   assert.equal((await settlement.get()).get('isSettled'),true);
   const toggle = await call('toggle',{date,assignmentId,studentId:'1',expectedStatus:false,expectedSettled:true},
     studentHeaders,'/api/jg82-correction');
